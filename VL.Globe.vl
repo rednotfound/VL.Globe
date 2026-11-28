@@ -7,7 +7,7 @@
   <NugetDependency Id="SUAeOTPJlryUSKynrWmHb6" Location="BruTile" Version="5.0.6" />
   <Patch Id="SKTxI1h5DmCeNE0Z0nE6G4">
     <Canvas Id="Roygb3bQuVqK15xRv6xKxz" DefaultCategory="Globe" CanvasType="FullCategory">
-      <Node Name="GlobeWindow" Bounds="100,220" Id="VBrh8tKkQ1kPaTaEgq0sJb" Summary="A window that shows a globe. The mouse moves it." Remarks="Connect OpenStreetMap to Input: left drag moves the globe, the wheel zooms, right drag turns and tilts.&#xD;&#xA;More layers (VectorTiles, FeatureLayer, Geometry, more tiles) through Group: leftmost at the bottom.&#xD;&#xA;Camera: a GlobeCamera, to start somewhere else or to share the view; unconnected, the window keeps its own.&#xD;&#xA;Scene: Stride entities shown with the globe.&#xD;&#xA;Cursor is the mouse in projection space, for ScreenToGlobe; View for GlobeViewInfo and the navigation nodes." Tags="renderer,window,globe,map">
+      <Node Name="GlobeWindow" Bounds="100,220" Id="VBrh8tKkQ1kPaTaEgq0sJb" Summary="A window that shows a globe. The mouse moves it." Remarks="Connect OpenStreetMap to Input: left drag moves the globe, the wheel zooms, right drag turns and tilts.&#xD;&#xA;More layers (VectorTiles, FeatureLayer, Geometry, more tiles) through Group: leftmost at the bottom.&#xD;&#xA;Terrain: Mapterhorn or XyzTerrain, to raise the ground.&#xD;&#xA;Camera: a GlobeCamera, to start somewhere else or to share the view; unconnected, the window keeps its own.&#xD;&#xA;Scene: Stride entities shown with the globe.&#xD;&#xA;Cursor is the mouse in projection space, for ScreenToGlobe; View for GlobeViewInfo and the navigation nodes." Tags="renderer,window,globe,map">
         <p:NodeReference>
           <Choice Kind="ContainerDefinition" Name="Process" />
           <FullNameCategoryReference ID="Primitive" />
@@ -38,6 +38,7 @@
                 <Choice Kind="ProcessAppFlag" Name="Globe" />
               </p:NodeReference>
               <Pin Id="Li4Y2I3N7vgqdMoovuj7eA" Name="Input" Kind="InputPin" />
+              <Pin Id="GjdEP0smYdX2Bsu7edmvH3" Name="Terrain" Kind="InputPin" />
               <Pin Id="KWXe3p1IucPBVcA7mPJfXa" Name="Camera" Kind="InputPin">
               <p:TypeAnnotation LastCategoryFullName="Stride.API.Engine" LastDependency="VL.Stride.Runtime.TypeForwards.vl">
                 <Choice Kind="TypeFlag" Name="Entity" />
@@ -102,6 +103,7 @@
           </Patch>
           <Patch Id="AJmjIfRzBxd6Di2uELJOAG" Name="Update" ManuallySortedPins="true">
             <Pin Id="SL7eUprBCwWoGKaZjwfsAz" Name="Input" Kind="InputPin" />
+            <Pin Id="S58kMpgljlLUhmvzoJjrlz" Name="Terrain" Kind="InputPin" />
             <Pin Id="S2j3SSD03BWaQq5ybjUDjA" Name="Camera" Kind="InputPin" />
             <Pin Id="MS1pSC2B5MOFVTQMvyYeRv" Name="Title" Kind="InputPin" DefaultValue="Globe">
               <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -144,6 +146,7 @@
           <Link Id="IqQUDxliZBWRelArFOUfZq" Ids="SL7ppt5RhCZleruS8IEBIz,RD5i1LTCrG4Hw60evvNTu8" IsHidden="true" />
           <Link Id="EPnqXhPKOVVMYjt699l0wL" Ids="AbXn6Zbwp9Awy0l3cHTUlC,KtZfO8yHT5RXmDu4v6xgLw" IsHidden="true" />
           <Link Id="CLXmaHhkFmPMdR9Mqrzndd" Ids="SL7eUprBCwWoGKaZjwfsAz,Li4Y2I3N7vgqdMoovuj7eA" IsHidden="true" />
+          <Link Id="SgNeEDu3F4HdK7UFJqqvgM" Ids="S58kMpgljlLUhmvzoJjrlz,GjdEP0smYdX2Bsu7edmvH3" IsHidden="true" />
           <Link Id="H1uhX0BzUUNRb3I9vE8Q90" Ids="MTwNM9cKsAOSEqFhxzNFH5,TLSPX75K1fwRrNo5PiapAA" IsHidden="true" />
           <Link Id="D9NZeji67Bzoy52am2JpRc" Ids="MzCBlqsiWQnPzXrwZsnjWf,MS2sctTBhw5rCAsILTAMAR" IsHidden="true" />
           <Link Id="Rlpt6Ia5u2yTfLIRIDobIs" Ids="BkhcgPbNYsum7T136ojfmH,KG0Tjc73RJ3qZLGo8J6zvR" IsHidden="true" />

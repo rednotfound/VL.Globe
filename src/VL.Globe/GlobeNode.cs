@@ -267,7 +267,8 @@ public sealed partial class GlobeNode : IDisposable
             : wanted.Count == 0 ? $"camera sees no tile (camera at {_lastEye.Length() / _radius:F3} radii)"
             : $"{wanted.Count} wanted, zoom {wanted.Min(t => t.Zoom)}..{wanted.Max(t => t.Zoom)}; {_loaded.Count} built"
               + (_failedCount > 0 ? $", {_failedCount} failed - last error: " + _lastError : "")
-              + (_gpu.Status.Length > 0 ? "; " + _gpu.Status : "");
+              + (_gpu.Status.Length > 0 ? "; " + _gpu.Status : "")
+              + (_terrainTiles is { } tt ? $"; terrain: {tt.Pyramid.Count} DEM tiles, {tt.Loading} loading, {tt.Requests} requests" + (tt.LastError.Length > 0 ? ", last error " + tt.LastError : "") : "");
         var head = _status.Split(';')[0];
         if (head != _lastLogged) { _logger.LogInformation("Globe: {Status}", _status); _lastLogged = head; }
         // what a cache scan deleted (TileCache's limits, or the default folders'): said once, here, since
@@ -284,6 +285,7 @@ public sealed partial class GlobeNode : IDisposable
         _terrainTiles?.Step(wanted, _frame, Math.Max(1, maxRequestsInFlight));
         _gpu.Terrain = _terrainTiles;
         FollowTheGround(camera);
+        LogTerrain(wanted);
 
         // Transparent: no tiles - the layers alone, on the sphere's depth they compute themselves
         bool tiles = background.A > 0;

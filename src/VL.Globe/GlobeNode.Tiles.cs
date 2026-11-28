@@ -30,7 +30,7 @@ public sealed partial class GlobeNode
     }
 
     // what a tile's mesh was built on (ROADMAP 0.2): the sphere, or the terrain with this DEM tile at this version
-    internal readonly record struct Built(bool Terrain, DemTile? Dem, int DemVersion);
+    internal readonly record struct Built(bool Terrain, DemTile? Dem, int DemVersion, float Exaggeration = 1);
 
     // Terrain this frame: what the GPU's layers are raised by (GpuVectorTiles.Terrain), the same TerrainTiles
     TerrainTiles? _terrainTiles;
@@ -41,7 +41,7 @@ public sealed partial class GlobeNode
     {
         if (_terrainTiles is not { } t) return new Built(false, null, 0);
         var dem = t.For(key);
-        return new Built(true, dem, dem?.Version ?? 0);
+        return new Built(true, dem, dem?.Version ?? 0, t.Source.Exaggeration);
     }
 
     // a mesh whose terrain is no longer the one the GPU's layers use for its square
@@ -74,10 +74,15 @@ public sealed partial class GlobeNode
 
     void Swap(ModelComponent component, Mesh mesh, Buffer oldVertices, Buffer oldIndices)
     {
-        var model = component.Model;
-        model.Meshes[0] = mesh;
+        // a new Model, not the old one's Meshes[0] replaced: Stride's render objects follow ModelComponent.Model
+        // by identity, and a mesh swapped inside it went on being drawn from the old (flat) buffers - in vvvv the
+        // raster layers' skirts showed as walls over the tiles that were never raised (2026-11-28)
+        var old = component.Model;
+        var model = new global::Stride.Rendering.Model { mesh };
+        foreach (var m in old.Materials) model.Materials.Add(m);
         model.BoundingBox = mesh.BoundingBox;
         model.BoundingSphere = mesh.BoundingSphere;
+        component.Model = model;
         _retiredBuffers.Add((oldVertices, _frame));
         _retiredBuffers.Add((oldIndices, _frame));
     }

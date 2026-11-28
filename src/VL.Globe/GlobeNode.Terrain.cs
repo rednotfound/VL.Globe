@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Extensions.Logging;
 using Stride.Engine;
 
 namespace VL.Globe;
@@ -22,5 +23,26 @@ public sealed partial class GlobeNode
         }
         view.Ground = Math.Max(At(frame.Eye), At(GlobeView.Unit(view.Longitude, view.Latitude)));
         if (view.Height < view.Floor()) view.SetHeight(view.Height);
+    }
+
+    // into the log, once a second at most while it changes: how far the terrain has come, and how many levels
+    // coarser than wanted the shown tiles' DEMs are (a stand-in far coarser than its neighbour shows as a wall)
+    string _terrainLogged = "";
+    double _terrainLoggedAt = -10;
+    void LogTerrain(System.Collections.Generic.IReadOnlyCollection<TileKey> wanted)
+    {
+        if (_terrainTiles is not { } t || _clock.Elapsed.TotalSeconds - _terrainLoggedAt < 1) return;
+        var levels = new System.Collections.Generic.SortedDictionary<int, int>();
+        foreach (var w in wanted)
+        {
+            int behind = t.For(w) is { } dem ? t.Want(w).Zoom - dem.Key.Zoom : -1;
+            levels[behind] = levels.TryGetValue(behind, out var n) ? n + 1 : 1;
+        }
+        var text = $"{t.Pyramid.Count} DEM tiles, {t.Loading} loading, {t.Requests} requests; levels behind: "
+            + string.Join(" ", System.Linq.Enumerable.Select(levels, kv => kv.Key < 0 ? $"none {kv.Value}" : $"{kv.Key}:{kv.Value}"))
+            + (t.LastError.Length > 0 ? "; last error " + t.LastError : "");
+        if (text == _terrainLogged) return;
+        _terrainLogged = text; _terrainLoggedAt = _clock.Elapsed.TotalSeconds;
+        _logger.LogInformation("Globe terrain: {Terrain}", text);
     }
 }

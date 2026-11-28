@@ -38,13 +38,13 @@ public class DemPyramidFacts
     [Fact]
     public void TheThreeEncodingsDecodeTheirOwnZero()
     {
-        Assert.Equal(0f, DemDecode.Height(DemEncoding.Terrarium, 128, 0, 0));
-        Assert.Equal(0f, DemDecode.Height(DemEncoding.MapboxRgb, 1, 134, 160), 3);
-        Assert.Equal(1f, DemDecode.Height(DemEncoding.Gsi, 0, 0, 100), 4);
-        Assert.Equal(0f, DemDecode.Height(DemEncoding.Gsi, 128, 0, 0));           // GSI's no data
-        Assert.Equal(-0.01f, DemDecode.Height(DemEncoding.Gsi, 255, 255, 255), 4); // below sea level
-        Assert.Equal(3776.25f, DemDecode.Height(DemEncoding.Terrarium, 142, 192, 64));
-        Assert.Equal(0f, DemDecode.Height(DemEncoding.Terrarium, 200, 7, 7, a: 0)); // transparent: no data
+        Assert.Equal(0f, DemDecode.Height(TerrainEncoding.Terrarium, 128, 0, 0));
+        Assert.Equal(0f, DemDecode.Height(TerrainEncoding.MapboxRgb, 1, 134, 160), 3);
+        Assert.Equal(1f, DemDecode.Height(TerrainEncoding.Gsi, 0, 0, 100), 4);
+        Assert.Equal(0f, DemDecode.Height(TerrainEncoding.Gsi, 128, 0, 0));           // GSI's no data
+        Assert.Equal(-0.01f, DemDecode.Height(TerrainEncoding.Gsi, 255, 255, 255), 4); // below sea level
+        Assert.Equal(3776.25f, DemDecode.Height(TerrainEncoding.Terrarium, 142, 192, 64));
+        Assert.Equal(0f, DemDecode.Height(TerrainEncoding.Terrarium, 200, 7, 7, a: 0)); // transparent: no data
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class DemPyramidFacts
     {
         var key = new TileKey(10, 909, 403);
         var heights = SourceTile(key, 256);
-        var decoded = DemDecode.Decode(TerrariumPng(heights, 256), DemEncoding.Terrarium, out int size);
+        var decoded = DemDecode.Decode(TerrariumPng(heights, 256), TerrainEncoding.Terrarium, out int size);
         Assert.NotNull(decoded);
         Assert.Equal(256, size);
         for (int i = 0; i < heights.Length; i += 97) Assert.Equal(heights[i], decoded![i], 0.004f);

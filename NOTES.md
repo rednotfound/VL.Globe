@@ -970,3 +970,19 @@ Found by listing, for every help patch, each tile layer's Enabled pin and what e
   network nodes'): the failure is now on the screen.
 - When a default changes, list every place that relied on the old one - here every node application in the
   help with the pin unlinked - before believing nothing else moved.
+
+## 2026-11-28 - terrain step 1: walls that only vvvv showed, and a window that would not close
+
+- **A mesh swapped inside a Stride Model is not drawn.** The globe's opaque tiles are rebuilt when their DEM
+  arrives (`GlobeNode.Remesh`). Replacing `Model.Meshes[0]` left Stride drawing the old, flat buffers; the
+  raster layers' skirts then stood as walls over the tiles. The offscreen probe could not show it: it builds
+  the tiles' depth itself, once, from the loaded DEM. Fix: a new `Model` assigned to `ModelComponent.Model`.
+  The user saw the walls gone in vvvv.
+- **The ground layers write no depth** (the transparent stage's depth is read-only). Under terrain the
+  globe's opaque tiles are what occlude them, skirts included. A raster pass and its opaque tile must be
+  raised by the same DEM tile, or the skirt shows. `VLGLOBE_NODEPTH=1` in ViewProbe draws without them.
+- **Probe log first:** `Globe terrain: ... levels behind: 0:53` proved every shown tile had its own DEM, so the
+  walls were not stand-ins - which pointed at the mesh, not the data.
+- **Shoot-Patch left a vvvv up once** ("STILL RUNNING"): WM_CLOSE hid the editor, the GlobeWindow stayed and
+  ignored WM_CLOSE. The user saw a frozen window. Ended by Stop-Process on that pid only, with the user's
+  report. Cause not found; next time look at the window class before closing.

@@ -9,27 +9,16 @@ namespace VL.Globe.Engine.Terrain;
 // same arithmetic as Sample below, so the globe's opaque tiles, picking and the camera, built from Sample,
 // lie where the GPU's layers are drawn.
 
-/// <summary>How a DEM image's colours encode metres.</summary>
-internal enum DemEncoding
-{
-    /// <summary>Mapzen's: (R·256 + G + B/256) − 32768. Mapterhorn, AWS Terrain Tiles.</summary>
-    Terrarium,
-    /// <summary>Mapbox's: −10000 + (R·65536 + G·256 + B)·0.1. Mapbox Terrain-RGB, MapTiler.</summary>
-    MapboxRgb,
-    /// <summary>Japan's GSI: x = R·65536 + G·256 + B; 0.01·x below 2^23, 2^23 no data, else 0.01·(x − 2^24).</summary>
-    Gsi,
-}
-
 internal static class DemDecode
 {
     /// <summary>Metres of one pixel; no data (GSI's 2^23, a transparent pixel) is 0, as GL JS's DEMData takes it.</summary>
-    public static float Height(DemEncoding encoding, byte r, byte g, byte b, byte a = 255)
+    public static float Height(TerrainEncoding encoding, byte r, byte g, byte b, byte a = 255)
     {
         if (a == 0) return 0;
         switch (encoding)
         {
-            case DemEncoding.Terrarium: return r * 256f + g + b / 256f - 32768f;
-            case DemEncoding.MapboxRgb: return -10000f + (r * 65536 + g * 256 + b) * 0.1f;
+            case TerrainEncoding.Terrarium: return r * 256f + g + b / 256f - 32768f;
+            case TerrainEncoding.MapboxRgb: return -10000f + (r * 65536 + g * 256 + b) * 0.1f;
             default:
                 int x = (r << 16) | (g << 8) | b;
                 return x == 1 << 23 ? 0 : x < 1 << 23 ? x * 0.01f : (x - (1 << 24)) * 0.01f;
@@ -39,7 +28,7 @@ internal static class DemDecode
     /// <summary>A DEM image's heights, row by row from the north-west; null when it is not a square image.</summary>
     // SkiaSharp decodes PNG and WebP (Mapterhorn's lossless WebP). Unpremultiplied and without a colour space:
     // a colour conversion or a premultiply would change the bytes that ARE the numbers.
-    public static float[]? Decode(byte[] bytes, DemEncoding encoding, out int size)
+    public static float[]? Decode(byte[] bytes, TerrainEncoding encoding, out int size)
     {
         size = 0;
         using var codec = SKCodec.Create(new SKMemoryStream(bytes));

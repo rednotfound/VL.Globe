@@ -29,6 +29,9 @@
         'Group (Spectral)'       = 'new\s+[\w\.]*GlobeGroupSpectralNode\('
         'Graticule'              = 'new\s+[\w\.]*GlobeGraticuleNode\('
         'TileCache'              = 'new\s+[\w\.]*GlobeTileCacheNode\('
+        # Globe.Terrain (0.2)
+        'Mapterhorn'             = 'new\s+[\w\.]*MapterhornNode\('
+        'XyzTerrain'             = 'new\s+[\w\.]*XyzTerrainNode\('
         # Globe.Styles
         'VectorStyle'            = 'GlobeStyleNodes\.VectorStyle\('
         'MapLibreStyle (URL)'    = 'new\s+[\w\.]*MapLibreStyleUrlNode\('

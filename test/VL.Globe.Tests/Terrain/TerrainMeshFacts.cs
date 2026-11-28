@@ -42,7 +42,7 @@ public class TerrainMeshFacts
         for (int j = 0; j < 256; j++) for (int i = 0; i < 256; i++) heights[j * 256 + i] = i * 10 + j;
         pyramid.Add(dem, heights, 256);
         var globe = new TileKey(14, 2135 * 4 + 3, 1457 * 4 + 1);   // its east column, second row
-        var source = GlobeTerrain.Create("https://example.invalid/{z}/{x}/{y}.png", DemEncoding.Terrarium, 256, 15, "test");
+        var source = GlobeTerrain.Create("https://example.invalid/{z}/{x}/{y}.png", TerrainEncoding.Terrarium, 256, 15, "test");
         // u = 0.5 in the globe tile is the DEM tile's u = 0.875: pixel 223.5 -> 10 x 223.5 + row
         float h = DemPyramid.Sample(pyramid.Get(dem)!, 0.875f, 0.375f);
         Assert.Equal(10 * 223.5f + 95.5f, h, 0.01f);
