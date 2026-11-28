@@ -21,7 +21,7 @@ namespace VL.Globe;
 // One Folder holds both kinds: <Folder>\tiles (raster, BruTile's layout, as VL.Mapsui's) and
 // <Folder>\vector-tiles. Unconnected: the two default folders, the raster one shared with VL.Mapsui.
 //
-// Max Size, Max Age and Clear delete files, so they only ever touch *.png under the raster folder and
+// Max Size, Max Age and Clear delete files, so they only ever touch *.png and *.webp under the raster folder and
 // *.pbf under the vector folder - a Folder pointed at Documents loses nothing of the user's. The scan runs
 // on the thread pool every 30 s (a cache of 1 GB is tens of thousands of files), never on vvvv's main thread.
 //
@@ -83,11 +83,13 @@ public sealed class GlobeTileCache
 
 internal static class TileCacheFiles
 {
-    /// <summary>The cache's own files: *.png under the raster folder, *.pbf under the vector folder. Nothing else is ever counted or deleted.</summary>
+    /// <summary>The cache's own files: *.png and *.webp under the raster folder, *.pbf under the vector folder. Nothing else is ever counted or deleted.</summary>
+    // *.webp: terrain tiles (Mapterhorn's are lossless WebP), kept beside the raster tiles since 0.2
     internal static List<FileInfo> Files(GlobeTileCache cache)
     {
         var files = new List<FileInfo>();
         Add(cache.RasterFolder, "*.png");
+        Add(cache.RasterFolder, "*.webp");
         Add(cache.VectorFolder, "*.pbf");
         return files;
 
