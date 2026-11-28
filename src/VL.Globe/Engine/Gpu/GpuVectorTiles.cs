@@ -683,6 +683,7 @@ internal sealed class GpuVectorTiles : IDisposable
     internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null)
     {
         float exaggeration = terrain.Source.Exaggeration;
+        int capacity = atlas.Capacity;
         for (int i = 0; i < items.Count; i++)
         {
             var it = items[i];
@@ -693,6 +694,8 @@ internal sealed class GpuVectorTiles : IDisposable
             if (slot < 0) continue;
             items[i] = it with { DemRect = Rect(dem.Key, it.Key), DemInfo = new Vector4(slot, exaggeration, SkirtMetres(square), 0) };
         }
+        // the atlas grew on the way: its new texture holds only what is queued from here, so every item's slice once more
+        if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf);
     }
 
     /// <summary>The globe square an item of bucket <paramref name="key"/> is clipped to (its Clip, widened a little).</summary>

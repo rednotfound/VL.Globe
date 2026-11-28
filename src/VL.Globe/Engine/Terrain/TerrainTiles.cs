@@ -14,7 +14,9 @@ internal sealed class TerrainTiles : IDisposable
     // Coupling (docs/RESEARCH-TERRAIN.md section 3): a globe tile at zoom L draws on a 64-cell grid against
     // the DEM at L - 2, a vertex a DEM pixel - MapLibre's 128 grid against 512 px one level coarser.
     public const int LevelsBelow = 2;
-    const int KeepTiles = 400, KeepZoom = 4;
+    const int KeepZoom = 4;
+    // the view's DEM tiles five times over (CacheSize); one is 258 x 258 floats, 266 KB, 256 MB in all
+    int _keepTiles = 400;
 
     readonly GlobeTerrain _source;
     readonly int _inside;   // the levels a source tile adds inside: 512 px = 1
@@ -87,6 +89,7 @@ internal sealed class TerrainTiles : IDisposable
         }
         // the source tiles under the wanted DEM tiles, coarse first
         var keys = wanted.Select(g => SourceKey(Want(g))).Distinct().ToList();
+        _keepTiles = CacheSize.For(keys.Count << (2 * _inside), 100, 266_000, 256L << 20);
         foreach (var k in DrawSet.Requests(keys, Asked))
         {
             if (_jobs.Count >= Math.Max(1, maxRequests)) break;
@@ -125,12 +128,12 @@ internal sealed class TerrainTiles : IDisposable
         });
     }
 
-    // the least recently used beyond KeepTiles, never zoom 4 and coarser (the stand-ins of last resort)
+    // the least recently used beyond _keepTiles, never zoom 4 and coarser (the stand-ins of last resort)
     void Evict()
     {
-        if (_pyramid.Count <= KeepTiles) return;
+        if (_pyramid.Count <= _keepTiles) return;
         foreach (var t in _pyramid.Tiles.Where(t => t.Key.Zoom > KeepZoom && t.LastUsed < _frame).OrderBy(t => t.LastUsed)
-                     .Take(_pyramid.Count - KeepTiles).ToList())
+                     .Take(_pyramid.Count - _keepTiles).ToList())
             _pyramid.Remove(t.Key);
     }
 

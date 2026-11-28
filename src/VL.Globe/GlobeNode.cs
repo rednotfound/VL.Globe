@@ -257,6 +257,7 @@ public sealed partial class GlobeNode : IDisposable
             ? Select(camera, Math.Clamp(maxZoom, 0, 22), screenSpaceError, screenHeight)
             : new List<TileKey>();
         _wantedSet = new HashSet<TileKey>(wanted);
+        _maxSlots = CacheSize.For(wanted.Count, 150, _terrainTiles is null ? 5_000 : 200_000, 256L << 20);
 
         // Status says WHY the globe is empty before it says anything else: every silent failure in
         // this family looked like a working node with nothing to show.

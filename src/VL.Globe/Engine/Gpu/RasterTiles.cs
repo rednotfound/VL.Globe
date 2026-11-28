@@ -41,7 +41,9 @@ internal sealed class RasterTiles : IDisposable
     int _running, _frame = -1;
     volatile bool _disposed;
 
-    const int KeepTextures = 600, KeepZoom = 3;
+    const int KeepZoom = 3;
+    // the view's squares five times over (CacheSize); an image 256 x 256 x 4 B with its mips, ~350 KB, 512 MB a layer
+    int _keepTextures = 600;
 
     public RasterTiles(GlobeTileSource source)
     {
@@ -88,6 +90,7 @@ internal sealed class RasterTiles : IDisposable
 
         // coarse first, as the globe's own tiles: each wanted square's fallback ancestor, then the square
         var keys = wanted.Select(SourceKey).Distinct().ToList();
+        _keepTextures = CacheSize.For(keys.Count, 150, 350_000, 512L << 20);
         foreach (var k in DrawSet.Requests(keys, k => _entries.ContainsKey(k)))
         {
             if (_running >= Math.Max(1, maxRequests)) break;
@@ -187,13 +190,13 @@ internal sealed class RasterTiles : IDisposable
         }
     }
 
-    // the least recently used beyond KeepTextures; never what this frame draws, nor zoom 3 and coarser
+    // the least recently used beyond _keepTextures; never what this frame draws, nor zoom 3 and coarser
     // (at most 85, the stand-ins of last resort - as GlobeNode.Evict)
     void Evict()
     {
-        if (_entries.Count <= KeepTextures || _frame % 30 != 0) return;
+        if (_entries.Count <= _keepTextures || _frame % 30 != 0) return;
         foreach (var (k, e) in _entries.Where(kv => kv.Key.Zoom > KeepZoom && kv.Value.LastUsed < _frame && kv.Value.Job is null)
-                     .OrderBy(kv => kv.Value.LastUsed).Take(_entries.Count - KeepTextures).ToList())
+                     .OrderBy(kv => kv.Value.LastUsed).Take(_entries.Count - _keepTextures).ToList())
         {
             e.Texture?.Dispose();
             _entries.Remove(k);

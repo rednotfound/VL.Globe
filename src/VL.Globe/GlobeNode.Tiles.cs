@@ -111,7 +111,8 @@ public sealed partial class GlobeNode
     }
 
     const int MaxCreatedPerFrame = 8;
-    const int MaxSlots = 600;
+    // as many as the view wants five times over (CacheSize); a tile under terrain ~200 KB, else ~5 KB
+    int _maxSlots = 600;
     const int KeepZoom = 3;
 
     int _created;
@@ -193,10 +194,10 @@ public sealed partial class GlobeNode
     {
         foreach (var r in _retiredTextures.Where(r => _frame - r.frame > 2).ToList()) { r.texture.Dispose(); _retiredTextures.Remove(r); }
         _retiredBuffers.RemoveAll(r => { if (_frame - r.frame <= 3) return false; r.buffer.Dispose(); return true; });
-        if (_loaded.Count <= MaxSlots) return;
+        if (_loaded.Count <= _maxSlots) return;
         // Zoom 3 and coarser are never evicted: at most 85 tiles, and the stand-ins of last resort.
         var borrowed = _standIns.Values.Select(si => si.From).ToHashSet();
-        foreach (var (k, s) in _loaded.Where(kv => kv.Key.Zoom > KeepZoom && !_shown.Contains(kv.Key) && !borrowed.Contains(kv.Key)).OrderBy(kv => kv.Value.LastUsed).Take(_loaded.Count - MaxSlots).ToList())
+        foreach (var (k, s) in _loaded.Where(kv => kv.Key.Zoom > KeepZoom && !_shown.Contains(kv.Key) && !borrowed.Contains(kv.Key)).OrderBy(kv => kv.Value.LastUsed).Take(_loaded.Count - _maxSlots).ToList())
         {
             s.Dispose();
             _loaded.Remove(k);
