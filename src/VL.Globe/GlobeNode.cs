@@ -283,6 +283,7 @@ public sealed partial class GlobeNode : IDisposable
         }
         _terrainTiles?.Step(wanted, _frame, Math.Max(1, maxRequestsInFlight));
         _gpu.Terrain = _terrainTiles;
+        FollowTheGround(camera);
 
         // Transparent: no tiles - the layers alone, on the sphere's depth they compute themselves
         bool tiles = background.A > 0;

@@ -50,6 +50,10 @@ public sealed class GlobeView
     internal bool TiltByZoomLimit = true;
 
     internal double MinHeight = 20, MaxHeight = 4 * GlobeCoordinates.EarthRadius;
+    // Terrain (ROADMAP 0.2 step 1.4): the ground's height in metres under the eye and the centre, the higher -
+    // written by the Globe drawn with this camera (one frame late, as the view's size). The floor and the near
+    // plane are above it, not above the sphere. 0 without terrain.
+    internal double Ground;
     internal float Radius = 1f;
     internal double FovY = Math.PI / 4;
     internal double Width = 1280, Height_px = 720;
@@ -63,12 +67,15 @@ public sealed class GlobeView
     // lowers to about Height x cos(tilt).
     internal void SetHeight(double metres)
     {
-        double floor = MinHeight / Math.Max(Math.Cos(Tilt * Math.PI / 180), 0.2);
+        double floor = Floor();
         Height = Math.Clamp(metres, floor, Math.Max(floor, MaxHeight));
         // zoomed out, the tilt comes down with its limit (Google's maps do the same)
         double limit = TiltLimit();
-        if (Tilt > limit) { Tilt = limit; Height = Math.Max(Height, MinHeight / Math.Max(Math.Cos(Tilt * Math.PI / 180), 0.2)); }
+        if (Tilt > limit) { Tilt = limit; Height = Math.Max(Height, Floor()); }
     }
+
+    // the least Height: the eye at MinHeight above the ground (Ground), a tilt lowering the eye to about Height x cos(tilt)
+    internal double Floor() => (MinHeight + Math.Max(0, Ground)) / Math.Max(Math.Cos(Tilt * Math.PI / 180), 0.2);
 
     // ROADMAP 4f step 1 (2026-11-22): the tilt allowed grows with the zoom, as Google's vector maps
     // allow it - 30 degrees to z10, 45 at z14, 60 at z15, 67.5 from z15.5, linear between - so a tilted
@@ -167,7 +174,8 @@ public sealed class GlobeView
     /// <summary>Near and far planes that follow the height: near a tenth of the way down, far past the horizon.</summary>
     internal (float near, float far) ClipPlanes()
     {
-        var h = Math.Max(Pose().eye.Length - Radius, 1e-12);   // the eye's altitude: a tilt brings the ground nearer than Height
+        // the eye's altitude above the ground: a tilt brings the ground nearer than Height, a mountain under the eye nearer still
+        var h = Math.Max(Pose().eye.Length - Radius - Math.Max(0, Ground) / GlobeCoordinates.EarthRadius * Radius, 1e-12);
         var horizon = Math.Sqrt((Radius + h) * (Radius + h) - Radius * (double)Radius);
         return ((float)Math.Max(h * 0.1, 1e-9), (float)(horizon * 1.1 + Radius * 0.01));
     }
