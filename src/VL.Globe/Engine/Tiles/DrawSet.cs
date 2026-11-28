@@ -26,11 +26,15 @@ internal static class DrawSet
     /// <summary>What to draw: <c>Top</c> tiles, and <c>StandIns</c> - squares drawn from part of an ancestor's image.</summary>
     public readonly record struct Layers(List<TileKey> Top, List<(TileKey Square, TileKey From)> StandIns);
 
-    public static Layers Resolve(IReadOnlyList<TileKey> wanted, Func<TileKey, bool> isLoaded)
+    /// <param name="childLevels">How deep loaded descendants stand in for a missing tile. 0 under terrain: a missing
+    /// square is a stand-in of its own, raised by the DEM the GPU's layers over it use (GlobeNode.DemUnder) - its
+    /// finer descendants, each on its own DEM, stood above and below the coarser square's map while it loaded, dark
+    /// stripes zooming out (the user, 2026-11-28). The tiles are one colour since 6c: keeping descendants gains nothing.</param>
+    public static Layers Resolve(IReadOnlyList<TileKey> wanted, Func<TileKey, bool> isLoaded, int childLevels = MaxChildLevels)
     {
         var top = new HashSet<TileKey>();
         var holes = new List<TileKey>();
-        foreach (var w in wanted) Fill(w, isLoaded, MaxChildLevels, top, holes);
+        foreach (var w in wanted) Fill(w, isLoaded, childLevels, top, holes);
         var standIns = new List<(TileKey, TileKey)>();
         foreach (var h in holes)
         {

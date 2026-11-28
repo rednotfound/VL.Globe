@@ -310,7 +310,7 @@ public sealed partial class GlobeNode : IDisposable
         _relativeEye = camera?.Get<GlobeCameraFrame>()?.Eye;
         ShowBackground(camera is not null ? _device : null, background);
         Stage("select+requests");
-        Show(DrawSet.Resolve(tiles ? wanted : new List<TileKey>(), _loaded.ContainsKey));
+        Show(DrawSet.Resolve(tiles ? wanted : new List<TileKey>(), _loaded.ContainsKey, _terrainTiles is null ? DrawSet.MaxChildLevels : 0));
         Remesh();
         Stage("show");
         // Every frame, not on change: with a camera-relative camera each tile sits at (centre - eye),
