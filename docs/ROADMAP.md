@@ -770,45 +770,61 @@ when the user asked for the release to be prepared (TileCache is of that day); p
 
 ---
 
-## 0.2 — terrain (RESEARCH-0.1 §4)
+## 0.2 — terrain (docs/RESEARCH-TERRAIN.md, decided 2026-11-28)
 
-Start with **AWS Terrain Tiles, Terrarium PNG**:
-- no key, no account;
-- Web Mercator z0–15, like our imagery;
-- bare earth;
-- already decoded in vl-overworld.
+The user, 2026-11-28, on the research: "我同意你的建议". Decided:
+- **Data: Mapterhorn** (`tiles.mapterhorn.com`, Terrarium lossless WebP, 512 px, XYZ Web Mercator, no key,
+  commercial use allowed; Japan GSI 1 m to z16). Other XYZ DEMs by URL and encoding (Terrarium, Mapbox RGB,
+  GSI). Off by default, as every layer that fetches.
+- **Algorithm B: one height function on the GPU for every pass.** The ground grid, the raster layers, fills,
+  lines, label anchors and building bases all raise their vertices by the same `Elevation` in GlobeVector.sdsl;
+  real geometry stays (the drape was judged "不太行" on 11-24). A CPU mirror of the same sampler for the
+  globe's opaque tiles, picking, placing and the camera.
+- **Terrain is not a layer**: an input of its own on Globe / GlobeWindow, as every engine keeps it apart.
+- **Verify**: street level in the Alps and on a coastline, judged by the user; no crack at a level boundary;
+  the camera never enters a hillside.
 
-Credit USGS SRTM/3DEP/GMTED and the other sources. Cesium World Terrain and Mapbox Terrain-DEM are
-ruled out by their terms.
+The shape (RESEARCH-TERRAIN section 3):
+- **The DEM pyramid is 256-px tiles inside**: a 512-px Mapterhorn tile at z is four at z+1 (no resolution
+  lost, the borders between the four exact); AWS and GSI are 256 already. Heights decoded on workers into
+  floats with a 1-px border, filled from the neighbours when they come (GL JS's `backfillBorder`), the tile's
+  own edge until then.
+- **Coupling**: a globe tile at zoom L draws on a 64-cell grid against the DEM at L − 2: a vertex a DEM pixel
+  (MapLibre's 128 grid on 512 px one level coarser is the same density). Past the source's maxzoom, and while
+  a tile loads, the finest loaded ancestor through a rectangle - as raster layers.
+- **On the GPU**: the DEM tiles in one `Texture2DArray` (R32_Float, 258 x 258 a slice), the slice and the
+  rectangle in each draw's `GvDraws` element, so a pass stays one Apply (4g's lesson); bilinear by four
+  `Load`s, the same arithmetic as the C# sampler. `Relative(dr, uv, raise)` already raises along the radius:
+  the elevation is added to `raise`.
+- **Skirts** on the ground grid and on the opaque tiles, ~ a fifth of a tile's metres (GL JS), clamped.
+- **Depth**: under terrain the ground layers keep their own depth, not the sphere's (GL JS writes none either).
 
-1. **Heights on the CPU mesh.**
-   - A `TerrainTiles` source, `Enabled` off by default.
-   - DEM level = `min(L − 2, 15)`, with bilinear over-zoom beyond that (MapLibre's coupling; our
-     64-segment tile at L+2 matches a 256-px DEM at L).
-   - Heights sampled by longitude/latitude across tile borders, so neighbours compute identical
-     edges (GeoLibre's `cesium-terrarium.ts`).
-   - Radial displacement in double before the centre is subtracted.
-   - **Skirts**.
-   - Bounds grown by each tile's min/max height.
-   - A tile is rebuilt, with a crossfade, when its DEM arrives.
-2. **The ground governs the camera and picking.**
-   - The floor is the ground plus Min Height, smoothed as Cesium does (≤ 10 % per frame unless the
-     user moved).
-   - `ScreenToGlobe` and `Pick` march against the heights.
-   - `PlaceOnGlobe` and `FeatureLayer` gain the `On the ground` Height Reference.
-   - Terrain is attached before the camera is seeded (GeoLibre's ordering lesson).
-3. **Light.**
-   - Normals from the DEM.
-   - Hillshade.
-   - An `Exaggeration` that scales the clamps.
-4. **Later.**
-   - GPU displacement.
-   - Keyed sources (MapTiler, Terrain-RGB).
-   - A Copernicus GLO-30 pyramid, labelled as a DSM.
-   - An elevation profile and terrain-surface measurement (GeoLibre's plugins).
+### Step 1 — the ground and the raster layers
+1. `DemTiles`: fetch (the source's HTTP client and disk cache), decode (SkiaSharp, no colour conversion),
+   quadrants, borders, eviction; `HeightAt(lon, lat)` and per-tile min/max. Tests with synthetic Terrarium
+   tiles (a known surface encoded, decoded back, edges equal across tiles).
+2. The atlas and `Elevation` in the shader; the background grid at 64 cells with skirts; raster items raised.
+3. The opaque tiles (TileGeometry) displaced on the CPU by the same sampler, 64 cells, skirts; rebuilt when
+   their DEM arrives.
+4. Clip planes and the floor from the height above the GROUND under the eye (the CPU sampler); the far-side
+   discard and the lift checked against relief.
+5. The node: a terrain source on Globe and GlobeWindow (designed with the vvvv-node-design skill), Mapterhorn
+   by default, Enabled off; its attribution in the line. Help patch.
+Verified offscreen first (Probe-View with a terrain switch), then in vvvv at the Matterhorn and Tokyo.
 
-**Verify:** street level in the Alps and on a coastline, judged against reality by the user. No
-crack visible at a level boundary. The camera never enters a hillside while dragging uphill.
+### Step 2 — vectors follow
+Fills and lines cut along the ground grid's cells (MapLibre's `subdivision.ts`; Mapbox tessellates every
+EXTENT/64); label anchors raised in GlobeSymbol and placed by the CPU height; circles raised; buildings on the
+height at their centroid with a 10 m basement (GL JS); the shadow pass's ground raised; the halo raised.
+
+### Step 3 — the ground governs
+The camera's floor = ground + Min Height, smoothed as Cesium (≤ 10 % a frame unless the user moved);
+ScreenToGlobe and Pick by a CPU raycast against the heights (MapLibre 6.6: bracket by min/max, step, bisect);
+GlobePositionComponent and ToGlobe gain "on the ground".
+
+### Step 4 — light and options
+Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the
+user's own XYZ or PMTiles; bathymetry (AWS Terrain Tiles or GEBCO) if asked.
 
 ## After — each waiting for a consumer
 
