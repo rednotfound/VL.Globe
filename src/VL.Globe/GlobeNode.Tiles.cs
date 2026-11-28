@@ -57,6 +57,16 @@ public sealed partial class GlobeNode
         }
     }
 
+    // The globe tile drawn under a square: a stand-in, or the shown tile it lies in (GpuVectorTiles.GroundOf)
+    TileKey GroundUnder(TileKey square)
+    {
+        for (var a = square; ; a = a.Parent)
+        {
+            if (_standIns.ContainsKey(a) || _shown.Contains(a) && _loaded.ContainsKey(a)) return a;
+            if (a.Zoom == 0) return square;
+        }
+    }
+
     // a mesh whose terrain is no longer the one the GPU's layers use for its square
     bool Stale(TileKey key, Built with) => BuiltFor(key) != with;
 

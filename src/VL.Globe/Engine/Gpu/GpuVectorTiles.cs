@@ -65,6 +65,12 @@ internal sealed class GpuVectorTiles : IDisposable
     // frame, and a raster layer cross-fading out drew finer squares over a coarser opaque tile - for those frames
     // the opaque tile stood above the map and dark stripes crossed it while zooming out (the user, 2026-11-28).
     public Func<TileKey, DemTile?>? DemOf;
+    /// <summary>Under terrain, the globe tile drawn under a square - itself, or the coarser one it lies in. Null: the square.</summary>
+    // A raster square is drawn on THAT tile's grid, clipped to the square: zooming out, the finer squares fading out
+    // (0.3 s) had grids twice as dense as the coarser opaque tile under them, and where the coarse grid's straight
+    // cells stood above the finer one - in every valley - the opaque tile hid the map (the user's GIF, 2026-11-28:
+    // dark blotches for 5 frames a zoom step).
+    public Func<TileKey, TileKey>? GroundOf;
     DemAtlas? _dem;
     // the ground grids under terrain: 64 cells, a cell a DEM pixel (TileGeometry.TerrainSegments)
     readonly Dictionary<TileKey, (Built built, int lastUsed)> _terrainGrids = new();
@@ -429,17 +435,22 @@ internal sealed class GpuVectorTiles : IDisposable
             {
                 if (raster.TextureOf(d.Own) is not { } own) continue;
                 var other = d.Other is { } o ? raster.TextureOf(o) : null;
-                var grid = Background(device, d.Square);
+                // the grid of the globe tile under the square (GroundOf), clipped to the square; the images' rectangles
+                // are of that tile then - an image finer than it is sampled through a rectangle larger than 0..1
+                var ground = GroundOf?.Invoke(d.Square) ?? d.Square;
+                if (ground.Zoom > d.Square.Zoom || !(ground == d.Square || ground.IsAncestorOf(d.Square))) ground = d.Square;
+                var grid = Background(device, ground);
                 if (grid.Vertices is null || !grid.ByLayer.TryGetValue(-1, out var ranges)) continue;
-                var ownRect = RasterTiles.Rect(d.Own, d.Square);
+                var clip = ground == d.Square ? whole : VectorDrawList.Widen(Rect(ground, d.Square));
+                var ownRect = RasterTiles.Rect(d.Own, ground);
                 var draw = other is null
                     ? new VectorRenderer.RasterDraw(own, ownRect, own, ownRect, 1, opacity)
-                    : new VectorRenderer.RasterDraw(own, ownRect, other, RasterTiles.Rect(d.Other!.Value, d.Square), d.OwnWeight, opacity);
+                    : new VectorRenderer.RasterDraw(own, ownRect, other, RasterTiles.Rect(d.Other!.Value, ground), d.OwnWeight, opacity);
                 var w = WorldOf(grid);
                 var centre = grid.Bucket.Centre.ToVector3();
                 foreach (var r in ranges)
-                    result.Items.Add(new VectorRenderer.Item(grid.Vertices, grid.Indices!, r.Start, r.Count, w, centre, Vector4.One, 0, false, whole,
-                        VectorRenderer.Pass.Raster, 1 << d.Square.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Raster: draw, Key: d.Square));
+                    result.Items.Add(new VectorRenderer.Item(grid.Vertices, grid.Indices!, r.Start, r.Count, w, centre, Vector4.One, 0, false, clip,
+                        VectorRenderer.Pass.Raster, 1 << ground.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Raster: draw, Key: ground));
             }
         }
         result.Dem = null;

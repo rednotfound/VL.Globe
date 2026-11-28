@@ -339,6 +339,7 @@ public sealed partial class GlobeNode : IDisposable
         _gpu.RasterMaxRequests = Math.Max(1, maxRequestsInFlight);
         // the distance to the view's centre, for the labels' perspective ratio: the eye's height above the ground
         _gpu.DemOf = _terrainTiles is null || !tiles ? null : DemUnder;
+        _gpu.GroundOf = _terrainTiles is null || !tiles ? null : GroundUnder;
         if (_device is not null) _gpu.Update(_device, wanted, _wantedSet, gpuLayers, _radius, _relativeEye, _cameraZoom, _frame,
             Math.Max(_lastEye.Length() - _radius, 1e-9));
         foreach (var skip in _gpu.TakeNewSkips()) _logger.LogWarning("Globe style: {Skip}", skip);
