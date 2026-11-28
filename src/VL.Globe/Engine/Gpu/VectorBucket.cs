@@ -273,10 +273,11 @@ internal static partial class VectorBucketBuilder
 
     /// <summary>The background grid alone: it needs no data, so it is drawn at once while the tile's data is on its way.</summary>
     /// <param name="minCells">Cells a side at least: 64 under terrain, a cell a DEM pixel (TileGeometry.TerrainSegments).</param>
-    public static VectorBucket BackgroundBucket(TileKey key, VectorProjection projection = VectorProjection.Sphere, int minCells = 8)
+    /// <param name="exact">Exactly minCells, not more where the sphere's curvature would cut finer (terrain: the opaque tile's cells).</param>
+    public static VectorBucket BackgroundBucket(TileKey key, VectorProjection projection = VectorProjection.Sphere, int minCells = 8, bool exact = false)
     {
         var b = new Builder(key, projection);
-        b.Background(minCells);
+        b.Background(minCells, exact);
         return b.Finish();
     }
 
@@ -422,7 +423,7 @@ internal static partial class VectorBucketBuilder
         // the whole square, a grid so it bends with the sphere; the background layers draw it. Cells of
         // 2 degrees at most, as every other edge here: 8 cells at zoom 1 are 22 degrees, whose middles
         // sank 1.8% of the radius under the globe - a chequerboard seen from afar (the user, 2026-11-21)
-        public void Background(int minCells = 8)
+        public void Background(int minCells = 8, bool exact = false)
         {
             int start = _indices.Count;
             uint first = (uint)_vertices.Count;
@@ -432,7 +433,7 @@ internal static partial class VectorBucketBuilder
             // both neighbours share. Without them each cut its edge across its own chords, and where the
             // chords bend in the screen's plane - looking down on a pole - a pixel of crack showed
             // between every two squares (PoleCapFacts, 2026-11-23).
-            int cells = Math.Max(minCells, (int)Math.Ceiling(Extent / _maxSegment));
+            int cells = exact ? minCells : Math.Max(minCells, (int)Math.Ceiling(Extent / _maxSegment));
             double pad = Extent * 0.01;
             var at = new double[cells + 3];
             at[0] = -pad; at[cells + 2] = Extent + pad;

@@ -24,8 +24,12 @@ internal static class TileGeometry
     public const int Segments = 8;
     public static int SegmentsFor(int zoom) => Math.Max(Segments, 64 >> Math.Min(zoom, 6));
     public const int VertsPerSide = Segments + 1;    // for zoom 3 and finer
-    // Under terrain every tile has 64 cells: a cell a pixel of the DEM two levels coarser (TerrainTiles.LevelsBelow)
+    // Under terrain every tile has 64 cells: a cell a pixel of the DEM two levels coarser (TerrainTiles.LevelsBelow).
+    // Zoom 0 and 1 have more - 180 and 90, a cell 2 degrees, as the background grid's edges are cut - and the GPU's
+    // ground grid has exactly these (GpuVectorTiles.Background): two grids of different cells sample the DEM at
+    // different points, and where the opaque tile came out higher it hid the map (dark stripes zooming out, 2026-11-28).
     public const int TerrainSegments = 64;
+    public static int TerrainSegmentsFor(int zoom) => zoom == 0 ? 180 : zoom == 1 ? 90 : TerrainSegments;
     public const double MaxLatitude = 85.05112877980659;
 
     // The poles (the user, 2026-11-23: the round holes at both poles). Web Mercator stops at 85.05°;
@@ -105,7 +109,7 @@ internal static class TileGeometry
     // edge's, and a skirt - a ring of the four edges' vertices again, lowered - after the caps (IndicesFor).
     public static (D3 centre, Vector3[] offsets, Vector3[] normals, Vector2[] uv) RelativeVertices(TileKey tile, Func<double, double, float>? height = null, float skirt = 0)
     {
-        int seg = height is null ? SegmentsFor(tile.Zoom) : TerrainSegments, side = seg + 1;
+        int seg = height is null ? SegmentsFor(tile.Zoom) : TerrainSegmentsFor(tile.Zoom), side = seg + 1;
         var centre = Centre(tile);
         bool north = NorthCap(tile), south = SouthCap(tile);
         int skirtCount = height is null ? 0 : 4 * side;
@@ -175,7 +179,7 @@ internal static class TileGeometry
     /// <summary>Two triangles per cell for this tile, its pole caps' rows included (<see cref="RelativeVertices"/>).</summary>
     /// <param name="terrain">Under terrain: TerrainSegments cells and the skirt's walls (RelativeVertices with a height).</param>
     public static ushort[] IndicesFor(TileKey tile, bool terrain = false)
-        => _indices.GetOrAdd(((terrain ? TerrainSegments : SegmentsFor(tile.Zoom)) * 4 + (NorthCap(tile) ? 1 : 0) + (SouthCap(tile) ? 2 : 0)) * 2 + (terrain ? 1 : 0), BuildIndices);
+        => _indices.GetOrAdd(((terrain ? TerrainSegmentsFor(tile.Zoom) : SegmentsFor(tile.Zoom)) * 4 + (NorthCap(tile) ? 1 : 0) + (SouthCap(tile) ? 2 : 0)) * 2 + (terrain ? 1 : 0), BuildIndices);
 
     static ushort[] BuildIndices(int packed)
     {

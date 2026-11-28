@@ -44,6 +44,19 @@ public sealed partial class GlobeNode
         return new Built(true, dem, dem?.Version ?? 0, t.Source.Exaggeration);
     }
 
+    // The DEM tile the opaque tile drawn under a square was built with - the square's own, a stand-in's, or the
+    // shown tile it lies in (a finer square cross-fading out over a coarser tile); the GPU's layers take that one
+    // (GpuVectorTiles.DemOf). None drawn there yet: the terrain's own choice.
+    DemTile? DemUnder(TileKey square)
+    {
+        for (var a = square; ; a = a.Parent)
+        {
+            if (_standIns.TryGetValue(a, out var si)) return si.With.Terrain ? si.With.Dem : null;
+            if (_shown.Contains(a) && _loaded.TryGetValue(a, out var s)) return s.With.Terrain ? s.With.Dem : null;
+            if (a.Zoom == 0) return _terrainTiles?.For(square);
+        }
+    }
+
     // a mesh whose terrain is no longer the one the GPU's layers use for its square
     bool Stale(TileKey key, Built with) => BuiltFor(key) != with;
 

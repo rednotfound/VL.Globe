@@ -60,6 +60,11 @@ internal sealed class GpuVectorTiles : IDisposable
     public double RasterFade = 0.3;
     /// <summary>The terrain every ground item is raised by this frame (ROADMAP 0.2); null: the sphere.</summary>
     public TerrainTiles? Terrain;
+    /// <summary>The DEM tile a square's ground is drawn with: the one the globe's opaque tile under it was built with. Null: the terrain's own choice.</summary>
+    // One source for both: the GPU switched to a finer DEM at once while the opaque tiles were rebuilt a few a
+    // frame, and a raster layer cross-fading out drew finer squares over a coarser opaque tile - for those frames
+    // the opaque tile stood above the map and dark stripes crossed it while zooming out (the user, 2026-11-28).
+    public Func<TileKey, DemTile?>? DemOf;
     DemAtlas? _dem;
     // the ground grids under terrain: 64 cells, a cell a DEM pixel (TileGeometry.TerrainSegments)
     readonly Dictionary<TileKey, (Built built, int lastUsed)> _terrainGrids = new();
@@ -442,7 +447,7 @@ internal sealed class GpuVectorTiles : IDisposable
         {
             _dem ??= new DemAtlas(device);
             result.Dem = _dem;
-            RaiseOnTerrain(result.Items, terrain, _dem, _frame);
+            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf);
         }
         _renderer.Current = result;
         if (_frame % 30 == 0) Evict();
@@ -654,7 +659,8 @@ internal sealed class GpuVectorTiles : IDisposable
     {
         var store = Terrain is null ? _backgrounds : _terrainGrids;
         if (store.TryGetValue(key, out var b)) { store[key] = (b.built, _frame); return b.built; }
-        var bucket = VectorBucketBuilder.BackgroundBucket(key, minCells: Terrain is null ? 8 : TileGeometry.TerrainSegments);
+        // under terrain exactly the opaque tile's cells (TileGeometry.TerrainSegmentsFor): the same DEM samples, the same surface
+        var bucket = VectorBucketBuilder.BackgroundBucket(key, minCells: Terrain is null ? 8 : TileGeometry.TerrainSegmentsFor(key.Zoom), exact: Terrain is not null);
         var built = GpuTile.Upload(device, bucket);
         store[key] = (built, _frame);
         return built;
@@ -663,7 +669,7 @@ internal sealed class GpuVectorTiles : IDisposable
     // Terrain (ROADMAP 0.2, algorithm B): every ground item gets the DEM tile of the globe square it is clipped
     // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
     // in that DEM tile. Labels and circles are not raised yet (step 2).
-    internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame)
+    internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null)
     {
         float exaggeration = terrain.Source.Exaggeration;
         for (int i = 0; i < items.Count; i++)
@@ -671,7 +677,7 @@ internal sealed class GpuVectorTiles : IDisposable
             var it = items[i];
             if (it.Pass is VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle) continue;
             var square = SquareOf(it.Key, it.Clip);
-            if (terrain.For(square) is not { } dem) continue;
+            if ((demOf is null ? terrain.For(square) : demOf(square)) is not { } dem) continue;
             int slot = atlas.SlotOf(dem, frame);
             if (slot < 0) continue;
             items[i] = it with { DemRect = Rect(dem.Key, it.Key), DemInfo = new Vector4(slot, exaggeration, SkirtMetres(square), 0) };
