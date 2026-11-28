@@ -409,7 +409,8 @@ public sealed partial class GlobeNode : IDisposable
         double metresPerPixel = height * 2 * Math.Tan(fov / 2) / Math.Max(1f, screenHeight) * GlobeCoordinates.EarthRadius / _radius;
         double latitude = Math.Asin(Math.Clamp(eye.Y / Math.Max(eye.Length(), 1e-9), -1, 1)) * 180 / Math.PI;
         _cameraZoom = GlobeView.ZoomOf(metresPerPixel, Math.Clamp(latitude, -85, 85)) - 1;
-        var selector = new TileSelector { MaxZoom = maxZoom, ScreenSpaceError = Math.Max(0.25f, sse), Relief = _terrainTiles is null ? null : Relief };
+        var selector = new TileSelector { MaxZoom = maxZoom, ScreenSpaceError = Math.Max(0.25f, sse), Relief = _terrainTiles is null ? null : Relief,
+            GroundAt = _terrainTiles is { } tt ? (lon, lat) => tt.Pyramid.HeightAt(lon, lat, 22) * tt.Source.Exaggeration : null };
         return selector.Select(eye, frustum, fov, Math.Max(1f, screenHeight), _radius);
     }
 
