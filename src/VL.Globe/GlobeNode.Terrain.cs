@@ -25,6 +25,11 @@ public sealed partial class GlobeNode
         if (view.Height < view.Floor()) view.SetHeight(view.Height);
     }
 
+    // the highest ground a tile may hold, metres: the DEM tile it is drawn with covers it, a tenth more for what a
+    // coarse DEM averages away; TileSelector culls with it
+    double Relief(TileKey tile)
+        => _terrainTiles is { } t && t.Pyramid.Best(t.Want(tile)) is { } dem ? Math.Max(0, dem.Max) * 1.1 * t.Source.Exaggeration : 0;
+
     // into the log, once a second at most while it changes: how far the terrain has come, and how many levels
     // coarser than wanted the shown tiles' DEMs are (a stand-in far coarser than its neighbour shows as a wall)
     string _terrainLogged = "";

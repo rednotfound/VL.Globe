@@ -21,6 +21,11 @@ internal sealed class TileSelector
     // one-level seam read as 2x-stretched text beside 1x (the user over northern China, 2026-11-20).
     public double ScreenSpaceError { get; init; } = 1.41;
     public int MaxTiles { get; init; } = 400;
+    /// <summary>Terrain (ROADMAP 0.2): the highest the ground of a tile reaches, metres; null: the sphere.</summary>
+    // Culled at sea level, the slope of a mountain close below a tilted camera was outside the frustum where the
+    // sphere under it lies, and its tiles were never drawn - a hole to the globe's colour under Fuji's summit
+    // (the user, 2026-11-28). Each tile's bound, horizon and distance take its relief into account.
+    public Func<TileKey, double>? Relief { get; init; }
 
     /// <param name="camera">Camera position in scene units.</param>
     /// <param name="frustum">The camera's view frustum, or null to skip frustum culling.</param>
@@ -41,11 +46,13 @@ internal sealed class TileSelector
         {
             var t = stack.Pop();
             var (centre, r) = TileGeometry.Bounds(t);
+            double relief = Math.Max(0, Relief?.Invoke(t) ?? 0) / TileGeometry.EarthRadius;   // in radii
+            r += (float)relief;
 
             // horizon: a point p on the unit sphere is in view when dot(p, C) > 1. The tile's bounding
             // sphere was too generous (a zoom-2 tile wholly behind the limb passed and was fetched),
             // so sample the tile itself on a 5 x 5 grid, with a little slack for what lies between.
-            if (t.Zoom >= 2 && !AboveHorizon(t, cn)) continue;
+            if (t.Zoom >= 2 && !AboveHorizon(t, cn, relief)) continue;
             if (frustum is { } f)
             {
                 // Stride 4.2's frustum tests boxes only: the box around the tile's bounding sphere.
@@ -56,7 +63,7 @@ internal sealed class TileSelector
 
             if (t.Zoom < MaxZoom && result.Count + stack.Count < MaxTiles)
             {
-                var d = Math.Max(DistanceToTile(t, cn), 1e-12);
+                var d = Math.Max(DistanceToTile(t, cn) - relief, 1e-12);
                 // A texel's width shrinks with cos(latitude) inside one tile. Taken at the tile's middle,
                 // a tile spanning 66-41 N was judged by cos 56 while its near edge at 41 N is 1.34x wider:
                 // drawn at 2.55 px per texel, its text visibly stretched beside a sharp neighbour
@@ -99,12 +106,13 @@ internal sealed class TileSelector
         return Math.Sqrt(dx * dx + dy * dy + dz * dz);
     }
 
-    static bool AboveHorizon(TileKey t, Vector3 cn)
+    static bool AboveHorizon(TileKey t, Vector3 cn, double relief = 0)
     {
         double n = t.TilesPerSide;
         const int k = 4;
-        // spacing between samples, in radians of arc, bounds how far an unsampled point can rise
-        var slack = 1.0 - Math.Cos(Math.PI / n / k * 1.5);
+        // spacing between samples, in radians of arc, bounds how far an unsampled point can rise; a mountain is
+        // seen over the horizon from farther - generously, twice its height
+        var slack = 1.0 - Math.Cos(Math.PI / n / k * 1.5) + 2 * relief;
         for (int j = 0; j <= k; j++)
         {
             var lat = TileGeometry.LatitudeOf((t.Y + (double)j / k) / n);
