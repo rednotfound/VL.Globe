@@ -800,6 +800,10 @@ The shape (RESEARCH-TERRAIN section 3):
 - **Depth**: under terrain the ground layers keep their own depth, not the sphere's (GL JS writes none either).
 
 ### Step 1 — the ground and the raster layers
+**Done 2026-11-28** (branch `feature/terrain`): Mapterhorn read back at the Matterhorn 4476 m (4478) and Fuji 3772 m (3776);
+every ground pass and the opaque tiles raised by one Elevation; the camera's floor and near plane above the ground;
+`Mapterhorn` and `XyzTerrain [Globe.Terrain]`, GlobeWindow's Terrain pin, two help patches. Seen by the user in vvvv:
+walls from a mesh swap were fixed, then gone (NOTES 2026-11-28). Not yet looked at by the user: the GSI help at Fuji.
 1. `DemTiles`: fetch (the source's HTTP client and disk cache), decode (SkiaSharp, no colour conversion),
    quadrants, borders, eviction; `HeightAt(lon, lat)` and per-tile min/max. Tests with synthetic Terrarium
    tiles (a known surface encoded, decoded back, edges equal across tiles).
