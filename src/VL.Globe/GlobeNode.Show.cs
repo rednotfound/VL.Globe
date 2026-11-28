@@ -20,6 +20,7 @@ public sealed partial class GlobeNode
         public required D3 Centre;
         public required ModelComponent Model;
         public TileKey From;
+        public Built With;
         public void Dispose() { Vertices.Dispose(); Indices.Dispose(); }
     }
     readonly Dictionary<TileKey, StandIn> _standIns = new();
@@ -52,9 +53,9 @@ public sealed partial class GlobeNode
             keep.Add(square);
             if (!_standIns.TryGetValue(square, out var si))
             {
-                var (vb, ib, mesh, centre) = BuildMesh(_device, square);
+                var (vb, ib, mesh, centre, with) = BuildMesh(_device, square);
                 var (entity, model) = MakeEntity(square, mesh, _plain, centre);
-                si = new StandIn { Entity = entity, Vertices = vb, Indices = ib, Centre = centre, Model = model, From = fromKey };
+                si = new StandIn { Entity = entity, Vertices = vb, Indices = ib, Centre = centre, Model = model, From = fromKey, With = with };
                 _standIns[square] = si;
                 _root.Transform.Children.Add(entity.Transform);
             }

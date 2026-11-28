@@ -95,7 +95,7 @@ internal static class GpuFixtureRenderer
         };
         """;
 
-    static void DrawGlobeTileDepth(Gpu gpu, CommandList cl, IEnumerable<TileKey> tiles, D3 eye, float radius, Matrix view, Matrix projection)
+    static void DrawGlobeTileDepth(Gpu gpu, CommandList cl, IEnumerable<TileKey> tiles, D3 eye, float radius, Matrix view, Matrix projection, TerrainTiles? terrain = null)
     {
         var effect = gpu.DepthEffect;
         ParameterKey? key = null;
@@ -117,9 +117,11 @@ internal static class GpuFixtureRenderer
         pipeline.Update();
         foreach (var tile in tiles)
         {
-            var (centre, offsets, _, _) = TileGeometry.RelativeVertices(tile);
+            // under terrain as GlobeNode builds them: the same heights the GPU's layers are raised by
+            var height = terrain is null ? null : terrain.HeightOf(tile, terrain.For(tile));
+            var (centre, offsets, _, _) = TileGeometry.RelativeVertices(tile, height, GpuVectorTiles.SkirtMetres(tile));
             var positions = offsets.Select(o => o * radius).ToArray();
-            var indices = TileGeometry.IndicesFor(tile);
+            var indices = TileGeometry.IndicesFor(tile, terrain is not null);
             using var vb = global::Stride.Graphics.Buffer.Vertex.New(gpu.Device, positions);
             using var ib = global::Stride.Graphics.Buffer.Index.New(gpu.Device, indices);
             var world = Matrix.Translation(TileGeometry.Translation(centre, radius, eye));
@@ -135,7 +137,7 @@ internal static class GpuFixtureRenderer
     /// <summary>A globe frame as vvvv draws it (on the sphere, linearised, lifted, fogged) over an opaque ground, read back RGBA.
     /// With <paramref name="globeTiles"/>, those tiles' depth first, as the globe's own tiles are in vvvv's scene.</summary>
     public static byte[] RenderGlobe(VectorRenderer.Frame frame, Matrix view, Matrix projection, int width, int height, bool fog, IEnumerable<TileKey>? globeTiles = null,
-        MultisampleCount samples = MultisampleCount.None, VectorRenderer.SceneLight? light = null)
+        MultisampleCount samples = MultisampleCount.None, VectorRenderer.SceneLight? light = null, TerrainTiles? terrain = null)
     {
         lock (Lock)
         {
@@ -149,7 +151,7 @@ internal static class GpuFixtureRenderer
             cl.SetRenderTargetAndViewport(depth, target);
             cl.Clear(target, new Color4(0.2f, 0.2f, 0.2f, 1));
             cl.Clear(depth, DepthStencilClearOptions.DepthBuffer | DepthStencilClearOptions.Stencil, 1, 0);
-            if (globeTiles != null) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection);
+            if (globeTiles != null) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection, terrain);
             // one frame: every label placed in it; with a light, its shadows as vvvv draws them
             var renderer = new VectorRenderer { FadeDuration = 0, Light = light };
             renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, height, frame, renderer.Lift, linearize: false, flat: false,

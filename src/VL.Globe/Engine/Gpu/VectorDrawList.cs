@@ -159,7 +159,7 @@ internal static class VectorDrawList
                     // an extrusion is lit in sRGB as GL JS lights it, then linearised in the shader
                     var tint = r.Kind == RangeKind.Extrusion || !linearize ? new Vector4((float)c.R, (float)c.G, (float)c.B, (float)c.A) : Linear(c);
                     items.Add(new VectorRenderer.Item(tile.Vertices, tile.Indices!, r.Start, r.Count, w, centre,
-                        tint, (float)half, line, Widen(clip), kind, 1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex));
+                        tint, (float)half, line, Widen(clip), kind, 1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex, Key: tile.Bucket.Key));
                 }
             }
         // The buildings' ground halo (ROADMAP 6b, B): black over the ground at each wall's foot - the layer's walls
@@ -175,7 +175,7 @@ internal static class VectorDrawList
                     if (r.Kind is RangeKind.Extrusion or RangeKind.Halo)
                         items.Add(new VectorRenderer.Item(tile.Vertices, tile.Indices!, r.Start, r.Count, world(tile), tile.Bucket.Centre.ToVector3(),
                             new Vector4(0, 0, 0, halo * (float)Math.Min(1, color.A)), 0, false, Widen(clip), VectorRenderer.Pass.Triangles,
-                            1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex, Halo: haloRadius));
+                            1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex, Halo: haloRadius, Key: tile.Bucket.Key));
             }
     }
 

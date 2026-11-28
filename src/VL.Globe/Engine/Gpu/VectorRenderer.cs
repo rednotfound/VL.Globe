@@ -42,7 +42,10 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     internal readonly record struct Item(Buffer Vertices, Buffer Indices, int Start, int Count, Matrix World, Vector3 Centre,
         Vector4 Color, float HalfWidth, bool IsLine, Vector4 Clip, Pass Pass = Pass.Triangles, float Tiles = 1, TextDraw? Text = null,
-        CircleDraw? Circle = null, TileProjection.Geo Geo = default, int BaseVertex = 0, RasterDraw? Raster = null, float Halo = 0);
+        CircleDraw? Circle = null, TileProjection.Geo Geo = default, int BaseVertex = 0, RasterDraw? Raster = null, float Halo = 0,
+        // terrain (ROADMAP 0.2): the bucket's tile; the place of its uv in its DEM tile (u0 v0 u1 v1), and the DEM's
+        // slice, exaggeration (0: none) and skirt metres - GvDraws' DemRect and DemInfo
+        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default);
 
     internal sealed class Frame
     {
@@ -61,6 +64,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         // where 3D buildings fade out, from X to Y in scene units from the eye (0 0: they do not): they
         // end where the vector tiles fall below the camera's zoom (GpuVectorTiles.FloorReach)
         public Vector2 ExtrusionFade;
+        // terrain's heights on the GPU (ROADMAP 0.2): what the items' DemInfo slices index; null without terrain
+        public DemAtlas? Dem;
     }
 
     public volatile Frame? Current;
@@ -172,11 +177,16 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     {
         public Matrix WorldView;
         public Vector4 Color, Clip, TileTrig, CentreHalfWidth, Misc;   // Misc: Mercator y, tiles a side, is a line, a ground halo's radius in metres
-        public const int Size = 64 + 5 * 16;
+        public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt
+        public const int Size = 64 + 7 * 16;
     }
     DrawData[] _drawData = new DrawData[256];
     Buffer? _draws, _drawIds;
     int _drawCapacity;
+
+    Texture? _noDem;
+    // two slices: one would be viewed as a Texture2D, not the array the shader declares; never read (DemInfo.y 0)
+    Texture NoDem(GraphicsDevice device) => _noDem ??= Texture.New2D(device, 1, 1, PixelFormat.R32_Float, TextureFlags.ShaderResource, 2);
 
     void EnsureDrawBuffers(GraphicsDevice device, int count)
     {
@@ -406,8 +416,13 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                 WorldView = Matrix.Transpose(it.World * view), Color = it.Color, Clip = it.Clip, TileTrig = it.Geo.Trig,
                 CentreHalfWidth = new Vector4(it.Centre, it.HalfWidth),
                 Misc = new Vector4(it.Geo.MercatorY, it.Tiles, it.IsLine ? 1f : 0f, it.Halo),
+                DemRect = it.DemRect, DemInfo = it.DemInfo,
             };
         }
+        // terrain's heights: the slices queued since the last frame first; a slice of zeros when there is no terrain
+        frame.Dem?.Flush(commandList);
+        if (_keys.TryGetValue("GlobeVector.GvDem", out var demKey))
+            parameters.Set((ObjectParameterKey<Texture>)demKey, frame.Dem?.Texture ?? NoDem(commandList.GraphicsDevice));
         if (itemCount > 0) _draws!.SetData(commandList, new ReadOnlySpan<DrawData>(_drawData, 0, itemCount));
         parameters.Set((ObjectParameterKey<Buffer>)_keys["GlobeVector.GvDraws"], _draws!);
         bool vectorApplied = false;

@@ -16,6 +16,8 @@ shader GlobeVector : ShaderBase
         float4 TileTrig;        // the tile centre's sin and cos of latitude, sin and cos of longitude (TileProjection.Geo)
         float4 CentreHalfWidth; // the tile's centre on the unit sphere (for the tangent frame); half the width, px (0: a fill)
         float4 Misc;            // the tile centre's Mercator y (radians), tiles per side (2^z), is a line, a ground halo's radius in metres (0: not one)
+        float4 DemRect;         // terrain (ROADMAP 0.2): the tile's square in its DEM tile, u0 v0 u1 v1
+        float4 DemInfo;         // the DEM tile's slice in GvDem; the exaggeration (0: no terrain); a skirt's depth, metres
     };
 
     rgroup PerDraw.GvDraws
@@ -59,6 +61,10 @@ shader GlobeVector : ShaderBase
         AddressV = Clamp;
         MaxAnisotropy = 16;
     };
+
+    // terrain's heights (Engine/Terrain/DemAtlas.cs): a 258 x 258 slice a DEM tile, metres, a pixel of border
+    // all round from its neighbours - read by Load and blended here, as GL JS's get_elevation does
+    stage Texture2DArray<float> GvDem;
 
     stage stream float GvDrawIn : TEXCOORD4;     // per instance: the draw's index in GvDraws (a float: exact to 2^24)
     stage stream float GvDrawId;                 // to the pixel shader: the same for the whole draw, rounded there
@@ -134,6 +140,24 @@ shader GlobeVector : ShaderBase
         return rel;
     }
 
+    // The ground's height at a place in the tile, metres times the exaggeration; 0 without terrain. Bilinear
+    // between pixel centres, the arithmetic of DemPyramid.Sample in C# (the opaque tiles, picking, the camera).
+    float Elevation(GvDraw dr, float2 uv)
+    {
+        if (dr.DemInfo.y == 0) return 0;
+        float2 dem = lerp(dr.DemRect.xy, dr.DemRect.zw, uv);
+        float2 f = clamp(dem * 256 + 0.5, 0, 257);
+        int2 p = min(int2(floor(f)), 256);
+        float2 a = f - p;
+        int slice = (int)dr.DemInfo.x;
+        float h00 = GvDem.Load(int4(p.x, p.y, slice, 0));
+        float h10 = GvDem.Load(int4(p.x + 1, p.y, slice, 0));
+        float h01 = GvDem.Load(int4(p.x, p.y + 1, slice, 0));
+        float h11 = GvDem.Load(int4(p.x + 1, p.y + 1, slice, 0));
+        float top = h00 * (1 - a.x) + h10 * a.x, bottom = h01 * (1 - a.x) + h11 * a.x;
+        return (top * (1 - a.y) + bottom * a.y) * dr.DemInfo.y;
+    }
+
     // A row of the background's pole cap (VectorBucket Background, as TileGeometry.CapRows for the
     // globe's tiles - MapLibre GL JS extends the edge rows of tiles to the poles): the Mercator edge
     // point at this u, moved towards the pole by the cap's fraction of the latitude left
@@ -172,9 +196,23 @@ shader GlobeVector : ShaderBase
         bool haloOuter = haloRadius > 0 && streams.GvEdgeIn.y > 0;
         if (haloOuter && dot(haloNormal, haloNormal) > 0)
             uvIn += normalize(haloNormal) * haloRadius * GvTiles / (40075016.686 * max(dr.TileTrig.y, 1e-6));
-        float3 position = Relative(dr, uvIn, GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0);
+        // Terrain (ROADMAP 0.2, algorithm B): every vertex raised by the ground's height under it, one function
+        // for every pass. The background grid's margin past its square is its skirt there (GvExtrude.w): held at
+        // the square's edge and lowered, a wall that closes the crack to a neighbour drawn from another DEM level.
+        float elevation = Elevation(dr, uvIn);
+        if (streams.GvExtrude.w != 0 && dr.DemInfo.y != 0)
+        {
+            uvIn = saturate(uvIn);
+            elevation = Elevation(dr, uvIn) - dr.DemInfo.z;
+        }
+        float3 position = Relative(dr, uvIn, (GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0) + elevation);
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;
-        if (streams.GvExtrude.z != 0 && GvFlat < 0.5) position = PoleCap(dr, uvIn, streams.GvExtrude.z / 63.0);
+        if (streams.GvExtrude.z != 0 && GvFlat < 0.5)
+        {
+            position = PoleCap(dr, uvIn, streams.GvExtrude.z / 63.0);
+            // the cap holds the height of the Mercator edge it starts from
+            if (elevation != 0) position = (dr.CentreHalfWidth.xyz + position) * (1 + elevation / 6378137.0) - dr.CentreHalfWidth.xyz;
+        }
         float4 v = mul(float4(position, 1), GvWorldView);
         float outset = 0;
         float2 uvShift = 0;
@@ -300,7 +338,8 @@ shader GlobeVector : ShaderBase
         // glPolygonOffset, so a face seen at a slant keeps its own pixels.
         if (GvExtrusion > 0.5 && GvDepthBias > 0)
             streams.Depth += GvDepthBias * (0.5 * (abs(ddx(streams.Depth)) + abs(ddy(streams.Depth))) + 1e-6);
-        if (GvFlat < 0.5 && GvExtrusion < 0.5)
+        // Not under terrain: the ground is then the raised mesh, its own depth (GL JS writes no tile depth there either)
+        if (GvFlat < 0.5 && GvExtrusion < 0.5 && dr.DemInfo.y == 0)
         {
             float3 p = streams.GvViewPos, centre = GvSphere.xyz;
             float c = GvSphere.w;

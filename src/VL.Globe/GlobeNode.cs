@@ -132,9 +132,10 @@ public sealed partial class GlobeNode : IDisposable
 
     // Every enabled layer's credit, the imagery's first; the same string while they do not change (VL
     // compares by identity)
-    string Attribution(GlobeLayer? input)
+    string Attribution(GlobeLayer? input, GlobeTerrain? terrain)
     {
         var joined = AttributionOf(input);
+        if (terrain is not null) joined = AttributionLayer.Join(new[] { joined, terrain.Attribution });
         if (joined != _attribution) _attribution = joined;
         return _attribution;
     }
@@ -143,6 +144,7 @@ public sealed partial class GlobeNode : IDisposable
         => AttributionLayer.Join(input?.Leaves().Select(l => l.Raster is { } r ? r.Attribution : l.Vector is { } v ? v.Attribution : l.Attribution) ?? Enumerable.Empty<string?>());
 
     /// <param name="input">What to draw on the surface: a layer from OpenStreetMap, XyzTiles, VectorTiles, FeatureLayer or Geometry, or several from Group.</param>
+    /// <param name="terrain">The heights the surface is raised by, from Terrain. Unconnected: a smooth sphere.</param>
     /// <param name="camera">The camera entity the scene is rendered with.</param>
     /// <param name="radius">The globe's radius in scene units.</param>
     /// <param name="background">The globe's colour under its layers, also while off. Transparent (unconnected): no globe, the layers alone - GlobeWindow gives a dark blue.</param>
@@ -164,7 +166,7 @@ public sealed partial class GlobeNode : IDisposable
         // vvvv's order (2026-11-23, the user: "vvvv gamma的节点有自己的要求和传统的"): the main inputs first,
         // configuration between, Enabled last - as 237 of the 289 patched nodes with an Enabled pin in
         // vvvv 7.4's packs, and the Gray Book's "Main input left".
-        GlobeLayer? input = null, Entity? camera = null, float radius = 1f, Color4 background = default,
+        GlobeLayer? input = null, GlobeTerrain? terrain = null, Entity? camera = null, float radius = 1f, Color4 background = default,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] float screenHeight = 0f, int maxZoom = 19, float screenSpaceError = 1.41f, int maxRequestsInFlight = 6, float fadeDuration = 0.3f,
         // On, as SceneWindow's and Skia's Renderer's Enabled are (the user, 2026-11-23: off, nobody can tell
         // whether the window is working). What is fetched is each layer's matter; help patches still ship
@@ -183,9 +185,10 @@ public sealed partial class GlobeNode : IDisposable
         var layers = ShapesOnTheGpu(input?.Leaves().ToList() ?? new List<GlobeLayer>());
         try
         {
+            var activeTerrain = enabled && terrain is { Enabled: true } ? terrain : null;
             var entity = UpdateCore(out tilesVisible, out tilesLoading, out requestsSent, out bytesReceived, out _, out status,
-                camera, enabled, radius, background, maxZoom, screenSpaceError, maxRequestsInFlight, ScreenHeight(screenHeight, camera), fadeDuration, layers);
-            attribution = Attribution(input);
+                camera, enabled, radius, background, maxZoom, screenSpaceError, maxRequestsInFlight, ScreenHeight(screenHeight, camera), fadeDuration, layers, activeTerrain);
+            attribution = Attribution(input, activeTerrain);
             _attributionLayer.Text = enabled ? attribution : "";
             return entity;
         }
@@ -232,7 +235,7 @@ public sealed partial class GlobeNode : IDisposable
         out int tilesVisible, out int tilesLoading, out int requestsSent, out long bytesReceived, out string attribution, out string status,
         Entity? camera, bool enabled, float radius, Color4 background,
         int maxZoom, float screenSpaceError, int maxRequestsInFlight, float screenHeight, float fadeDuration,
-        IEnumerable<GlobeLayer>? layers)
+        IEnumerable<GlobeLayer>? layers, GlobeTerrain? terrain = null)
     {
         _frame++;
         double fade = Math.Max(0, fadeDuration);
@@ -271,6 +274,16 @@ public sealed partial class GlobeNode : IDisposable
         // the scans run on the thread pool and the layers have no logger
         while (TileCacheJanitor.Reports.TryDequeue(out var report)) _logger.LogInformation("Globe cache: {Report}", report);
 
+        // Terrain (ROADMAP 0.2): its tiles asked for and taken in before anything is built on them; the GPU's layers
+        // and the globe's opaque tiles are raised by the same TerrainTiles
+        if (!ReferenceEquals(_terrainTiles?.Source, terrain))
+        {
+            _terrainTiles?.Dispose();
+            _terrainTiles = terrain is null ? null : new TerrainTiles(terrain);
+        }
+        _terrainTiles?.Step(wanted, _frame, Math.Max(1, maxRequestsInFlight));
+        _gpu.Terrain = _terrainTiles;
+
         // Transparent: no tiles - the layers alone, on the sphere's depth they compute themselves
         bool tiles = background.A > 0;
         if (_device is not null && tiles) Plain(_device, background);   // a new colour goes to every tile
@@ -295,6 +308,7 @@ public sealed partial class GlobeNode : IDisposable
         ShowBackground(camera is not null ? _device : null, background);
         Stage("select+requests");
         Show(DrawSet.Resolve(tiles ? wanted : new List<TileKey>(), _loaded.ContainsKey));
+        Remesh();
         Stage("show");
         // Every frame, not on change: with a camera-relative camera each tile sits at (centre - eye),
         // and the eye moved. Subtracted in double, then cast - the whole point of item 1.

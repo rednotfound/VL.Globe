@@ -24,6 +24,8 @@ internal static class TileGeometry
     public const int Segments = 8;
     public static int SegmentsFor(int zoom) => Math.Max(Segments, 64 >> Math.Min(zoom, 6));
     public const int VertsPerSide = Segments + 1;    // for zoom 3 and finer
+    // Under terrain every tile has 64 cells: a cell a pixel of the DEM two levels coarser (TerrainTiles.LevelsBelow)
+    public const int TerrainSegments = 64;
     public const double MaxLatitude = 85.05112877980659;
 
     // The poles (the user, 2026-11-23: the round holes at both poles). Web Mercator stops at 85.05°;
@@ -97,12 +99,17 @@ internal static class TileGeometry
     }
 
     /// <summary>The tile's vertices as offsets from <see cref="Centre"/> on the unit sphere, their unit normals and texture coordinates.</summary>
-    public static (D3 centre, Vector3[] offsets, Vector3[] normals, Vector2[] uv) RelativeVertices(TileKey tile)
+    /// <param name="height">Terrain (ROADMAP 0.2): metres at (u, v) in the tile - the GPU's Elevation, the same DEM tile. Null: the sphere.</param>
+    /// <param name="skirt">Under terrain, how far the skirt along the four edges goes down, metres.</param>
+    // Under terrain: TerrainSegments cells, each vertex raised along its radius by the height, the caps by their
+    // edge's, and a skirt - a ring of the four edges' vertices again, lowered - after the caps (IndicesFor).
+    public static (D3 centre, Vector3[] offsets, Vector3[] normals, Vector2[] uv) RelativeVertices(TileKey tile, Func<double, double, float>? height = null, float skirt = 0)
     {
-        int seg = SegmentsFor(tile.Zoom), side = seg + 1;
+        int seg = height is null ? SegmentsFor(tile.Zoom) : TerrainSegments, side = seg + 1;
         var centre = Centre(tile);
         bool north = NorthCap(tile), south = SouthCap(tile);
-        var offsets = new Vector3[side * side + ((north ? 1 : 0) + (south ? 1 : 0)) * CapRows * side];
+        int skirtCount = height is null ? 0 : 4 * side;
+        var offsets = new Vector3[side * side + ((north ? 1 : 0) + (south ? 1 : 0)) * CapRows * side + skirtCount];
         var normals = new Vector3[offsets.Length];
         var uv = new Vector2[offsets.Length];
         double global = (double)tile.TilesPerSide * seg;
@@ -114,8 +121,9 @@ internal static class TileGeometry
                 var lon = LongitudeOf((tile.X * seg + i) / global);
                 var (x, y, z) = OnSphere(lon, lat);
                 var p = new D3(x, y, z);
-                offsets[j * side + i] = (p - centre).ToVector3();
                 normals[j * side + i] = p.ToVector3();
+                if (height is not null) p = p * (1 + height((double)i / seg, (double)j / seg) / EarthRadius);
+                offsets[j * side + i] = (p - centre).ToVector3();
                 uv[j * side + i] = new Vector2((float)i / seg, (float)j / seg);
             }
         }
@@ -133,14 +141,30 @@ internal static class TileGeometry
                 {
                     var (x, y, z) = OnSphere(LongitudeOf((tile.X * seg + i) / global), lat);
                     var p = new D3(x, y, z);
-                    offsets[at] = (p - centre).ToVector3();
                     normals[at] = p.ToVector3();
+                    if (height is not null) p = p * (1 + height((double)i / seg, v) / EarthRadius);
+                    offsets[at] = (p - centre).ToVector3();
                     uv[at] = new Vector2((float)i / seg, v);
                 }
             }
         }
+        // the skirt: north edge, south edge (west to east), west edge, east edge (north to south)
+        if (height is not null)
+            for (int e = 0; e < 4; e++)
+                for (int k = 0; k < side; k++, at++)
+                {
+                    int i = e < 2 ? k : e == 2 ? 0 : seg, j = e < 2 ? (e == 0 ? 0 : seg) : k;
+                    var (x, y, z) = OnSphere(LongitudeOf((tile.X * seg + i) / global), LatitudeOf((tile.Y * seg + j) / global));
+                    var p = new D3(x, y, z);
+                    normals[at] = p.ToVector3();
+                    p = p * (1 + (height((double)i / seg, (double)j / seg) - skirt) / EarthRadius);
+                    offsets[at] = (p - centre).ToVector3();
+                    uv[at] = new Vector2((float)i / seg, (float)j / seg);
+                }
         return (centre, offsets, normals, uv);
     }
+
+    public const double EarthRadius = 6378137;
 
     /// <summary>Where a tile entity goes, scaled by <paramref name="radius"/>: relative to <paramref name="eye"/> when given, absolute otherwise.</summary>
     public static Vector3 Translation(D3 centre, float radius, D3? eye)
@@ -149,11 +173,14 @@ internal static class TileGeometry
     static readonly System.Collections.Concurrent.ConcurrentDictionary<int, ushort[]> _indices = new();
 
     /// <summary>Two triangles per cell for this tile, its pole caps' rows included (<see cref="RelativeVertices"/>).</summary>
-    public static ushort[] IndicesFor(TileKey tile)
-        => _indices.GetOrAdd(SegmentsFor(tile.Zoom) * 4 + (NorthCap(tile) ? 1 : 0) + (SouthCap(tile) ? 2 : 0), BuildIndices);
+    /// <param name="terrain">Under terrain: TerrainSegments cells and the skirt's walls (RelativeVertices with a height).</param>
+    public static ushort[] IndicesFor(TileKey tile, bool terrain = false)
+        => _indices.GetOrAdd(((terrain ? TerrainSegments : SegmentsFor(tile.Zoom)) * 4 + (NorthCap(tile) ? 1 : 0) + (SouthCap(tile) ? 2 : 0)) * 2 + (terrain ? 1 : 0), BuildIndices);
 
-    static ushort[] BuildIndices(int key)
+    static ushort[] BuildIndices(int packed)
     {
+        bool skirt = (packed & 1) != 0;
+        int key = packed / 2;
         int seg = key / 4, side = seg + 1;
         bool north = (key & 1) != 0, south = (key & 2) != 0;
         var idx = new System.Collections.Generic.List<ushort>(seg * (seg + 2 * CapRows) * 6);
@@ -175,11 +202,24 @@ internal static class TileGeometry
                 idx.Add(a); idx.Add(c); idx.Add(b);
                 idx.Add(b); idx.Add(c); idx.Add(d);
             }
+        if (skirt)
+        {
+            int start = side * side + ((north ? 1 : 0) + (south ? 1 : 0)) * CapRows * side;
+            for (int e = 0; e < 4; e++)
+                for (int k = 0; k < seg; k++)
+                {
+                    int Grid(int m) => e < 2 ? (e == 0 ? 0 : seg) * side + m : m * side + (e == 2 ? 0 : seg);
+                    ushort g0 = (ushort)Grid(k), g1 = (ushort)Grid(k + 1), s0 = (ushort)(start + e * side + k), s1 = (ushort)(s0 + 1);
+                    idx.Add(g0); idx.Add(g1); idx.Add(s0);
+                    idx.Add(g1); idx.Add(s1); idx.Add(s0);
+                }
+        }
         return idx.ToArray();
     }
 
     /// <summary>The tile's centre on the unit sphere and the radius of a sphere around its corners.</summary>
-    public static (Vector3 centre, float radius) Bounds(TileKey tile)
+    /// <param name="metres">Under terrain, the farthest its ground is from the sphere, metres: the bound grows by it.</param>
+    public static (Vector3 centre, float radius) Bounds(TileKey tile, float metres = 0)
     {
         double n = tile.TilesPerSide;
         var (cx, cy, cz) = OnSphere(LongitudeOf((tile.X + 0.5) / n), LatitudeOf((tile.Y + 0.5) / n));
@@ -196,6 +236,6 @@ internal static class TileGeometry
         // A tile wider than ~90 degrees bulges outward beyond its corners' chord; at zoom 0-1 just
         // take the whole sphere.
         if (tile.Zoom <= 1) { centre = Vector3.Zero; r = 1f; }
-        return (centre, r * 1.05f);
+        return (centre, r * 1.05f + metres / (float)EarthRadius);
     }
 }

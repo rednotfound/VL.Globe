@@ -51,6 +51,17 @@ internal sealed class TerrainTiles : IDisposable
         return t;
     }
 
+    /// <summary>The height function a globe tile's mesh is built with on the CPU: GlobeVector.sdsl's Elevation, in C#.</summary>
+    // (u, v) in the globe tile -> the DEM tile's uv through the same rectangle the GPU gets (DemRect), sampled with
+    // DemPyramid.Sample, times the exaggeration. No DEM yet: 0, as the GPU draws the square without one.
+    public Func<double, double, float> HeightOf(TileKey globeTile, DemTile? dem)
+    {
+        if (dem is null) return static (_, _) => 0f;
+        var r = GpuVectorTiles.Rect(dem.Key, globeTile);
+        float exaggeration = _source.Exaggeration;
+        return (u, v) => DemPyramid.Sample(dem, r.X + (r.Z - r.X) * (float)u, r.Y + (r.W - r.Y) * (float)v) * exaggeration;
+    }
+
     /// <summary>Takes what arrived and asks for what the globe tiles lack; gives back the DEM tiles whose heights changed.</summary>
     public List<DemTile> Step(IReadOnlyList<TileKey> wanted, int frame, int maxRequests)
     {

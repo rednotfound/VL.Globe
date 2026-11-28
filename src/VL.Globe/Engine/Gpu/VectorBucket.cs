@@ -32,7 +32,7 @@ internal struct VectorVertex
 {
     ushort _u, _v;             // (uv + 0.5) x 32768
     sbyte _ex, _ey;            // the extrusion x 63, rounded as GL JS rounds it
-    sbyte _cap, _spare;        // the element is R8G8B8A8_SInt (4 bytes, as Stride wants); .z: a pole cap's row (Cap)
+    sbyte _cap, _skirt;        // the element is R8G8B8A8_SInt (4 bytes, as Stride wants); .z: a pole cap's row (Cap); .w: Skirt
     System.Half _n, _width;
     public uint Color;         // the feature's colour, straight sRGB bytes R G B A, where it depends on the feature; else white
 
@@ -56,6 +56,9 @@ internal struct VectorVertex
 
     /// <summary>0, or for the background's pole cap the way from the Mercator edge (v 0 north, 1 south) to the pole, in 63rds.</summary>
     public int Cap { readonly get => _cap; set => _cap = (sbyte)Math.Clamp(value, 0, 63); }
+
+    /// <summary>The background grid's margin past its square: under terrain held at the square's edge and lowered, a skirt.</summary>
+    public bool Skirt { readonly get => _skirt != 0; set => _skirt = (sbyte)(value ? 1 : 0); }
 
     /// <summary>-1..1 across a line, 0..1 out from a round cap's centre, 0 for a fill; a wall's vertical gradient.</summary>
     public float N { readonly get => (float)_n; set => _n = (System.Half)value; }
@@ -269,10 +272,11 @@ internal static partial class VectorBucketBuilder
     }
 
     /// <summary>The background grid alone: it needs no data, so it is drawn at once while the tile's data is on its way.</summary>
-    public static VectorBucket BackgroundBucket(TileKey key, VectorProjection projection = VectorProjection.Sphere)
+    /// <param name="minCells">Cells a side at least: 64 under terrain, a cell a DEM pixel (TileGeometry.TerrainSegments).</param>
+    public static VectorBucket BackgroundBucket(TileKey key, VectorProjection projection = VectorProjection.Sphere, int minCells = 8)
     {
         var b = new Builder(key, projection);
-        b.Background();
+        b.Background(minCells);
         return b.Finish();
     }
 
@@ -418,7 +422,7 @@ internal static partial class VectorBucketBuilder
         // the whole square, a grid so it bends with the sphere; the background layers draw it. Cells of
         // 2 degrees at most, as every other edge here: 8 cells at zoom 1 are 22 degrees, whose middles
         // sank 1.8% of the radius under the globe - a chequerboard seen from afar (the user, 2026-11-21)
-        public void Background()
+        public void Background(int minCells = 8)
         {
             int start = _indices.Count;
             uint first = (uint)_vertices.Count;
@@ -428,7 +432,7 @@ internal static partial class VectorBucketBuilder
             // both neighbours share. Without them each cut its edge across its own chords, and where the
             // chords bend in the screen's plane - looking down on a pole - a pixel of crack showed
             // between every two squares (PoleCapFacts, 2026-11-23).
-            int cells = Math.Max(8, (int)Math.Ceiling(Extent / _maxSegment));
+            int cells = Math.Max(minCells, (int)Math.Ceiling(Extent / _maxSegment));
             double pad = Extent * 0.01;
             var at = new double[cells + 3];
             at[0] = -pad; at[cells + 2] = Extent + pad;
@@ -436,7 +440,12 @@ internal static partial class VectorBucketBuilder
             int side = at.Length, quads = side - 1;
             for (int j = 0; j < side; j++)
                 for (int i = 0; i < side; i++)
-                    _vertices.Add(Vertex(at[i], at[j], 0, 0, 0, 1, uint.MaxValue));
+                {
+                    var vertex = Vertex(at[i], at[j], 0, 0, 0, 1, uint.MaxValue);
+                    // the margin: the skirt under terrain (GlobeVector.sdsl), unchanged without
+                    vertex.Skirt = i == 0 || j == 0 || i == side - 1 || j == side - 1;
+                    _vertices.Add(vertex);
+                }
             for (int j = 0; j < quads; j++)
                 for (int i = 0; i < quads; i++)
                 {

@@ -25,7 +25,61 @@ public sealed partial class GlobeNode
         public required D3 Centre;       // on the unit sphere, in double: the vertices are offsets from it
         public required ModelComponent Model;
         public int LastUsed;
+        public Built With;
         public void Dispose() { Vertices.Dispose(); Indices.Dispose(); }
+    }
+
+    // what a tile's mesh was built on (ROADMAP 0.2): the sphere, or the terrain with this DEM tile at this version
+    internal readonly record struct Built(bool Terrain, DemTile? Dem, int DemVersion);
+
+    // Terrain this frame: what the GPU's layers are raised by (GpuVectorTiles.Terrain), the same TerrainTiles
+    TerrainTiles? _terrainTiles;
+    readonly List<(Buffer buffer, int frame)> _retiredBuffers = new();
+    const int MaxRemeshedPerFrame = 16;
+
+    Built BuiltFor(TileKey key)
+    {
+        if (_terrainTiles is not { } t) return new Built(false, null, 0);
+        var dem = t.For(key);
+        return new Built(true, dem, dem?.Version ?? 0);
+    }
+
+    // a mesh whose terrain is no longer the one the GPU's layers use for its square
+    bool Stale(TileKey key, Built with) => BuiltFor(key) != with;
+
+    // rebuilds in place what is drawn and stale, a few a frame; the old buffers kept a few frames (a Draw may still use them)
+    void Remesh()
+    {
+        if (_device is null) return;
+        int done = 0;
+        foreach (var t in _shown)
+        {
+            if (done >= MaxRemeshedPerFrame) break;
+            if (!_loaded.TryGetValue(t, out var s) || !Stale(t, s.With)) continue;
+            var (vb, ib, mesh, _, with) = BuildMesh(_device, t);
+            Swap(s.Model, mesh, s.Vertices, s.Indices);
+            s.Vertices = vb; s.Indices = ib; s.With = with;
+            done++;
+        }
+        foreach (var (square, si) in _standIns)
+        {
+            if (done >= MaxRemeshedPerFrame) break;
+            if (!Stale(square, si.With)) continue;
+            var (vb, ib, mesh, _, with) = BuildMesh(_device, square);
+            Swap(si.Model, mesh, si.Vertices, si.Indices);
+            si.Vertices = vb; si.Indices = ib; si.With = with;
+            done++;
+        }
+    }
+
+    void Swap(ModelComponent component, Mesh mesh, Buffer oldVertices, Buffer oldIndices)
+    {
+        var model = component.Model;
+        model.Meshes[0] = mesh;
+        model.BoundingBox = mesh.BoundingBox;
+        model.BoundingSphere = mesh.BoundingSphere;
+        _retiredBuffers.Add((oldVertices, _frame));
+        _retiredBuffers.Add((oldIndices, _frame));
     }
 
     const int MaxCreatedPerFrame = 8;
@@ -59,9 +113,9 @@ public sealed partial class GlobeNode
 
     Slot Build(GraphicsDevice device, TileKey key, Color4 color)
     {
-        var (vb, ib, mesh, tileCentre) = BuildMesh(device, key);
+        var (vb, ib, mesh, tileCentre, with) = BuildMesh(device, key);
         var (entity, modelComponent) = MakeEntity(key, mesh, Plain(device, color), tileCentre);
-        return new Slot { Entity = entity, Vertices = vb, Indices = ib, Centre = tileCentre, Model = modelComponent, LastUsed = _frame };
+        return new Slot { Entity = entity, Vertices = vb, Indices = ib, Centre = tileCentre, Model = modelComponent, LastUsed = _frame, With = with };
     }
 
     (Entity, ModelComponent) MakeEntity(TileKey key, Mesh mesh, Material material, D3 centre)
@@ -77,16 +131,19 @@ public sealed partial class GlobeNode
         return (entity, modelComponent);
     }
 
-    static (Buffer vb, Buffer ib, Mesh mesh, D3 centre) BuildMesh(GraphicsDevice device, TileKey key)
+    (Buffer vb, Buffer ib, Mesh mesh, D3 centre, Built with) BuildMesh(GraphicsDevice device, TileKey key)
     {
-        var (tileCentre, offsets, normals, uv) = TileGeometry.RelativeVertices(key);
+        var with = BuiltFor(key);
+        // under terrain the GPU's Elevation for this square, in C# (TerrainTiles.HeightOf): the layers drawn on it meet it
+        var height = with.Terrain ? _terrainTiles!.HeightOf(key, with.Dem) : null;
+        var (tileCentre, offsets, normals, uv) = TileGeometry.RelativeVertices(key, height, GpuVectorTiles.SkirtMetres(key));
         var vertices = new VertexPositionNormalTexture[offsets.Length];
         for (int i = 0; i < offsets.Length; i++) vertices[i] = new VertexPositionNormalTexture(offsets[i], normals[i], uv[i]);
         var vb = Buffer.Vertex.New(device, vertices, GraphicsResourceUsage.Immutable);
-        var indices = TileGeometry.IndicesFor(key);
+        var indices = TileGeometry.IndicesFor(key, with.Terrain);
         var ib = Buffer.Index.New(device, indices, GraphicsResourceUsage.Immutable);
 
-        var (boundsCentre, r) = TileGeometry.Bounds(key);
+        var (boundsCentre, r) = TileGeometry.Bounds(key, with.Dem is { } d ? Math.Max(Math.Abs(d.Max), Math.Abs(d.Min)) * _terrainTiles!.Source.Exaggeration : 0);
         var centre = (new D3(boundsCentre.X, boundsCentre.Y, boundsCentre.Z) - tileCentre).ToVector3();   // in the mesh's own space
         var mesh = new Mesh
         {
@@ -101,12 +158,13 @@ public sealed partial class GlobeNode
             BoundingBox = new BoundingBox(centre - new Vector3(r), centre + new Vector3(r)),
             BoundingSphere = new BoundingSphere(centre, r),
         };
-        return (vb, ib, mesh, tileCentre);
+        return (vb, ib, mesh, tileCentre, with);
     }
 
     void Evict()
     {
         foreach (var r in _retiredTextures.Where(r => _frame - r.frame > 2).ToList()) { r.texture.Dispose(); _retiredTextures.Remove(r); }
+        _retiredBuffers.RemoveAll(r => { if (_frame - r.frame <= 3) return false; r.buffer.Dispose(); return true; });
         if (_loaded.Count <= MaxSlots) return;
         // Zoom 3 and coarser are never evicted: at most 85 tiles, and the stand-ins of last resort.
         var borrowed = _standIns.Values.Select(si => si.From).ToHashSet();

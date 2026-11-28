@@ -58,6 +58,11 @@ internal sealed class GpuVectorTiles : IDisposable
     const int KeepRasterFrames = 600;
     /// <summary>Seconds a raster layer's finer image takes to fade in over the one it replaces (the Globe's Fade Duration).</summary>
     public double RasterFade = 0.3;
+    /// <summary>The terrain every ground item is raised by this frame (ROADMAP 0.2); null: the sphere.</summary>
+    public TerrainTiles? Terrain;
+    DemAtlas? _dem;
+    // the ground grids under terrain: 64 cells, a cell a DEM pixel (TileGeometry.TerrainSegments)
+    readonly Dictionary<TileKey, (Built built, int lastUsed)> _terrainGrids = new();
     /// <summary>Requests a raster layer has running at once (the Globe's Max Requests In Flight).</summary>
     public int RasterMaxRequests = 6;
     /// <summary>The raster layers' requests not yet answered, made, and the bytes arrived: the Globe's outputs.</summary>
@@ -429,8 +434,15 @@ internal sealed class GpuVectorTiles : IDisposable
                 var centre = grid.Bucket.Centre.ToVector3();
                 foreach (var r in ranges)
                     result.Items.Add(new VectorRenderer.Item(grid.Vertices, grid.Indices!, r.Start, r.Count, w, centre, Vector4.One, 0, false, whole,
-                        VectorRenderer.Pass.Raster, 1 << d.Square.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Raster: draw));
+                        VectorRenderer.Pass.Raster, 1 << d.Square.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Raster: draw, Key: d.Square));
             }
+        }
+        result.Dem = null;
+        if (Terrain is { } terrain)
+        {
+            _dem ??= new DemAtlas(device);
+            result.Dem = _dem;
+            RaiseOnTerrain(result.Items, terrain, _dem, _frame);
         }
         _renderer.Current = result;
         if (_frame % 30 == 0) Evict();
@@ -640,12 +652,44 @@ internal sealed class GpuVectorTiles : IDisposable
 
     Built Background(GraphicsDevice device, TileKey key)
     {
-        if (_backgrounds.TryGetValue(key, out var b)) { _backgrounds[key] = (b.built, _frame); return b.built; }
-        var bucket = VectorBucketBuilder.BackgroundBucket(key);
+        var store = Terrain is null ? _backgrounds : _terrainGrids;
+        if (store.TryGetValue(key, out var b)) { store[key] = (b.built, _frame); return b.built; }
+        var bucket = VectorBucketBuilder.BackgroundBucket(key, minCells: Terrain is null ? 8 : TileGeometry.TerrainSegments);
         var built = GpuTile.Upload(device, bucket);
-        _backgrounds[key] = (built, _frame);
+        store[key] = (built, _frame);
         return built;
     }
+
+    // Terrain (ROADMAP 0.2, algorithm B): every ground item gets the DEM tile of the globe square it is clipped
+    // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
+    // in that DEM tile. Labels and circles are not raised yet (step 2).
+    internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame)
+    {
+        float exaggeration = terrain.Source.Exaggeration;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
+            if (it.Pass is VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle) continue;
+            var square = SquareOf(it.Key, it.Clip);
+            if (terrain.For(square) is not { } dem) continue;
+            int slot = atlas.SlotOf(dem, frame);
+            if (slot < 0) continue;
+            items[i] = it with { DemRect = Rect(dem.Key, it.Key), DemInfo = new Vector4(slot, exaggeration, SkirtMetres(square), 0) };
+        }
+    }
+
+    /// <summary>The globe square an item of bucket <paramref name="key"/> is clipped to (its Clip, widened a little).</summary>
+    internal static TileKey SquareOf(TileKey key, Vector4 clip)
+    {
+        double width = Math.Max(1e-9, clip.Z - clip.X);
+        int levels = Math.Max(0, (int)Math.Round(Math.Log2(1 / width)));
+        int n = 1 << levels;
+        double cx = (clip.X + clip.Z) / 2, cy = (clip.Y + clip.W) / 2;
+        return new TileKey(key.Zoom + levels, key.X * n + Math.Clamp((int)Math.Floor(cx * n), 0, n - 1), key.Y * n + Math.Clamp((int)Math.Floor(cy * n), 0, n - 1));
+    }
+
+    // GL JS's getSkirtLength: the tile's metres / 5 ("evaluated by trial & error"), here at most 1500 m
+    internal static float SkirtMetres(TileKey square) => (float)Math.Min(1500, 40075016.686 / (1 << Math.Min(square.Zoom, 30)) / 5);
 
     static bool Contains(TileKey a, TileKey d) => d.Zoom >= a.Zoom && (d.X >> (d.Zoom - a.Zoom)) == a.X && (d.Y >> (d.Zoom - a.Zoom)) == a.Y;
 
@@ -661,6 +705,7 @@ internal sealed class GpuVectorTiles : IDisposable
     {
         if (_backgrounds.Count > KeepTiles)
             foreach (var (k, b) in _backgrounds.Where(kv => _frame - kv.Value.lastUsed > KeepFrames).ToList()) { b.built.Dispose(); _backgrounds.Remove(k); }
+        foreach (var (k, b) in _terrainGrids.Where(kv => _frame - kv.Value.lastUsed > (Terrain is null ? 0 : KeepFrames)).ToList()) { b.built.Dispose(); _terrainGrids.Remove(k); }
         if (_gpuBytes <= GpuBudget && _entries.Count <= KeepTiles) return;
         // never what this frame draws; the oldest first
         foreach (var (k, e) in _entries.Where(kv => kv.Value.LastUsed < _frame && kv.Value.Job is null).OrderBy(kv => kv.Value.LastUsed).ToList())

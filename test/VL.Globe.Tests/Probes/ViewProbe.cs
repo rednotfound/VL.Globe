@@ -6,6 +6,8 @@ namespace VL.Globe.Tests.Probes;
 
 // A view the user reported, by its log line: down the middle of the screen, which globe tile and which
 // vector tile draw each row, and how far off the ground there is. VLGLOBE_PROBE=1 VLGLOBE_VIEW=#z/lat/lng/b/p
+// VLGLOBE_OSM=1: OpenStreetMap's raster tiles instead of the vector style; VLGLOBE_TERRAIN=1: on Mapterhorn's
+// terrain (ROADMAP 0.2), VLGLOBE_EXAGGERATION=<x>
 public class ViewProbe(ITestOutputHelper output)
 {
     [Probe]
@@ -36,8 +38,21 @@ public class ViewProbe(ITestOutputHelper output)
 
         // the view drawn offscreen by the GPU path as vvvv draws it, on a grey ground, into a .bmp
         using var service = new VectorTileService(Environment.GetEnvironmentVariable("VLGLOBE_STYLE") ?? "https://tiles.openfreemap.org/styles/liberty");
-        service.Start();
+        bool osm = Environment.GetEnvironmentVariable("VLGLOBE_OSM") == "1";
+        if (!osm) service.Start();
+        var layers = osm
+            ? new List<GpuLayer> { new(null, TileSourceFactory.Create("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", "https://tile.openstreetmap.org/standard"), 1f) }
+            : new List<GpuLayer> { new(service) };
         using var gpu = new GpuVectorTiles();
+        TerrainTiles? terrain = null;
+        if (Environment.GetEnvironmentVariable("VLGLOBE_TERRAIN") == "1")
+        {
+            var source = GlobeTerrain.Mapterhorn();
+            source.Enabled = true;
+            if (float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_EXAGGERATION"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)) source.Exaggeration = x;
+            terrain = new TerrainTiles(source);
+            gpu.Terrain = terrain;
+        }
         var (_, forward, up) = v.Pose();
         double height = eye.Length - 1;
         double metresPerPixel = height * 2 * Math.Tan(FovY / 2) / H * R;
@@ -47,12 +62,18 @@ public class ViewProbe(ITestOutputHelper output)
         int frame = 0, still = 0, lastBuilt = -1;
         while (DateTime.UtcNow < until && still < 20)
         {
-            GpuFixtureRenderer.Locked(() => { gpu.Update(GpuFixtureRenderer.Device, tiles, wanted, new[] { service }, 1f, eye, zoom, ++frame, height); return 0; });
-            if (service.Document != null && gpu.Building == 0 && gpu.TilesBuilt == lastBuilt) still++; else still = 0;
-            lastBuilt = gpu.TilesBuilt;
+            ++frame;
+            terrain?.Step(tiles, frame, 6);
+            GpuFixtureRenderer.Locked(() => { gpu.Update(GpuFixtureRenderer.Device, tiles, wanted, layers, 1f, eye, zoom, frame, height); return 0; });
+            int progress = gpu.TilesBuilt + (terrain?.Pyramid.Count ?? 0) * 1000 + gpu.RasterCounts.requests * 7;
+            bool settled = (osm || service.Document != null) && gpu.Building == 0 && gpu.RasterCounts.loading == 0 && (terrain?.Loading ?? 0) == 0;
+            if (settled && progress == lastBuilt) still++; else still = 0;
+            lastBuilt = progress;
             Thread.Sleep(100);
         }
-        output.WriteLine($"{gpu.Status} (zoom {zoom:F2})");
+        output.WriteLine($"{gpu.Status} (zoom {zoom:F2})" + (terrain is null ? "" : $"; terrain: {terrain.Pyramid.Count} DEM tiles, {terrain.Requests} requests {terrain.LastError}"));
+        if (terrain is not null && v.Pick(W / 2, H / 2) is { } mid)
+            output.WriteLine($"ground at the centre: {terrain.Pyramid.HeightAt(Math.Atan2(mid.X, mid.Z) * 180 / Math.PI, Math.Asin(mid.Y) * 180 / Math.PI, 16):F0} m");
         foreach (var g in gpu.Frame!.Items.GroupBy(i => (i.Pass, z: (int)Math.Log2(i.Tiles))).OrderBy(g => g.Key.Pass).ThenBy(g => g.Key.z))
             output.WriteLine($"  {g.Key.Pass,-16} z{g.Key.z}: {g.Count()} items, {g.Sum(i => (long)i.Count)} indices");
         var viewRotation = GlobeView.ViewRotation(forward, up);
@@ -63,7 +84,7 @@ public class ViewProbe(ITestOutputHelper output)
         foreach (bool fog in new[] { false, true })
         {
             var px = GpuFixtureRenderer.RenderGlobe(gpu.Frame!, viewRotation, projection, (int)W, (int)H, fog, tiles,
-                Environment.GetEnvironmentVariable("VLGLOBE_MSAA") == "4" ? global::Stride.Graphics.MultisampleCount.X4 : global::Stride.Graphics.MultisampleCount.None, Sun());
+                Environment.GetEnvironmentVariable("VLGLOBE_MSAA") == "4" ? global::Stride.Graphics.MultisampleCount.X4 : global::Stride.Graphics.MultisampleCount.None, Sun(), terrain);
             var file = Path.Combine(Path.GetTempPath(), $"vlglobe-view{(fog ? "-fog" : "")}.bmp");
             Bmp(file, px, (int)W, (int)H);
             output.WriteLine("wrote " + file);
