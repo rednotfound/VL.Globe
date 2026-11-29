@@ -60,6 +60,19 @@ internal struct VectorVertex
     /// <summary>The background grid's margin past its square: under terrain held at the square's edge and lowered, a skirt.</summary>
     public bool Skirt { readonly get => _skirt != 0; set => _skirt = (sbyte)(value ? 1 : 0); }
 
+    // fill-extrusion has no pole cap and no skirt: the two bytes carry the way to its feature's centroid instead
+    public const float CentroidUnits = 1024;
+    /// <summary>A building's vertex: from it to its feature's centroid, in 1/1024 of the tile (±127): the building stands on the ground there.</summary>
+    public Vector2 ToCentroid
+    {
+        readonly get => new(_cap / CentroidUnits, _skirt / CentroidUnits);
+        set
+        {
+            _cap = (sbyte)Math.Clamp((int)Math.Round(value.X * CentroidUnits), -127, 127);
+            _skirt = (sbyte)Math.Clamp((int)Math.Round(value.Y * CentroidUnits), -127, 127);
+        }
+    }
+
     /// <summary>-1..1 across a line, 0..1 out from a round cap's centre, 0 for a fill; a wall's vertical gradient.</summary>
     public float N { readonly get => (float)_n; set => _n = (System.Half)value; }
 
@@ -620,7 +633,21 @@ internal static partial class VectorBucketBuilder
             finally { _extruding = false; _raise = 0; _fillN = 0; }
         }
 
+        // the feature's centroid (its outer rings' points averaged, as GL JS's centroid of a building), tile units
+        (double X, double Y)? _centroid;
+
         void ExtrusionCore(StyleFeature f, uint color, double height, double floor)
+        {
+            double sx = 0, sy = 0; int count = 0;
+            foreach (var polygon in f.Parts)
+                if (polygon.Count > 0)
+                    foreach (var (x, y) in polygon[0]) { var c = Local(x, y); sx += c.Item1; sy += c.Item2; count++; }
+            _centroid = count > 0 ? (sx / count, sy / count) : null;
+            try { ExtrusionWalls(f, color, height, floor); }
+            finally { _centroid = null; }
+        }
+
+        void ExtrusionWalls(StyleFeature f, uint color, double height, double floor)
         {
             _raise = height; _fillN = 1;
             Fill(f, color);
@@ -917,6 +944,7 @@ internal static partial class VectorBucketBuilder
         {
             var v = new VectorVertex { Extrude = new Vector2(qx, qy), N = n, Width = _extruding ? (float)_raise : width, Color = color };
             v.SetUv(lx / Extent, ly / Extent);
+            if (_extruding && _centroid is { } c) v.ToCentroid = new Vector2((float)((c.X - lx) / Extent), (float)((c.Y - ly) / Extent));
             return v;
         }
 

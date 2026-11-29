@@ -221,18 +221,27 @@ shader GlobeVector : ShaderBase
         // Terrain (ROADMAP 0.2, algorithm B): every vertex raised by the ground's height under it, one function
         // for every pass. The background grid's margin past its square is its skirt there (GvExtrude.w): held at
         // the square's edge and lowered, a wall that closes the crack to a neighbour drawn from another DEM level.
-        // fill-extrusion keeps the DEM's height at each vertex until step 2.3 (its centroid); everything else is on the ground mesh
-        float elevation = GvExtrusion > 0.5 ? Elevation(dr, uvIn) : GroundHeight(dr, uvIn);
-        if (streams.GvExtrude.w != 0 && dr.DemInfo.y != 0)
-        {
-            uvIn = saturate(uvIn);
-            elevation = GroundHeight(dr, uvIn) - dr.DemInfo.z;
-        }
+        // A building (step 2.3, GL JS's fill_extrusion.vertex.glsl): the whole of it raised by the ground at its feature's
+        // centroid - its roof stays flat on a slope - and the foot of a building standing on the ground lowered 10 m
+        // more, a basement, so it does not hang over the downhill side. GvExtrude.zw is the way to the centroid there
+        // (VectorVertex.ToCentroid); for the halo (its walls laid down) too, which lies on the ground mesh instead.
+        bool building = GvExtrusion > 0.5 || haloRadius > 0;
+        bool skirt = !building && streams.GvExtrude.w != 0 && dr.DemInfo.y != 0;
+        if (skirt) uvIn = saturate(uvIn);
+        // (multiplied, not branched: fxc itself overflowed its stack on the branch, 2026-11-29)
+        float extrusion = step(0.5, GvExtrusion);
+        float2 toCentroid = float2((float)streams.GvExtrude.z, (float)streams.GvExtrude.w) / 1024.0;
+        float elevation = GroundHeight(dr, uvIn + toCentroid * extrusion);
+        elevation -= 10 * extrusion * step(streams.GvEdgeIn.y, 0) * step(1e-9, abs(dr.DemInfo.y));
+        if (skirt) elevation -= dr.DemInfo.z;
         float3 position = Relative(dr, uvIn, (GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0) + elevation);
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;
-        if (streams.GvExtrude.z != 0 && GvFlat < 0.5)
+        // a pole cap's row: GvExtrude.z is a building's way to its centroid instead, so zeroed there (multiplied: a
+        // "!building" in this condition made fxc overflow its stack, 2026-11-29)
+        float capRow = streams.GvExtrude.z * (1 - extrusion) * step(haloRadius, 0);
+        if (capRow != 0 && GvFlat < 0.5)
         {
-            position = PoleCap(dr, uvIn, streams.GvExtrude.z / 63.0);
+            position = PoleCap(dr, uvIn, capRow / 63.0);
             // the cap holds the height of the Mercator edge it starts from
             if (elevation != 0) position = (dr.CentreHalfWidth.xyz + position) * (1 + elevation / 6378137.0) - dr.CentreHalfWidth.xyz;
         }

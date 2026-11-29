@@ -15,14 +15,50 @@ public class ViewProbe(ITestOutputHelper output)
     {
         var hash = Environment.GetEnvironmentVariable("VLGLOBE_VIEW") ?? "#13.82/35.69555/139.75982/-9.9/57.3";
         const double FovY = Math.PI / 4, W = 1265, H = 808;
-        var v = new GlobeView { MinHeight = 1, Width = W, Height_px = H, FovY = FovY, TiltByZoomLimit = false };
+        var v = new GlobeView { MinHeight = 20, Width = W, Height_px = H, FovY = FovY, TiltByZoomLimit = false };
         v.ProjX = 1 / Math.Tan(FovY / 2) / (W / H); v.ProjY = 1 / Math.Tan(FovY / 2);
         Assert.True(v.TryApplyHash(hash));
+        TerrainTiles? terrain = null;
+        if (Environment.GetEnvironmentVariable("VLGLOBE_TERRAIN") == "1")
+        {
+            var source = GlobeTerrain.Mapterhorn();
+            source.Enabled = true;
+            if (float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_EXAGGERATION"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)) source.Exaggeration = x;
+            terrain = new TerrainTiles(source);
+        }
+        const double R0 = 6378137;
+        List<TileKey> Select()
+        {
+            var (e, _, _) = v.Pose();
+            var (n, f) = v.ClipPlanes();
+            var m = v.ViewMatrix() * Matrix.PerspectiveFovRH((float)FovY, (float)(W / H), n, f);
+            var t = terrain;
+            return new TileSelector
+            {
+                MaxZoom = 19,
+                Relief = t is null ? null : k => t.Pyramid.Best(t.Want(k)) is { } d ? Math.Max(0, d.Max) * 1.1 * t.Source.Exaggeration : 0,
+                GroundAt = t is null ? null : (lon, lat) => t.Pyramid.HeightAt(lon, lat, 22) * t.Source.Exaggeration,
+            }.Select(e.ToVector3(), new BoundingFrustum(ref m), FovY, H, 1f);
+        }
+        var tiles = Select();
+        output.WriteLine($"first selection: {tiles.Count} tiles");
+        if (terrain is not null)
+        {
+            // the ground first, as Globe does for a GlobeCamera (GlobeNode.FollowTheGround): the eye above it, then the
+            // tiles chosen again on it - a reported view is where the user's camera was, above the ground
+            for (int f = 0; f < 3000; f++)
+            {
+                terrain.Step(tiles, f, 6);
+                if (terrain.Loading == 0 && tiles.All(k => terrain.For(k)?.Key == terrain.Want(k))) break;
+                Thread.Sleep(10);
+            }
+            double At(D3 d) => terrain.Pyramid.HeightAt(Math.Atan2(d.X, d.Z) * 180 / Math.PI, Math.Asin(d.Y / d.Length) * 180 / Math.PI, 22) * terrain.Source.Exaggeration;
+            v.Ground = Math.Max(At(v.Pose().eye), At(GlobeView.Unit(v.Longitude, v.Latitude)));
+            v.SetHeight(v.Height);
+            tiles = Select();
+            output.WriteLine($"on the ground ({v.Ground:F0} m): {tiles.Count} tiles, near {v.ClipPlanes().near * R0:F1} m");
+        }
         var (eye, _, _) = v.Pose();
-        var (near, far) = v.ClipPlanes();
-        var view = v.ViewMatrix();
-        var vp = view * Matrix.PerspectiveFovRH((float)FovY, (float)(W / H), near, far);
-        var tiles = new TileSelector { MaxZoom = 19 }.Select(eye.ToVector3(), new BoundingFrustum(ref vp), FovY, H, 1f);
         const double R = 6378137;
         output.WriteLine($"{hash}: eye {(eye.Length - 1) * R:F0} m up, {tiles.Count} tiles, zoom {tiles.Min(t => t.Zoom)}..{tiles.Max(t => t.Zoom)}");
         for (double py = 0; py < H; py += 25)
@@ -44,15 +80,7 @@ public class ViewProbe(ITestOutputHelper output)
             ? new List<GpuLayer> { new(null, TileSourceFactory.Create("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", "https://tile.openstreetmap.org/standard"), 1f) }
             : new List<GpuLayer> { new(service) };
         using var gpu = new GpuVectorTiles();
-        TerrainTiles? terrain = null;
-        if (Environment.GetEnvironmentVariable("VLGLOBE_TERRAIN") == "1")
-        {
-            var source = GlobeTerrain.Mapterhorn();
-            source.Enabled = true;
-            if (float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_EXAGGERATION"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)) source.Exaggeration = x;
-            terrain = new TerrainTiles(source);
-            gpu.Terrain = terrain;
-        }
+        gpu.Terrain = terrain;
         var (_, forward, up) = v.Pose();
         double height = eye.Length - 1;
         double metresPerPixel = height * 2 * Math.Tan(FovY / 2) / H * R;
@@ -77,7 +105,7 @@ public class ViewProbe(ITestOutputHelper output)
         foreach (var g in gpu.Frame!.Items.GroupBy(i => (i.Pass, z: (int)Math.Log2(i.Tiles))).OrderBy(g => g.Key.Pass).ThenBy(g => g.Key.z))
             output.WriteLine($"  {g.Key.Pass,-16} z{g.Key.z}: {g.Count()} items, {g.Sum(i => (long)i.Count)} indices");
         var viewRotation = GlobeView.ViewRotation(forward, up);
-        var projection = Matrix.PerspectiveFovRH((float)FovY, (float)(W / H), (float)(height * 0.01), 10f);
+        var projection = Matrix.PerspectiveFovRH((float)FovY, (float)(W / H), (float)Math.Min(height * 0.01, v.ClipPlanes().near), 10f);   // above the ground, not only the sphere
         foreach (var i in gpu.Frame!.Items.Where(i => i.Pass == VectorRenderer.Pass.ExtrusionColor))
             output.WriteLine($"  extrusion z{Math.Log2(i.Tiles)} clip {i.Clip} {i.Count} indices");
         output.WriteLine($"light: {Sun()?.ToString() ?? "default"}");
