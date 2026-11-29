@@ -1020,3 +1020,20 @@ Each was seen by the user in vvvv, each fixed at its cause, in this order:
 3. **How the user names a building:** they could not tell me an id, so Pick now meets the terrain (MapLibre's
    raycastTerrain) and logs `Globe pick: <layer> id <id>, floor-height m at lat/lon` once per change; the Hong Kong
    example wires a Pick to the window's cursor. Ask for the mouse on the face, read the last line.
+
+## 2026-11-29 — 17-30 fps in Hong Kong under terrain: measured, two causes fixed, the rest recorded
+
+- **Instrument first.** The perf line's CPU parts summed to 5 ms of a 60-ms frame. `GpuTimer` now adds
+  `gpu vectors` (our draw's GPU time) and `gpu frame` (between two frames' first commands). Offscreen timing does not
+  work: a wall clock around RenderGlobe measures the CPU (8 ms a DrawFrame with nothing in it), and D3D11 timestamps
+  in the test device came out meaningless (31 ms for nothing) - measure in vvvv (Shoot-Patch on a scratch copy of
+  the help OUTSIDE help\, which a normaliser resets to Enabled off; absolute asset paths there).
+- **Fixed: the building union (c7febe2) made 0.2-5.4 GB of garbage a tile** (NTS's old overlay, Envelopes).
+  Only translucent layers are united now, by OverlayNG (b344126). Then the wall cover's lists into buffers kept by the
+  worker (86b0d7f): shapes 15 -> 7 MB a Hong Kong tile. The user: "感觉好很多".
+- **Tried, no gain, reverted:** tiles not casting Stride's shadows (GPU 35-39 % either way); hardware clip planes
+  (SV_ClipDistance) for the buckets drawn several times (gpu vectors 10.6-11.1 vs 10.0-10.2 ms).
+- **Left, measured at #13.43/22.28172/114.14324/-10.8/51.4 (5 km up):** settled 58 fps, gpu frame ~18 ms, gpu vectors
+  ~11 ms, 4851 draws, submit 5-6 ms. Loading ~30 tiles/s: 460-550 MB/s allocated (decode 6.5-9 MB a tile), 36-45 MB/s
+  promoted, GC paused 60-78 ms a second. Next if resumed: keep built buckets' arrays out of gen0 until uploaded (what
+  survives sets the pause, 4g), the decoder's garbage, and fewer draws (the same range drawn up to 12 times).
