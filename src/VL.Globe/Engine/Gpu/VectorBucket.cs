@@ -527,7 +527,7 @@ internal static partial class VectorBucketBuilder
             // a feature seen in the loop is a reused cursor: kept by its index (FeatureTable)
             var outlines = new List<(int feature, uint color)>();
             // buildings: the walls another building's wall hides, found before any is built (VectorBucket.Walls.cs)
-            _wallPieces = null;
+            _wallCount = 0;
             if (layer.IsExtrusion)
             {
                 // its buildings, those of one height range and colour united (VectorBucket.Merge.cs), then the walls
@@ -688,13 +688,15 @@ internal static partial class VectorBucketBuilder
                         if (len == 0) continue;
                         float nx = (float)(side * dy / len), ny = (float)(side * -dx / len);
                         // the stretches of it no other building's wall hides (VectorBucket.Walls.cs); all of it mostly
-                        var pieces = NextWallPieces();
-                        if (pieces is not null) whole = false;
-                        foreach (var piece in (IReadOnlyList<WallPiece>?)pieces ?? new[] { new WallPiece(0, 1, floor, height) })
+                        var (first, count) = NextWallPieces();
+                        bool uncut = count < 0;
+                        if (!uncut) whole = false;
+                        for (int k = 0; k < (uncut ? 1 : count); k++)
                         {
+                            var piece = uncut ? new WallPiece(0, 1, floor, height) : _cover.Pieces[first + k];
                             double t0 = piece.T0, t1 = piece.T1;
                             var p0 = (X: a.X + dx * t0, Y: a.Y + dy * t0); var p1 = (X: a.X + dx * t1, Y: a.Y + dy * t1);
-                            if (pieces is null) _wallStarts.Add((uint)_vertices.Count);
+                            if (uncut) _wallStarts.Add((uint)_vertices.Count);
                             uint i0 = (uint)_vertices.Count;
                             _raise = piece.Floor;
                             _vertices.Add(Vertex(p0.X, p0.Y, nx, ny, bottomN, (float)height, color));
