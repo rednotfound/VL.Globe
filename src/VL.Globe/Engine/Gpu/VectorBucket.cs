@@ -299,7 +299,11 @@ internal static partial class VectorBucketBuilder
         readonly TileKey _key;
         readonly int _n;
         readonly D3 _centre;
-        readonly double _maxSegment;   // tile-local; long edges are cut so their chords follow the sphere
+        // tile-local; long edges are cut so their chords follow the sphere - and under terrain the ground. Not a
+        // building's roof: its corners are the tops of its walls, cut between them the roof's edge rose and fell with
+        // the ground while the walls' tops ran straight, and the buildings opened (the user, Chongqing, 2026-11-29)
+        readonly double _sphereSegment, _groundSegment;
+        double _maxSegment => _extruding ? _sphereSegment : _groundSegment;
         // one pair of lists per worker thread, kept with their capacity: growing new ones for every
         // tile reallocated megabytes several times per build
         [ThreadStatic] static List<VectorVertex>? t_vertices;
@@ -345,11 +349,12 @@ internal static partial class VectorBucketBuilder
             // ocean square was two flat triangles sagging 1 km, seen from 300 km where the lift is
             // 450 m: discs of background in the sea (the user, 2026-11-21). From zoom 11 on a whole
             // tile sags under 2 m and nothing is cut.
-            _maxSegment = key.Zoom > 10 || _flat ? double.PositiveInfinity : Math.Min(Extent / 8, 2 * Extent * _n / 360.0);
+            _sphereSegment = key.Zoom > 10 || _flat ? double.PositiveInfinity : Math.Min(Extent / 8, 2 * Extent * _n / 360.0);
+            _groundSegment = _sphereSegment;
             // Terrain (ROADMAP 0.2 step 2): Mapbox cuts its elevated lines every EXTENT/64 ("half of that frequency ...
             // should be enough"); MapLibre cuts fills and lines along a grid for its globe. Here every edge longer
             // than a cell is cut, a long straight road over a pass bends with the ground instead of through it.
-            if (terrainCells > 0 && !_flat) _maxSegment = Math.Min(_maxSegment, Extent / terrainCells);
+            if (terrainCells > 0 && !_flat) _groundSegment = Math.Min(_sphereSegment, Extent / terrainCells);
         }
 
         public void Rewind()
