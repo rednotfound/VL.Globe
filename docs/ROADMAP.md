@@ -820,6 +820,7 @@ Verified offscreen first (Probe-View with a terrain switch), then in vvvv at the
 Fills and lines cut along the ground grid's cells (MapLibre's `subdivision.ts`; Mapbox tessellates every
 EXTENT/64); label anchors raised in GlobeSymbol and placed by the CPU height; circles raised; buildings on the
 height at their centroid with a 10 m basement (GL JS); the shadow pass's ground raised; the halo raised.
+**Done 2026-11-29**, judged by the user in San Francisco, Chongqing and Hong Kong: each vector tile drawn whole with a 4×4 table of DEM cells (not cut per cell: 24× the vertices); fills follow the ground mesh's triangles (`GroundHeight`); labels and circles raised (GPU and `LabelTerrain` on the CPU); buildings on the highest of the ground at their centroid and along it, the foot 2 m under, roofs never cut; back walls culled per pixel; coplanar walls and roofs removed (buildings of one height united, `CoveredWalls`); the help style's buildings opaque; walls away from the sun keep a third of their light. Left: a large low building on a slope can be pierced by the ground (its highest footprint ground on the CPU would fix it). Pick already raycasts the DEM (step 3's second item, done early for the user to name buildings).
 
 ### Step 3 — the ground governs
 The camera's floor = ground + Min Height, smoothed as Cesium (≤ 10 % a frame unless the user moved);
