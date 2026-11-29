@@ -425,6 +425,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         Set(parameters, "GvViewport", new Vector2(viewport.Width, viewport.Height));
         Set(parameters, "GvFade", frame.ExtrusionFade);
         Set(parameters, "GvAo", Ao);
+        Set(parameters, "GvCull", 1f);
         Set(parameters, "GvLight", Light is { } light ? new Vector4(light.TowardsLight, 1) : Vector4.Zero);
         Set(parameters, "GvLightColor", Light is { } lit ? new Vector4(lit.Color, lit.Intensity) : new Vector4(1, 1, 1, 0.5f));
         // the sphere ground layers take their depth from (ROADMAP 4h): its centre in view space and
@@ -472,6 +473,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         {
             CastShadows(commandList, graphicsContext, effect, frame, castFit);
             Set(parameters, "GvProjection", projection);
+            Set(parameters, "GvCull", 1f);
         }
         bool shadowsReceived = false;
         bool layerColoured = false;   // the last item was an extrusion layer's colour or halo: a depth item starts another layer
@@ -821,6 +823,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             Set(parameters, "GvGlOutline", 0f);
             Set(parameters, "GvExtrusion", 1f);
             Set(parameters, "GvDepthBias", 0f);   // the shadow map takes the faces' own depth
+            Set(parameters, "GvCull", 0f);        // every wall casts, the ones facing away from the eye too
             commandList.SetPipelineState(_castPipeline.CurrentState);
             effect.Apply(graphicsContext);
             Buffer? bound = null;

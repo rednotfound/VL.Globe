@@ -57,6 +57,7 @@ shader GlobeVector : ShaderBase
         stage float4 GvLightColor;      // rgb: the light's sRGB colour; a: GL JS's intensity, 0-1 (default white, 0.5)
         stage float4 GvSphere;          // the globe's centre in view space, xyz; w: |eye - centre|^2 - radius^2 (from double)
         stage float GvDepthBias;        // 1: fill-extrusion's depth pass - its depth a little farther, so the colour pass passes once (see PSMain)
+        stage float GvCull;             // 1: a building's walls facing away from the eye are not drawn (0: casting shadows, every wall)
         stage float GvRaster;           // 1: a raster layer's square (ROADMAP 6c), its colour from the two images below
         stage float4 GvRasterOwnRect;   // the square in its own image, u0 v0 u1 v1
         stage float4 GvRasterOtherRect; // ... in the image it fades from
@@ -377,6 +378,11 @@ shader GlobeVector : ShaderBase
             Frame(dr, position, p, east, north);
             float2 e = float2(streams.GvExtrude.xy);
             float3 n = dot(e, e) > 0 ? normalize(e.x * east - e.y * north) : p;
+            // GL JS draws fill-extrusion culling back faces (CullFaceMode.backCCW). Here by the wall's outward normal, our
+            // walls' winding following their ring's: two buildings side by side have two walls in one plane, facing
+            // apart - one lit, one dark - and they fought over every pixel, flickering black (the user, Hong Kong, 2026-11-29)
+            float facing = dot(mul(float4(n, 0), GvWorldView).xyz, -streams.GvViewPos);
+            if (GvCull > 0.5 && dot(e, e) > 0 && facing < 0) streams.ShadingPosition = float4(0, 0, -1, 1);
             bool scene = GvLight.w > 0.5;
             float3 light = scene ? 1.15 * GvLight.xyz : 0.2875 * east + 0.498 * north + 0.996 * p;
             float intensity = GvLightColor.a;
