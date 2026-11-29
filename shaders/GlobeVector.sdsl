@@ -290,7 +290,10 @@ shader GlobeVector : ShaderBase
         // flat where the ground falls away, never under the ground uphill (GL JS's centroid alone buries the uphill side)
         if (GvExtrusion > 0.5 && dr.DemInfo.y != 0)
         {
-            float atCentroid = Elevation(dr, uvIn + toCentroid);
+            // and on the way there: a low wide building over a rise between its corners and its centroid had the rise
+            // through its roof (the user, Chongqing, 2026-11-29)
+            float atCentroid = max(Elevation(dr, uvIn + toCentroid),
+                max(Elevation(dr, uvIn + toCentroid * 0.33), Elevation(dr, uvIn + toCentroid * 0.67)));
             elevation = streams.GvEdgeIn.y <= 0 ? elevation - 2 : max(elevation, atCentroid);
         }
         if (skirt) elevation -= dr.DemInfo.z;
@@ -416,7 +419,12 @@ shader GlobeVector : ShaderBase
         bool northRow = GvFlat < 0.5 && abs(dr.Misc.x + halfTile - 3.141592654) < 1e-4 && GvClip.y <= 0;
         bool southRow = GvFlat < 0.5 && abs(dr.Misc.x - halfTile + 3.141592654) < 1e-4 && GvClip.w >= 1;
         bool cap = (uv.y == 0 && northRow) || (abs(uv.y - 1) < 1e-6 && southRow);
-        if (!cap && (uv.x < GvClip.x || uv.x > GvClip.z || (uv.y < GvClip.y && !northRow) || (uv.y > GvClip.w && !southRow))) discard;
+        // Half a pixel past the square, as uv changes across the pixel: multisampled (vvvv's window), a pixel on the
+        // edge is shaded once at its centre - the draw on the other side of the edge kept it, this one dropped it, and
+        // its own samples stayed empty: under terrain the ground's grid showed as dark dashed lines (the user,
+        // Chongqing, 2026-11-29; the margin past the square that hid it had become the skirt)
+        float2 margin = 0.5 * fwidth(uv);
+        if (!cap && (uv.x < GvClip.x - margin.x || uv.x > GvClip.z + margin.x || (uv.y < GvClip.y - margin.y && !northRow) || (uv.y > GvClip.w + margin.y && !southRow))) discard;
         // Ground layers on the sphere take the depth of the sphere itself at their pixel, not of their
         // chord (ROADMAP 4h, docs/DESIGN-OVERSCALED.md): a bucket is cut by its source tile's zoom, and
         // shown far past the source's maxzoom its triangles sag under the sphere by more than the lift
