@@ -526,6 +526,9 @@ internal static partial class VectorBucketBuilder
             _haloIndices.Clear();
             // a feature seen in the loop is a reused cursor: kept by its index (FeatureTable)
             var outlines = new List<(int feature, uint color)>();
+            // buildings: the walls another building's wall hides, found before any is built (VectorBucket.Walls.cs)
+            _wallPieces = null;
+            if (layer.IsExtrusion) PrepareWalls(layer, features, ctx);
             foreach (var f in features)
             {
                 if (f.Kind == StyleFeature.Shape.Point) continue;
@@ -678,27 +681,37 @@ internal static partial class VectorBucketBuilder
                     // otherwise; a hole's walls face into the hole, away from the building
                     double side = (area > 0 ? 1 : -1) * (r == 0 ? 1 : -1);
                     _wallStarts.Clear();
+                    bool whole = true;   // every wall of the ring drawn whole: its halo's corners can be filled
                     for (int i = 0; i < pts.Count; i++)
                     {
                         var a = pts[i]; var b = pts[(i + 1) % pts.Count];
                         double dx = b.X - a.X, dy = b.Y - a.Y, len = Math.Sqrt(dx * dx + dy * dy);
                         if (len == 0) continue;
-                        _wallStarts.Add((uint)_vertices.Count);
                         float nx = (float)(side * dy / len), ny = (float)(side * -dx / len);
-                        uint i0 = (uint)_vertices.Count;
-                        _raise = floor;
-                        _vertices.Add(Vertex(a.X, a.Y, nx, ny, bottomN, (float)height, color));
-                        _vertices.Add(Vertex(b.X, b.Y, nx, ny, bottomN, (float)height, color));
-                        _raise = height;
-                        _vertices.Add(Vertex(a.X, a.Y, nx, ny, topN, (float)height, color));
-                        _vertices.Add(Vertex(b.X, b.Y, nx, ny, topN, (float)height, color));
-                        _indices.Add(i0); _indices.Add(i0 + 1); _indices.Add(i0 + 2);
-                        _indices.Add(i0 + 1); _indices.Add(i0 + 3); _indices.Add(i0 + 2);
+                        // the stretches of it no other building's wall hides (VectorBucket.Walls.cs); all of it mostly
+                        var pieces = NextWallPieces();
+                        if (pieces is not null) whole = false;
+                        foreach (var (t0, t1) in (IReadOnlyList<(double, double)>?)pieces ?? WholeWall)
+                        {
+                            var p0 = (X: a.X + dx * t0, Y: a.Y + dy * t0); var p1 = (X: a.X + dx * t1, Y: a.Y + dy * t1);
+                            if (pieces is null) _wallStarts.Add((uint)_vertices.Count);
+                            uint i0 = (uint)_vertices.Count;
+                            _raise = floor;
+                            _vertices.Add(Vertex(p0.X, p0.Y, nx, ny, bottomN, (float)height, color));
+                            _vertices.Add(Vertex(p1.X, p1.Y, nx, ny, bottomN, (float)height, color));
+                            _raise = height;
+                            _vertices.Add(Vertex(p0.X, p0.Y, nx, ny, topN, (float)height, color));
+                            _vertices.Add(Vertex(p1.X, p1.Y, nx, ny, topN, (float)height, color));
+                            _indices.Add(i0); _indices.Add(i0 + 1); _indices.Add(i0 + 2);
+                            _indices.Add(i0 + 1); _indices.Add(i0 + 3); _indices.Add(i0 + 2);
+                        }
                     }
                     _raise = 0;
-                    if (floor <= 0 && _wallStarts.Count == pts.Count) HaloCorners(pts, side);
+                    if (floor <= 0 && whole && _wallStarts.Count == pts.Count) HaloCorners(pts, side);
                 }
         }
+
+        static readonly (double, double)[] WholeWall = { (0, 1) };
 
         // The ground halo (ROADMAP 6b, B; Mapbox's ground effect) has no vertices of its own: GlobeVector.sdsl
         // lays each wall down on the ground - its foot stays, its top goes out along the wall's normal by the
