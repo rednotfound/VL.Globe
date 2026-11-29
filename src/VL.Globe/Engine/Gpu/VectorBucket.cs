@@ -528,22 +528,21 @@ internal static partial class VectorBucketBuilder
             var outlines = new List<(int feature, uint color)>();
             // buildings: the walls another building's wall hides, found before any is built (VectorBucket.Walls.cs)
             _wallPieces = null;
-            if (layer.IsExtrusion) PrepareWalls(layer, features, ctx);
+            if (layer.IsExtrusion)
+            {
+                // its buildings, those of one height range and colour united (VectorBucket.Merge.cs), then the walls
+                // another hides (VectorBucket.Walls.cs), then each built
+                var buildings = Buildings(layer, features, ctx);
+                PrepareWalls(buildings);
+                foreach (var b in buildings) Extrusion(b.Feature, b.Color, b.Height, b.Floor);
+            }
             foreach (var f in features)
             {
                 if (f.Kind == StyleFeature.Shape.Point) continue;
                 ctx.Use(f);
                 if (l.Filter is { } filter && !Expression.FilterFeature(filter, ctx, l.Id)) continue;
                 double opacity = layer.OpacityPerFeature ? Expression.Number(layer.Opacity, ctx, 1) : 1;
-                if (layer.IsExtrusion)
-                {
-                    if (f.Kind != StyleFeature.Shape.Polygon) continue;
-                    var color = layer.ColorPerFeature ? Expression.Color(layer.Color, ctx, StyleColor.Black) : new StyleColor(1, 1, 1, 1);
-                    double height = Math.Max(0, Expression.Number(layer.Height, ctx, 0));
-                    double floor = Math.Clamp(Expression.Number(layer.Base, ctx, 0), 0, height);
-                    Extrusion(f, Pack(color.WithOpacity(opacity)), height, floor);
-                    continue;
-                }
+                if (layer.IsExtrusion) continue;   // built above, united
                 if (layer.Type == "fill")
                 {
                     if (f.Kind != StyleFeature.Shape.Polygon) continue;
@@ -691,15 +690,16 @@ internal static partial class VectorBucketBuilder
                         // the stretches of it no other building's wall hides (VectorBucket.Walls.cs); all of it mostly
                         var pieces = NextWallPieces();
                         if (pieces is not null) whole = false;
-                        foreach (var (t0, t1) in (IReadOnlyList<(double, double)>?)pieces ?? WholeWall)
+                        foreach (var piece in (IReadOnlyList<WallPiece>?)pieces ?? new[] { new WallPiece(0, 1, floor, height) })
                         {
+                            double t0 = piece.T0, t1 = piece.T1;
                             var p0 = (X: a.X + dx * t0, Y: a.Y + dy * t0); var p1 = (X: a.X + dx * t1, Y: a.Y + dy * t1);
                             if (pieces is null) _wallStarts.Add((uint)_vertices.Count);
                             uint i0 = (uint)_vertices.Count;
-                            _raise = floor;
+                            _raise = piece.Floor;
                             _vertices.Add(Vertex(p0.X, p0.Y, nx, ny, bottomN, (float)height, color));
                             _vertices.Add(Vertex(p1.X, p1.Y, nx, ny, bottomN, (float)height, color));
-                            _raise = height;
+                            _raise = piece.Height;
                             _vertices.Add(Vertex(p0.X, p0.Y, nx, ny, topN, (float)height, color));
                             _vertices.Add(Vertex(p1.X, p1.Y, nx, ny, topN, (float)height, color));
                             _indices.Add(i0); _indices.Add(i0 + 1); _indices.Add(i0 + 2);
@@ -711,7 +711,6 @@ internal static partial class VectorBucketBuilder
                 }
         }
 
-        static readonly (double, double)[] WholeWall = { (0, 1) };
 
         // The ground halo (ROADMAP 6b, B; Mapbox's ground effect) has no vertices of its own: GlobeVector.sdsl
         // lays each wall down on the ground - its foot stays, its top goes out along the wall's normal by the
@@ -729,7 +728,9 @@ internal static partial class VectorBucketBuilder
                 var a = pts[i]; var b = pts[j]; var c = pts[k];
                 // this wall's outward normal against the next wall's direction: negative, it turns away
                 double turn = side * ((b.Y - a.Y) * (c.X - b.X) - (b.X - a.X) * (c.Y - b.Y));
-                if (turn >= 0) continue;
+                // a turn of a degree at least: a united building's ring keeps the points where its parts met, all but in line
+                double lengths = Math.Sqrt(((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y)) * ((c.X - b.X) * (c.X - b.X) + (c.Y - b.Y) * (c.Y - b.Y)));
+                if (turn >= -0.0175 * lengths) continue;
                 // a wall's four vertices: its foot at a and b, its top at a and b
                 uint wall = _wallStarts[i], next = _wallStarts[j];
                 _haloIndices.Add(wall + 1); _haloIndices.Add(wall + 3); _haloIndices.Add(next + 2);
@@ -955,6 +956,9 @@ internal static partial class VectorBucketBuilder
             double lx = (x * _n - _key.X) * Extent, ly = (y * _n - _key.Y) * Extent;
             return _grid ? (Math.Round(lx * 16) / 16, Math.Round(ly * 16) / 16) : (lx, ly);
         }
+
+        // the tile's units back to world (Local's inverse): a united building's rings (VectorBucket.Merge.cs)
+        (double X, double Y) FromLocal(double lx, double ly) => ((lx / Extent + _key.X) / _n, (ly / Extent + _key.Y) / _n);
 
         // the vertex keeps its place in the tile; GlobeVector.sdsl projects it (TileProjection). A
         // fill-extrusion vertex carries the metres it is raised by in Width (a line's width scale else)

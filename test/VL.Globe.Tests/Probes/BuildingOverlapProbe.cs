@@ -112,9 +112,71 @@ public class BuildingOverlapProbe(ITestOutputHelper output)
                 if (shares) { collinear++; if (examples.Count < 15) examples.Add((ia == ib ? "WITHIN ONE FEATURE " : "") + $"[{info[ia]}] & [{info[ib]}], overlap {area:F0} units^2"); }
             }
         output.WriteLine($"{polys.Count} footprints: {overlapping} pairs overlap; {collinear} pairs have a wall in one line facing the same way");
+
+        // what CoveredWalls leaves: walls in one line facing the same way whose height ranges overlap without one
+        // holding the other, and overlapping footprints whose roofs are at one height
+        var all = new List<(VectorBucketBuilder.Wall w, int owner)>();
+        var heights = new Dictionary<int, (double floor, double height, string colour)>();
+        foreach (var f in features)
+        {
+            if (!info.ContainsKey(f.Index)) continue;
+            ctx.Use(f);
+            double h = Math.Max(0, Expression.Number(Get(layer.Paint, "fill-extrusion-height"), ctx, 0));
+            double b = Math.Clamp(Expression.Number(Get(layer.Paint, "fill-extrusion-base"), ctx, 0), 0, h);
+            heights[f.Index] = (b, h, f.Properties.TryGetValue("colour", out var c) ? c?.ToString() ?? "" : "");
+            foreach (var part in f.Parts)
+                for (int r = 0; r < part.Count; r++)
+                {
+                    var pts = part[r].Select(T).ToList();
+                    if (pts.Count > 1 && pts[0] == pts[^1]) pts.RemoveAt(pts.Count - 1);
+                    if (pts.Count < 3) continue;
+                    double area = 0;
+                    for (int i = 0; i < pts.Count; i++) { var a = pts[i]; var bb = pts[(i + 1) % pts.Count]; area += a.X * bb.Y - bb.X * a.Y; }
+                    double side = (area > 0 ? 1 : -1) * (r > 0 ? -1 : 1);
+                    for (int i = 0; i < pts.Count; i++)
+                    {
+                        var a = pts[i]; var bb = pts[(i + 1) % pts.Count];
+                        double dx = bb.X - a.X, dy = bb.Y - a.Y, len = Math.Sqrt(dx * dx + dy * dy);
+                        if (len < 1e-9) continue;
+                        all.Add((new VectorBucketBuilder.Wall(a, bb, b, h, side * dy / len, side * -dx / len), f.Index));
+                    }
+                }
+        }
+        var pieces = VectorBucketBuilder.CoveredWalls(all.Select(x => x.w).ToList());
+        int partial = 0; var partialEx = new List<string>();
+        for (int i = 0; i < all.Count; i++)
+            for (int j = i + 1; j < all.Count; j++)
+            {
+                var (wi, oi) = all[i]; var (wj, oj) = all[j];
+                if (pieces[i] is { Count: 0 } || pieces[j] is { Count: 0 }) continue;
+                if (wi.Nx * wj.Nx + wi.Ny * wj.Ny < 0.99995) continue;
+                if (!SameLine((wi.A, wi.B), (wj.A, wj.B))) continue;
+                bool overlapZ = Math.Min(wi.Height, wj.Height) - Math.Max(wi.Floor, wj.Floor) > 0.01;
+                bool holds = (wi.Floor <= wj.Floor + 0.01 && wi.Height >= wj.Height - 0.01) || (wj.Floor <= wi.Floor + 0.01 && wj.Height >= wi.Height - 0.01);
+                if (overlapZ && !holds) { partial++; if (partialEx.Count < 10) partialEx.Add($"[{info[oi]}] & [{info[oj]}]"); }
+            }
+        output.WriteLine($"left after CoveredWalls: {partial} wall pairs in one line overlapping in height, neither holding the other");
+        foreach (var e in partialEx) output.WriteLine("  partly: " + e);
+        int sameRoof = 0, sameRoofColour = 0;
+        var roofEx = new List<string>();
+        for (int i = 0; i < polys.Count; i++)
+            for (int j = i + 1; j < polys.Count; j++)
+            {
+                var (ia, ga, _) = polys[i]; var (ib, gb, _) = polys[j];
+                if (!ga.EnvelopeInternal.Intersects(gb.EnvelopeInternal)) continue;
+                if (Math.Abs(heights[ia].height - heights[ib].height) > 0.01) continue;
+                if (ga.Intersection(gb).Area < 1) continue;
+                sameRoof++;
+                if (heights[ia].colour != heights[ib].colour) sameRoofColour++;
+                if (roofEx.Count < 10) roofEx.Add($"[{info[ia]}] & [{info[ib]}]");
+            }
+        output.WriteLine($"overlapping footprints with their roofs at one height: {sameRoof} pairs ({sameRoofColour} of two colours)");
+        foreach (var e in roofEx) output.WriteLine("  one roof height: " + e);
         foreach (var e in examples) output.WriteLine("  " + e);
 
         // two walls in one line, facing the same way, overlapping along it (the tile's units; 8192 a tile)
+        static JsonElement? Get(JsonElement? obj, string name) => obj is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
+
         static bool SameLine(((double X, double Y) a, (double X, double Y) b) p, ((double X, double Y) a, (double X, double Y) b) q)
         {
             double dx = p.b.X - p.a.X, dy = p.b.Y - p.a.Y, len = Math.Sqrt(dx * dx + dy * dy);
