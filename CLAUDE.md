@@ -29,7 +29,12 @@ how it came to exist: `vl-overworld\docs\GLOBE-RESEARCH.md` and ACT-IV-LAB exper
 The user's standard for this package (2026-11-09): **street level, not country level.** Errors hide
 at country scale; judge every change at the lowest height.
 
-**Now (2026-11-28): the first release is prepared, not published.** Version `0.1.0-alpha` in the tree,
+**Now (2026-11-29): terrain (0.2) steps 1-2 done and merged into main** - Mapterhorn under every pass, vectors,
+labels and buildings on the ground, judged by the user in Hong Kong (`help\VL.Globe\Terrain`); next is step 3
+(docs/ROADMAP.md 0.2). A perf pass stopped after its two big fixes, the rest measured in NOTES.md 2026-11-29.
+0.1.0-alpha is on nuget.org; the working version is 0.1.1-alpha.
+
+**Then (2026-11-28): the first release was prepared.** Version `0.1.0-alpha` in the tree,
 the gate green, the steps and what is still the maintainer's to decide in [docs/RELEASE.md](docs/RELEASE.md)
 (decided 2026-11-28: tile layers off by default, 0.1.0-alpha, the CARTO rows removed; still theirs: the
 merge, the push, the upload, and a look at the patches). The maintainer merges, pushes, uploads; then the install-back, the tag's
@@ -63,7 +68,7 @@ A reported view is drawn offscreen by `tools\Probe-View.ps1` (Probes\ViewProbe).
 | `VectorTiles [Globe.Layers]` | built 2026-11-21: a MapLibre style's fills/lines/background from vector tiles, with or without a Tile Source; drawn by the GPU (judged by the user moving; the drape, "不太行", removed 2026-11-24) |
 | `ToGlobe`, `ToGlobe (Coordinate)`, `FromGlobe [Globe]` | built, 4 rungs, **absolute** — right under OrbitCamera; under GlobeCamera use GlobePositionComponent |
 
-381 tests pass and 9 probes are skipped (incl. MapLibre v6.19.0's render tests — 409 fixtures, fetched by script — run offscreen on a D3D11 device of the test's own, on the GPU path: 329 pass). Work is on `main` since 2026-11-28 (renamed from master that day, as the siblings') (`feature/camera-relative` fast-forwarded into it and pushed; new work on a branch of its own), `github.com/rednotfound/VL.Globe`
+405 tests pass and 11 probes are skipped (incl. MapLibre v6.19.0's render tests — 409 fixtures, fetched by script — run offscreen on a D3D11 device of the test's own, on the GPU path: 329 pass). Work is on `main` since 2026-11-28 (renamed from master that day, as the siblings') (`feature/camera-relative` fast-forwarded into it and pushed; new work on a branch of its own), `github.com/rednotfound/VL.Globe`
 (public); not merged, not published - prepared as 0.1.0-alpha (docs/RELEASE.md). Verified on vvvv **7.4 (LTS)**; `Find-Vvvv.ps1` stays below 8.0.
 
 ## Facts this repo paid for (details in NOTES.md)
