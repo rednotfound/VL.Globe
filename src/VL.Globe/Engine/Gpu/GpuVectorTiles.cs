@@ -72,7 +72,7 @@ internal sealed class GpuVectorTiles : IDisposable
     // dark blotches for 5 frames a zoom step).
     public Func<TileKey, TileKey>? GroundOf;
     /// <summary>Under terrain, the DEM of the globe tile a vector tile's cell lies in; null: none (the finest DEM at the cell).</summary>
-    public Func<TileKey, DemTile?>? DemOfCell;
+    public Func<TileKey, (DemTile? Dem, int GroundZoom)>? DemOfCell;
     DemAtlas? _dem;
     bool _builtOnTerrain;
     // a vector tile's edges under terrain at most 1/64 of it: half the ground's cells where a 512-px tile is drawn
@@ -704,7 +704,7 @@ internal sealed class GpuVectorTiles : IDisposable
     // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
     // in that DEM tile. Labels and circles are not raised yet (step 2).
     internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null,
-        Func<TileKey, TileKey>? groundOf = null, List<VectorRenderer.DemCells>? tables = null, Func<TileKey, DemTile?>? demOfCell = null)
+        Func<TileKey, TileKey>? groundOf = null, List<VectorRenderer.DemCells>? tables = null, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOfCell = null)
     {
         tables?.Clear();
         var tableOf = new Dictionary<TileKey, int>();
@@ -760,7 +760,9 @@ internal sealed class GpuVectorTiles : IDisposable
     // A vector tile's cells, two levels finer than it (as finer as the DEM goes): each the DEM tile the globe's tile
     // there stands on - a shown or stand-in tile the cell lies in (demOf), or for a cell holding finer globe tiles the
     // finest DEM at the cell (their L - 2 when they are two levels finer). Null when no cell has a DEM yet.
-    static VectorRenderer.DemCells? DemTableOf(TileKey tile, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf)
+    // Each cell also says how fine the ground mesh is across it - the opaque tile's 64 cells, scaled to the cell: the
+    // shader puts every vertex on that mesh (GroundHeight), as the raster layers and the background lie on it.
+    static VectorRenderer.DemCells? DemTableOf(TileKey tile, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOf)
     {
         int levels = Math.Clamp(terrain.MaxKey - tile.Zoom, 0, 2), n = 1 << levels;
         var table = new VectorRenderer.DemCells { Table = new Vector4(n, 0, 0, 0) };
@@ -769,12 +771,16 @@ internal sealed class GpuVectorTiles : IDisposable
             for (int x = 0; x < n; x++)
             {
                 var cell = new TileKey(tile.Zoom + levels, (tile.X << levels) + x, (tile.Y << levels) + y);
-                var dem = (demOf is null ? null : demOf(cell)) ?? terrain.Pyramid.Best(cell);
+                var (under, groundZoom) = demOf is null ? (null, -1) : demOf(cell);
+                var dem = under ?? terrain.Pyramid.Best(cell);
                 float slot = -1, sub = 0;
                 if (dem is not null && dem.Key.Zoom <= cell.Zoom && atlas.SlotOf(dem, frame) is var s && s >= 0)
                 {
                     int k = Math.Min(cell.Zoom - dem.Key.Zoom, 10);
-                    slot = s + 1024 * k;
+                    // the globe tile's zoom: the one the cell lies in, or for finer ones the zoom their DEM is two above
+                    if (groundZoom < 0) groundZoom = dem.Key.Zoom + TerrainTiles.LevelsBelow;
+                    int mesh = Math.Clamp(6 + groundZoom - cell.Zoom, 0, 13);   // log2 of 64 cells a tile, across this cell
+                    slot = s + 1024 * k + 16384 * mesh;
                     sub = (cell.X - (dem.Key.X << k)) + 1024 * (cell.Y - (dem.Key.Y << k));
                     any = true;
                 }

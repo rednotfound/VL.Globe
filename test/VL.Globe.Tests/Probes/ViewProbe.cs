@@ -81,6 +81,19 @@ public class ViewProbe(ITestOutputHelper output)
             : new List<GpuLayer> { new(service) };
         using var gpu = new GpuVectorTiles();
         gpu.Terrain = terrain;
+        // as GlobeNode.DemOfCell: a vector tile's cell takes the DEM of the globe tile it lies in (the probe's tiles are its globe tiles)
+        if (terrain is not null)
+        {
+            var drawn = tiles.ToHashSet();
+            gpu.DemOfCell = cell =>
+            {
+                for (var a = cell; ; a = a.Parent)
+                {
+                    if (drawn.Contains(a)) return (terrain.For(a), a.Zoom);
+                    if (a.Zoom == 0) return (null, -1);
+                }
+            };
+        }
         var (_, forward, up) = v.Pose();
         double height = eye.Length - 1;
         double metresPerPixel = height * 2 * Math.Tan(FovY / 2) / H * R;

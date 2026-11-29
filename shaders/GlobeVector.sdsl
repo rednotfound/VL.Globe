@@ -159,6 +159,23 @@ shader GlobeVector : ShaderBase
     // A vector tile drawn whole looks its cell's DEM tile up in its table: every place of it is raised by the DEM the
     // globe's tile there stands on, in one draw (drawn a square at a time instead, its buildings cost 24 times the
     // vertices and the frame rate fell - the user, San Francisco, 2026-11-29).
+    // A table cell's entry (slice + 1024 x levels coarser + 16384 x log2 of the ground mesh's cells across it) and
+    // its place in its DEM tile, for a place of the vector tile; picked by one-hot weights (no dynamic index): row
+    // c.y of four rows, column c.x
+    float2 TableCell(GvDraw dr, float2 uv)
+    {
+        float n = dr.DemTable.x;
+        float2 c = clamp(floor(uv * n), 0, n - 1);
+        float cellIndex = c.y * n + c.x;
+        float rowIndex = floor(cellIndex / 4);
+        float columnIndex = cellIndex - rowIndex * 4;
+        float4 rowWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - rowIndex));
+        float4 columnWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - columnIndex));
+        float4 slotRow = dr.DemSlots0 * rowWeight.x + dr.DemSlots1 * rowWeight.y + dr.DemSlots2 * rowWeight.z + dr.DemSlots3 * rowWeight.w;
+        float4 subRow = dr.DemSubs0 * rowWeight.x + dr.DemSubs1 * rowWeight.y + dr.DemSubs2 * rowWeight.z + dr.DemSubs3 * rowWeight.w;
+        return float2(dot(slotRow, columnWeight), dot(subRow, columnWeight));
+    }
+
     float Elevation(GvDraw dr, float2 uv)
     {
         if (dr.DemInfo.y == 0) return 0;
@@ -168,16 +185,9 @@ shader GlobeVector : ShaderBase
         if (n > 0)
         {
             float2 c = clamp(floor(uv * n), 0, n - 1);
-            // the cell's entry picked by one-hot weights (no dynamic index): row cy of four rows, column cx
-            float cellIndex = c.y * n + c.x;
-            float rowIndex = floor(cellIndex / 4);
-            float columnIndex = cellIndex - rowIndex * 4;
-            float4 rowWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - rowIndex));
-            float4 columnWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - columnIndex));
-            float4 slotRow = dr.DemSlots0 * rowWeight.x + dr.DemSlots1 * rowWeight.y + dr.DemSlots2 * rowWeight.z + dr.DemSlots3 * rowWeight.w;
-            float4 subRow = dr.DemSubs0 * rowWeight.x + dr.DemSubs1 * rowWeight.y + dr.DemSubs2 * rowWeight.z + dr.DemSubs3 * rowWeight.w;
-            float cellEntry = dot(slotRow, columnWeight);
-            float cellPlace = dot(subRow, columnWeight);
+            float2 cell = TableCell(dr, uv);
+            float cellEntry = fmod(cell.x, 16384);
+            float cellPlace = cell.y;
             float coarser = floor(cellEntry / 1024);
             slice = (int)(cellEntry - coarser * 1024);
             dem = (uv * n - c + float2(fmod(cellPlace, 1024), floor(cellPlace / 1024))) / exp2(coarser);
@@ -201,13 +211,22 @@ shader GlobeVector : ShaderBase
     {
         if (dr.DemInfo.y == 0) return 0;
         float cells = dr.DemInfo.w;
+        float2 origin = dr.GroundRect.xy, size = dr.GroundRect.zw - dr.GroundRect.xy;
+        // a vector tile drawn whole: the ground mesh of the globe tile its table cell lies in, aligned with the tile
+        // (2026-11-29: on the DEM's bilinear surface a fill dipped under the opaque mesh inside every cell - the user
+        // saw the ground's grid in Chongqing)
+        if (dr.DemTable.x > 0)
+        {
+            cells = dr.DemTable.x * exp2(floor(TableCell(dr, uv).x / 16384));
+            origin = float2(0, 0);
+            size = float2(1, 1);
+        }
         if (cells <= 0) return Elevation(dr, uv);
-        float2 size = dr.GroundRect.zw - dr.GroundRect.xy;
-        float2 g = clamp((uv - dr.GroundRect.xy) / size * cells, 0, cells);
+        float2 g = clamp((uv - origin) / size * cells, 0, cells);
         float2 i = min(floor(g), cells - 1);
         float2 f = g - i;
         float2 step = size / cells;
-        float2 c0 = dr.GroundRect.xy + i * step;
+        float2 c0 = origin + i * step;
         float ha = Elevation(dr, c0), hb = Elevation(dr, c0 + float2(step.x, 0));
         float hc = Elevation(dr, c0 + float2(0, step.y)), hd = Elevation(dr, c0 + step);
         return f.x + f.y <= 1 ? ha + (hb - ha) * f.x + (hc - ha) * f.y
