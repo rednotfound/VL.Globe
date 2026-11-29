@@ -26,11 +26,13 @@ internal static class Picking
     public static Found? Pick(GlobeView view, GlobeLayer? input, double px, double py, double tolerancePx, VectorPicker? vectors = null)
     {
         if (input is null) return null;
-        if (view.PickDir(view.CameraDirectionFromProjection(px, py)) is not { } dir) return null;
+        // on the ground: the terrain's when there is one (GlobeView.PickGround), the sphere's else
+        if (view.PickGround(view.CameraDirectionFromProjection(px, py)) is not { } ground) return null;
+        var (dir, groundHeight) = ground;
         double lat = Math.Asin(Math.Clamp(dir.Y, -1, 1)) * 180 / Math.PI;
         double lon = Math.Atan2(dir.X, dir.Z) * 180 / Math.PI;
         var (eye, _, _) = view.Pose();
-        double distance = (dir * view.Radius - eye).Length / view.Radius * GlobeCoordinates.EarthRadius;
+        double distance = (dir * (view.Radius * (1 + groundHeight / GlobeCoordinates.EarthRadius)) - eye).Length / view.Radius * GlobeCoordinates.EarthRadius;
         double metresPerPixel = distance * 2 * Math.Tan(view.FovY / 2) / Math.Max(1, view.Height_px);
         double tolerance = Math.Max(0, tolerancePx) * metresPerPixel;
         var leaves = input.Leaves().Where(l => l.Raster is null).ToList();
@@ -44,7 +46,8 @@ internal static class Picking
                 // the eye straight above which point, how high; the zoom drawn at the cursor (MapLibre's, 512-px tiles)
                 query ??= new VectorPicker.Query(lon, lat,
                     Math.Atan2(eye.X, eye.Z) * 180 / Math.PI, Math.Asin(Math.Clamp(eye.Y / eye.Length, -1, 1)) * 180 / Math.PI,
-                    (eye.Length / view.Radius - 1) * GlobeCoordinates.EarthRadius, metresPerPixel, Math.Max(0, tolerancePx),
+                    // the eye's height above the ground there: the buildings stand on it (VectorPicker.PickExtrusion)
+                    (eye.Length / view.Radius - 1) * GlobeCoordinates.EarthRadius - groundHeight, metresPerPixel, Math.Max(0, tolerancePx),
                     GlobeView.ZoomOf(metresPerPixel, lat) - 1);
                 if (vectors.Pick(style, query.Value) is { } hit) return new Found(VectorPicker.ToFeature(hit), hit.LayerId, lon, lat);
                 continue;

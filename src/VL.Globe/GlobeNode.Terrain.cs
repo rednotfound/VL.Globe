@@ -14,7 +14,7 @@ public sealed partial class GlobeNode
     void FollowTheGround(Entity? camera)
     {
         if (camera?.Get<GlobeCameraFrame>() is not { View: { } view } frame) return;
-        if (_terrainTiles is not { } terrain) { view.Ground = 0; return; }
+        if (_terrainTiles is not { } terrain) { view.Ground = 0; view.GroundAt = null; return; }
         double exaggeration = terrain.Source.Exaggeration;
         double At(D3 p)
         {
@@ -22,6 +22,8 @@ public sealed partial class GlobeNode
             return terrain.Pyramid.HeightAt(lon, lat, 22) * exaggeration;   // the finest DEM delivered there
         }
         view.Ground = Math.Max(At(frame.Eye), At(GlobeView.Unit(view.Longitude, view.Latitude)));
+        var pyramid = terrain.Pyramid;
+        view.GroundAt = (lon, lat) => pyramid.HeightAt(lon, lat, 22) * exaggeration;
         if (view.Height < view.Floor()) view.SetHeight(view.Height);
     }
 

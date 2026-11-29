@@ -21,6 +21,10 @@ public sealed class GlobePickNode
 {
     // vector tiles decoded for picking, the last few (ROADMAP 6d)
     readonly Engine.Camera.VectorPicker _vectors = new();
+    readonly Microsoft.Extensions.Logging.ILogger _logger;
+    string _logged = "";
+
+    public GlobePickNode(NodeContext nodeContext) => _logger = nodeContext.GetLogger();
 
     /// <param name="view">From GlobeWindow or GlobeCamera.</param>
     /// <param name="input">The layers to look in - what goes into GlobeWindow's Input.</param>
@@ -43,6 +47,12 @@ public sealed class GlobePickNode
         hit = true;
         layer = p.Layer;
         longitude = p.Longitude; latitude = p.Latitude;
+        // what is under the cursor, into the log once per change (2026-11-29, the user: a way to tell which building)
+        var a = p.Feature.Attributes;
+        string Get(string name) => a?.Exists(name) == true ? a[name]?.ToString() ?? "" : "";
+        var text = $"{layer} id {Get("$id")}" + (Get("render_height") is { Length: > 0 } h ? $", {Get("render_min_height")}-{h} m" : "")
+            + $" at {latitude:F5}/{longitude:F5}";
+        if (text != _logged) { _logged = text; Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_logger, "Globe pick: {Pick}", text); }
         return p.Feature;
     }
 }

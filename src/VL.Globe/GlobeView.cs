@@ -54,6 +54,9 @@ public sealed class GlobeView
     // written by the Globe drawn with this camera (one frame late, as the view's size). The floor and the near
     // plane are above it, not above the sphere. 0 without terrain.
     internal double Ground;
+    // and the ground's height at any longitude and latitude (degrees), metres; null without terrain - for picking
+    // on the ground (PickGround), as MapLibre 6.6 picks: a raycast against the DEM on the CPU
+    internal Func<double, double, double>? GroundAt;
     internal float Radius = 1f;
     internal double FovY = Math.PI / 4;
     internal double Width = 1280, Height_px = 720;
@@ -219,6 +222,51 @@ public sealed class GlobeView
 
     /// <summary>The unit surface point along a camera-space direction, or null when it misses the globe.</summary>
     /// <param name="horizon">When it misses: the point of the horizon nearest the direction instead (drags only).</param>
+    /// <summary>Where a camera-space direction meets the ground - the terrain when there is one, else the sphere: the unit direction there and the ground's height, metres.</summary>
+    // MapLibre's raycastTerrain (6.6): along the ray from the eye, stepping by a fraction of the height left above the
+    // ground (never less than a metre), until below it; then halved twenty times. Past the sphere's far side: none.
+    internal (D3 Direction, double Height)? PickGround(D3 camDir)
+    {
+        if (GroundAt is not { } groundAt) return PickDir(camDir) is { } onSphere ? (onSphere, 0) : null;
+        var (o, fwd, up) = Pose();
+        var right = D3.Cross(fwd, up).Normalized;
+        var d = (right * camDir.X + up * camDir.Y + fwd * camDir.Z).Normalized;
+        double unit = GlobeCoordinates.EarthRadius / Radius;   // metres a scene unit
+        double Above(double s, out D3 at)
+        {
+            at = o + d * s;
+            var n = at.Normalized;
+            double lon = Math.Atan2(n.X, n.Z) * 180 / Math.PI, lat = Math.Asin(Math.Clamp(n.Y, -1, 1)) * 180 / Math.PI;
+            return (at.Length - Radius) * unit - groundAt(lon, lat);
+        }
+        // the sphere's far end of the ray, or where it leaves the sphere's top (10 km) after passing over it
+        double b = D3.Dot(o, d), c = D3.Dot(o, o) - Radius * (double)Radius;
+        double disc = b * b - c;
+        double end = disc >= 0 ? -b - Math.Sqrt(disc) : -b + Math.Sqrt(Math.Max(0, b * b - D3.Dot(o, o) + Math.Pow(Radius * (1 + 10000 / GlobeCoordinates.EarthRadius), 2)));
+        if (!(end > 0)) return null;
+        double s0 = 0, h0 = Above(0, out _);
+        if (h0 <= 0) return null;   // the eye under the ground
+        for (int i = 0; i < 2000 && s0 < end; i++)
+        {
+            double step = Math.Max(h0 * 0.25 / unit, 1 / unit);
+            double s1 = Math.Min(s0 + step, end), h1 = Above(s1, out _);
+            if (h1 <= 0)
+            {
+                for (int k = 0; k < 20; k++)
+                {
+                    double m = (s0 + s1) / 2;
+                    if (Above(m, out _) > 0) s0 = m; else s1 = m;
+                }
+                Above(s1, out var at);
+                var dir = at.Normalized;
+                double lon = Math.Atan2(dir.X, dir.Z) * 180 / Math.PI, lat = Math.Asin(Math.Clamp(dir.Y, -1, 1)) * 180 / Math.PI;
+                return (dir, groundAt(lon, lat));
+            }
+            s0 = s1; h0 = h1;
+        }
+        return null;
+    }
+
     internal D3? PickDir(D3 camDir, bool horizon = false)
     {
         var (o, fwd, up) = Pose();

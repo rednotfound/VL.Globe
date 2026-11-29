@@ -222,6 +222,31 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
+          <Node Bounds="60,540,145,19" Id="VGXQWeNtq20VLRmjfXee1H">
+            <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="Pick" />
+            </p:NodeReference>
+            <Pin Id="LZvkgYIRzUJxiTBJFc7qCn" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="KTBAFZCD3NuXymNbYOZQOT" Name="View" Kind="InputPin" />
+            <Pin Id="RPox9ITsAh9zjSwX3j6CoW" Name="Input" Kind="InputPin" />
+            <Pin Id="MIAgeeDyj7V7fGIaTSMTm4" Name="Position" Kind="InputPin" />
+            <Pin Id="EtAAjWkssBValnGeGh1QHs" Name="Tolerance" Kind="InputPin" />
+            <Pin Id="SNNfRUBWpnqkdK82y2ULLp" Name="Output" Kind="OutputPin" />
+            <Pin Id="OQPBYd9fUK0IDLDPkgXHS7" Name="Hit" Kind="OutputPin" />
+            <Pin Id="J1EFaWBz7DS9PjsYccIQdT" Name="Layer" Kind="OutputPin" />
+            <Pin Id="KPxHR5cpOlfNOBnX4vJBiV" Name="Longitude" Kind="OutputPin" />
+            <Pin Id="DrEib7qjasHGcn4mP4bUXt" Name="Latitude" Kind="OutputPin" />
+          </Node>
+          <Pad Id="OlD4rM816z17dFLO5Pfkha" Bounds="220,541,330,20" ShowValueBox="true" isIOBox="true" Value="&lt; the building under the cursor, its id into the log">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
         </Canvas>
         <Patch Id="L7unt6QSHwYlQUYHLX5Uov" Name="Create" />
         <Patch Id="SMwROryQv9CtvUethE4eQE" Name="Update" />
@@ -241,6 +266,9 @@
         <Link Id="NPlPePDr7EZ4baRNSUnpW5" Ids="HmfmAizmcIhWnCFXOqAOkb,OCSKmWoTxDqRY67T75tadX" />
         <Link Id="StEzP7cz4zLV5ODPu4STM4" Ids="PMBroffpFBdKzObKDjKWAw,JoHmsCBV2Vj9ClS9jxpqPI" />
         <Link Id="Kq6wXykCttq2k1r8pBNrgR" Ids="Tq1OgmnNwpDNME834V4FDz,Oa9FTxKbfXdyLK19zR3ojN" />
+        <Link Id="BPna0dztDrLQsnJ93ZjcL0" Ids="TPOxZK9Ok2yzIi7HMI7Qpv,KTBAFZCD3NuXymNbYOZQOT" />
+        <Link Id="RsfbHwP4FTbThqxZJH20SX" Ids="UrW3eJkL54daNFdoZCnubQ,MIAgeeDyj7V7fGIaTSMTm4" />
+        <Link Id="TWD3BaL1W296bDdf8yKpZW" Ids="IwvQqCDscdUSQQW9lii8GT,RPox9ITsAh9zjSwX3j6CoW" />
       </Patch>
     </Node>
   </Patch>
