@@ -1003,3 +1003,20 @@ Each was seen by the user in vvvv, each fixed at its cause, in this order:
   grown on every side by kilometres took in a ring of neighbours.
 - **Fixed cache limits** (600, 600, 400, 256) all reached at once by that view: sized from the view now
   (`CacheSize`, MapLibre's five views), and the DEM atlas grows.
+
+## 2026-11-29 — Hong Kong's flickering and "double" building faces: three causes, found one at a time
+
+1. **Flicker: coplanar walls and roofs.** OSM draws blocks as overlapping parts, OpenMapTiles merges buildings of one
+   height into multipolygons whose parts overlap, podiums stand under their towers: walls in one plane facing the same
+   way, roofs in one plane, depths a float apart. Back-face culling (per pixel, `GvFacing`) did not touch it. Fixed
+   in the bucket: buildings of one base, height and colour united first (`VectorBucket.Merge.cs`), and of two walls
+   in one line the one spanning less gives up what both span (`CoveredWalls`, heights included).
+   `BuildingOverlapProbe` counts the pairs in a tile. The user confirmed the flicker gone.
+2. **"Double faces" that stayed: the help style was translucent.** Liberty's `fill-extrusion-opacity` 0.8 showed
+   the streets and the buildings behind a tower through it; moving, the layers slid over each other. I first took
+   it for lighting (the near-black walls facing away from the sun) - the user: "我真的不觉得是光照". The proof
+   was their GIF: still frames differed only by the cursor, so nothing flickered; what remained was see-through.
+   `liberty-3d.json` opacity 1 (noted in THIRD-PARTY-NOTICES). A user's own translucent style still draws as GL JS does.
+3. **How the user names a building:** they could not tell me an id, so Pick now meets the terrain (MapLibre's
+   raycastTerrain) and logs `Globe pick: <layer> id <id>, floor-height m at lat/lon` once per change; the Hong Kong
+   example wires a Pick to the window's cursor. Ask for the mouse on the face, read the last line.
