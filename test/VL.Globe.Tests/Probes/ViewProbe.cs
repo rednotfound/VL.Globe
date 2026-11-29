@@ -158,6 +158,10 @@ public class ViewProbe(ITestOutputHelper output)
             foreach (var g in all.GroupBy(i => i.Pass)) output.WriteLine($"TIME   {g.Key,-15} {g.Count(),5} items {g.Sum(i => (long)i.Count),10} indices");
             foreach (var g in all.GroupBy(i => (i.Pass, i.IsLine, z: (int)Math.Log2(i.Tiles), cells: i.DemInfo.W)).OrderByDescending(g => g.Sum(i => (long)i.Count)).Take(12))
                 output.WriteLine($"TIME     {g.Key,-40} {g.Count(),5} items {g.Sum(i => (long)i.Count),10} indices, largest {g.Max(i => i.Count)}");
+            var same = all.GroupBy(i => (i.Indices, i.Start, i.Pass)).ToList();
+            output.WriteLine($"TIME same range drawn more than once: {same.Count(g => g.Count() > 1)} of {same.Count} ranges; indices {all.Sum(i => (long)i.Count)} drawn, {same.Sum(g => (long)g.First().Count)} distinct; most {same.Max(g => g.Count())} times");
+            foreach (var g in same.Where(g => g.Count() > 1).OrderByDescending(g => (long)g.First().Count * g.Count()).Take(5))
+                output.WriteLine($"TIME   {g.Key.Pass} z{Math.Log2(g.First().Tiles)} {g.First().Count} indices x {g.Count()}, clips {string.Join(" ", g.Take(4).Select(i => i.Clip))}");
             Time("nothing (readback)", _ => false, X4, null, depth: false);
             Time("globe tiles' depth only (CPU meshes too)", _ => false, X4, null, depth: true);
             Time("all, MSAA4, sun + shadows", _ => true, X4, sun);
