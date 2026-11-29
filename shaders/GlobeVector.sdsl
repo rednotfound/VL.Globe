@@ -423,7 +423,7 @@ shader GlobeVector : ShaderBase
         // edge is shaded once at its centre - the draw on the other side of the edge kept it, this one dropped it, and
         // its own samples stayed empty: under terrain the ground's grid showed as dark dashed lines (the user,
         // Chongqing, 2026-11-29; the margin past the square that hid it had become the skirt)
-        float2 margin = 0.5 * fwidth(uv);
+        float2 margin = dr.DemInfo.y != 0 ? 0.5 * fwidth(uv) : float2(0, 0);   // under terrain only: GL JS clips exactly (the render tests)
         if (!cap && (uv.x < GvClip.x - margin.x || uv.x > GvClip.z + margin.x || (uv.y < GvClip.y - margin.y && !northRow) || (uv.y > GvClip.w + margin.y && !southRow))) discard;
         // Ground layers on the sphere take the depth of the sphere itself at their pixel, not of their
         // chord (ROADMAP 4h, docs/DESIGN-OVERSCALED.md): a bucket is cut by its source tile's zoom, and
