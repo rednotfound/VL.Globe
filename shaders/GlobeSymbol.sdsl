@@ -33,9 +33,12 @@ shader GlobeSymbol : ShaderBase
         stage float GsIconMode;         // 0 text, 1 an icon (RGBA), 2 an SDF icon
         stage float GsNearest;          // 1: GL JS's gl.NEAREST for icons drawn at their own size
         stage float GsRotateWithMap;    // 1: a point symbol turned to the map's east (rotation-alignment map)
+        stage float4 GsDemTile;         // terrain: the DEM tile (x, y, tiles a side, slice); see GsElevation
+        stage float GsDemOn;            // terrain: the exaggeration; 0 none
     }
 
     stage Texture2D GsAtlas;
+    stage Texture2DArray<float> GsDem;
     stage SamplerState GsSampler
     {
         Filter = MIN_MAG_MIP_LINEAR;
@@ -68,9 +71,31 @@ shader GlobeSymbol : ShaderBase
         return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
     }
 
+
+    // Terrain (ROADMAP 0.2 step 2.2): an anchor raised by the ground under it, as GL JS's symbol and circle shaders
+    // add get_elevation(a_pos). GsDemTile: the DEM tile's x, y, tiles a side, its slice in GsDem; GsDemOn: the
+    // exaggeration, 0 without terrain. Its place in the DEM from its direction (Web Mercator), then bilinear.
+    float GsElevation(float3 direction)
+    {
+        if (GsDemOn == 0) return 0;
+        float3 d = normalize(direction);
+        float lon = atan2(d.x, d.z), lat = asin(clamp(d.y, -1, 1));
+        float2 world = float2(lon / 6.283185307 + 0.5, 0.5 - log(tan(0.785398163 + lat / 2)) / 6.283185307);
+        float2 uv = world * GsDemTile.z - GsDemTile.xy;
+        float2 f = clamp(uv * 256 + 0.5, 0, 257);
+        int2 q = min(int2(floor(f)), 256);
+        float2 a = f - q;
+        int slice = (int)GsDemTile.w;
+        float h00 = GsDem.Load(int4(q.x, q.y, slice, 0)), h10 = GsDem.Load(int4(q.x + 1, q.y, slice, 0));
+        float h01 = GsDem.Load(int4(q.x, q.y + 1, slice, 0)), h11 = GsDem.Load(int4(q.x + 1, q.y + 1, slice, 0));
+        return ((h00 * (1 - a.x) + h10 * a.x) * (1 - a.y) + (h01 * (1 - a.x) + h11 * a.x) * a.y) * GsDemOn;
+    }
+
     stage override void VSMain()
     {
-        float4 v = mul(float4(streams.GsAnchor, 1), GsWorldView);
+        float3 anchor = streams.GsAnchor;
+        if (GsDemOn != 0 && GsFlat < 0.5) anchor += (GsCentre + anchor) * (GsElevation(GsCentre + anchor) / 6378137.0);
+        float4 v = mul(float4(anchor, 1), GsWorldView);
         v.xyz *= (1 - GsLift);
         float4 clip = mul(v, GsProjection);
         // not drawn (moved out of clip space, as GL JS does): an anchor whose up looks away from the
@@ -79,7 +104,7 @@ shader GlobeSymbol : ShaderBase
         bool hidden = false;
         if (GsFlat < 0.5)
         {
-            float3 up = mul(float4(normalize(GsCentre + streams.GsAnchor), 0), GsWorldView).xyz;
+            float3 up = mul(float4(normalize(GsCentre + anchor), 0), GsWorldView).xyz;
             hidden = dot(up, -v.xyz) <= 0;
         }
         float opacity = streams.GsSizeOpacity.y * GsOpacity;

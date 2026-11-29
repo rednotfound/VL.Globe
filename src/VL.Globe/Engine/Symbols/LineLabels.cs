@@ -84,13 +84,13 @@ internal static class LineGlyphs
         Vector2? Project(int i)
         {
             if (projected[i] is { } known) return known;
-            var c = Vector4.Transform(new Vector4(label.Line.Span[i], 1), worldViewProjection);
+            var c = Vector4.Transform(new Vector4(LabelTerrain.Up(label.Line.Span[i]), 1), worldViewProjection);
             if (c.W <= 0) return null;   // GL JS truncates the segment at the camera plane; hidden here
             var p = new Vector2((c.X / c.W * 0.5f + 0.5f) * width, (-c.Y / c.W * 0.5f + 0.5f) * height);
             projected[i] = p;
             return p;
         }
-        var a = Vector4.Transform(new Vector4(label.Anchor, 1), worldViewProjection);
+        var a = Vector4.Transform(new Vector4(LabelTerrain.Up(label.Anchor), 1), worldViewProjection);
         if (a.W <= 0) return Hide(label, dynamic);
         var anchor = new Vector2((a.X / a.W * 0.5f + 0.5f) * width, (-a.Y / a.W * 0.5f + 0.5f) * height);
 

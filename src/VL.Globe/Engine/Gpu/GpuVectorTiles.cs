@@ -464,8 +464,12 @@ internal sealed class GpuVectorTiles : IDisposable
             }
         }
         result.Dem = null;
+        result.Ground = null;
         if (Terrain is { } terrain)
         {
+            float exaggeration = terrain.Source.Exaggeration;
+            var pyramid = terrain.Pyramid;
+            result.Ground = d => pyramid.HeightAt(Math.Atan2(d.X, d.Z) * 180 / Math.PI, Math.Asin(Math.Clamp(d.Y / d.Length(), -1f, 1f)) * 180 / Math.PI, 22) * exaggeration;
             _dem ??= new DemAtlas(device);
             result.Dem = _dem;
             RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf);
@@ -698,7 +702,17 @@ internal sealed class GpuVectorTiles : IDisposable
         for (int i = 0; i < items.Count; i++)
         {
             var it = items[i];
-            if (it.Pass is VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle) continue;
+            if (it.Pass is VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle)
+            {
+                // labels and circles (step 2.2): a whole vector tile, its anchors raised in GlobeSymbol / GlobeCircle by the
+                // DEM tile that covers it - the one under its first square, L - 2 of a square a level finer than the tile
+                var first = it.Key.Child(0);
+                if ((demOf is null ? terrain.For(first) : demOf(first)) is not { } covering) continue;
+                int at = atlas.SlotOf(covering, frame);
+                if (at < 0) continue;
+                items[i] = it with { DemRect = new Vector4(covering.Key.X, covering.Key.Y, 1 << covering.Key.Zoom, at), DemInfo = new Vector4(at, exaggeration, 0, 0) };
+                continue;
+            }
             var square = SquareOf(it.Key, it.Clip);
             if ((demOf is null ? terrain.For(square) : demOf(square)) is not { } dem) continue;
             int slot = atlas.SlotOf(dem, frame);

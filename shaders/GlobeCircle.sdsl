@@ -10,6 +10,8 @@ shader GlobeCircle : ShaderBase
         stage float4x4 GcWorldView;     // the tile's camera-relative translation (and scale), then the view
         stage float4x4 GcProjection;
         stage float3 GcCentre;          // the tile's centre on the unit sphere (its up)
+        stage float4 GcDemTile;         // terrain: the DEM tile (x, y, tiles a side, slice); see GcElevation
+        stage float GcDemOn;            // terrain: the exaggeration; 0 none
         stage float2 GcViewport;        // the target in pixels
         stage float GcCameraToCenter;   // the distance from the eye to the view's centre
         stage float GcScaleWithMap;     // 1: circle-pitch-scale map
@@ -34,6 +36,7 @@ shader GlobeCircle : ShaderBase
         stage float GcStrokeOpacityV;
     }
 
+    stage Texture2DArray<float> GcDem;
     stage stream float3 GcCenterIn : POSITION;     // on the unit sphere (or the plane), relative to the tile's centre
     stage stream int2 GcExtrudeIn : TEXCOORD0;     // the corner: -1 or 1 on each axis
     stage stream float4 GcColorIn : COLOR0;        // the feature's circle-color (straight sRGB)
@@ -59,6 +62,26 @@ shader GlobeCircle : ShaderBase
         return float4(ToLinear(straight.rgb) * straight.a, straight.a);
     }
 
+
+    // Terrain (ROADMAP 0.2 step 2.2): an anchor raised by the ground under it, as GL JS's symbol and circle shaders
+    // add get_elevation(a_pos). GcDemTile: the DEM tile's x, y, tiles a side, its slice in GcDem; GcDemOn: the
+    // exaggeration, 0 without terrain. Its place in the DEM from its direction (Web Mercator), then bilinear.
+    float GcElevation(float3 direction)
+    {
+        if (GcDemOn == 0) return 0;
+        float3 d = normalize(direction);
+        float lon = atan2(d.x, d.z), lat = asin(clamp(d.y, -1, 1));
+        float2 world = float2(lon / 6.283185307 + 0.5, 0.5 - log(tan(0.785398163 + lat / 2)) / 6.283185307);
+        float2 uv = world * GcDemTile.z - GcDemTile.xy;
+        float2 f = clamp(uv * 256 + 0.5, 0, 257);
+        int2 q = min(int2(floor(f)), 256);
+        float2 a = f - q;
+        int slice = (int)GcDemTile.w;
+        float h00 = GcDem.Load(int4(q.x, q.y, slice, 0)), h10 = GcDem.Load(int4(q.x + 1, q.y, slice, 0));
+        float h01 = GcDem.Load(int4(q.x, q.y + 1, slice, 0)), h11 = GcDem.Load(int4(q.x + 1, q.y + 1, slice, 0));
+        return ((h00 * (1 - a.x) + h10 * a.x) * (1 - a.y) + (h01 * (1 - a.x) + h11 * a.x) * a.y) * GcDemOn;
+    }
+
     stage override void VSMain()
     {
         float radius = GcRadiusV > 0.5 ? streams.GcValuesIn.x : GcRadius;
@@ -69,13 +92,15 @@ shader GlobeCircle : ShaderBase
         float4 color = GcColorV > 0.5 ? Premultiplied(streams.GcColorIn) : GcColor;
         float4 stroke = GcStrokeColorV > 0.5 ? Premultiplied(streams.GcStrokeColorIn) : GcStrokeColor;
 
-        float4 v = mul(float4(streams.GcCenterIn, 1), GcWorldView);
+        float3 centre = streams.GcCenterIn;
+        if (GcDemOn != 0 && GcFlat < 0.5) centre += (GcCentre + centre) * (GcElevation(GcCentre + centre) / 6378137.0);
+        float4 v = mul(float4(centre, 1), GcWorldView);
         v.xyz *= (1 - GcLift);
         float4 clip = mul(v, GcProjection);
         bool hidden = false;
         if (GcFlat < 0.5)
         {
-            float3 up = mul(float4(normalize(GcCentre + streams.GcCenterIn), 0), GcWorldView).xyz;
+            float3 up = mul(float4(normalize(GcCentre + centre), 0), GcWorldView).xyz;
             hidden = dot(up, -v.xyz) <= 0;
         }
         // GL JS: u_extrude_scale is pixelsToGLUnits in CSS pixels; times the camera-to-centre distance

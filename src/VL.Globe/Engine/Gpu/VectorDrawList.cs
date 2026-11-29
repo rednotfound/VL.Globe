@@ -214,7 +214,7 @@ internal static class VectorDrawList
                     foreach (var r in ranges)
                         if (r.Kind == kind)
                             items.Add(new VectorRenderer.Item(tile.SymbolVertices, tile.SymbolIndices!, r.Start, r.Count, w,
-                                tile.Bucket.Centre.ToVector3(), default, 0, false, Widen(clip), VectorRenderer.Pass.Text, 1 << tile.Bucket.Key.Zoom, draw));
+                                tile.Bucket.Centre.ToVector3(), default, 0, false, Widen(clip), VectorRenderer.Pass.Text, 1 << tile.Bucket.Key.Zoom, draw, Key: tile.Bucket.Key));
                 }
         }
 
@@ -241,7 +241,7 @@ internal static class VectorDrawList
             foreach (var r in ranges)
                 if (r.Kind == RangeKind.Circle)
                     items.Add(new VectorRenderer.Item(tile.CircleVertices, tile.CircleIndices!, r.Start, r.Count, world(tile),
-                        tile.Bucket.Centre.ToVector3(), default, 0, false, Widen(clip), VectorRenderer.Pass.Circle, 1 << tile.Bucket.Key.Zoom, Circle: draw));
+                        tile.Bucket.Centre.ToVector3(), default, 0, false, Widen(clip), VectorRenderer.Pass.Circle, 1 << tile.Bucket.Key.Zoom, Circle: draw, Key: tile.Bucket.Key));
         }
     }
 

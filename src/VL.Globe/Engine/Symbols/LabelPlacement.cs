@@ -137,6 +137,7 @@ internal sealed class LabelPlacement
         var worldViewProjection = world * _viewProjection;
         var worldView = world * _view;
         var up = tile.Bucket.Centre.ToVector3();
+        LabelTerrain.Centre = up;
         // the layer's own labels: a tile holds every symbol layer's, one layer after another
         var (lineStart, lineCount) = tile.LineLabelRange(layer.Index);
         for (int i = lineStart; i < lineStart + lineCount; i++)
@@ -193,11 +194,12 @@ internal sealed class LabelPlacement
                 var (lineStart, lineCount) = tile.LineLabelRange(layer.Index);
                 if (lineCount == 0) continue;
                 var worldViewProjection = world * viewProjection;
+                LabelTerrain.Centre = tile.Bucket.Centre.ToVector3();
                 for (int i = lineStart; i < lineStart + lineCount; i++)
                 {
                     var line = tile.LineLabels[i];
                     if (placed[line.VertexStart] == 0) continue;   // hidden, not fading out (LabelFades.Pack)
-                    var clip = Vector4.Transform(new Vector4(line.Anchor, 1), worldViewProjection);
+                    var clip = Vector4.Transform(new Vector4(LabelTerrain.Up(line.Anchor), 1), worldViewProjection);
                     int glyphVertices = line.GlyphOffsets.Length * 4;
                     if (clip.W <= 0) { if (LineGlyphs.HideIfShown(line, dynamic)) tile.MarkDynamic(line.VertexStart, glyphVertices); continue; }
                     // GL JS updateLineLabels' isVisible: an anchor past the viewport and 256 px round it is hidden,
@@ -217,13 +219,14 @@ internal sealed class LabelPlacement
     // and only then inserted; what is shown is the placement or the always-show rule, never on the far side
     (bool text, bool icon, bool offscreen) PlaceOne(in LabelInfo label, Matrix worldViewProjection, Matrix worldView, Vector3 centre, float cameraToCenter, bool flat)
     {
-        var clip = Vector4.Transform(new Vector4(label.Anchor, 1), worldViewProjection);
+        var anchor = LabelTerrain.Up(label.Anchor);
+        var clip = Vector4.Transform(new Vector4(anchor, 1), worldViewProjection);
         bool occluded = clip.W <= 0;
         if (!flat && !occluded)
         {
             // the far side of the globe, as GlobeSymbol.sdsl hides it
-            var p = Vector3.TransformCoordinate(label.Anchor, worldView);
-            var n = centre + label.Anchor; n.Normalize();
+            var p = Vector3.TransformCoordinate(anchor, worldView);
+            var n = centre + anchor; n.Normalize();
             var up = Vector3.TransformNormal(n, worldView);
             occluded = Vector3.Dot(up, -p) <= 0;
         }
@@ -315,12 +318,13 @@ internal sealed class LabelPlacement
     bool PlaceLine(LineLabel label, Matrix worldViewProjection, Matrix worldView, Vector3 centre, float layerSize, float cameraToCenter, bool flat, out bool offscreen)
     {
         offscreen = false;
-        var clip = Vector4.Transform(new Vector4(label.Anchor, 1), worldViewProjection);
+        var anchor = LabelTerrain.Up(label.Anchor);
+        var clip = Vector4.Transform(new Vector4(anchor, 1), worldViewProjection);
         bool occluded = clip.W <= 0;
         if (!flat && !occluded)
         {
-            var p = Vector3.TransformCoordinate(label.Anchor, worldView);
-            var n = centre + label.Anchor; n.Normalize();
+            var p = Vector3.TransformCoordinate(anchor, worldView);
+            var n = centre + anchor; n.Normalize();
             occluded = Vector3.Dot(Vector3.TransformNormal(n, worldView), -p) <= 0;
         }
         if (occluded) return false;

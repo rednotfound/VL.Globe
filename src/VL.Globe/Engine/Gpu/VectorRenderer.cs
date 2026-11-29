@@ -66,6 +66,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         public Vector2 ExtrusionFade;
         // terrain's heights on the GPU (ROADMAP 0.2): what the items' DemInfo slices index; null without terrain
         public DemAtlas? Dem;
+        // and on the CPU, for placing the labels: metres at an absolute direction (LabelTerrain); null without terrain
+        public Func<Vector3, float>? Ground;
     }
 
     public volatile Frame? Current;
@@ -278,9 +280,15 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     // fade began with a blink (the user, 2026-11-22: "淡入的标签都闪了一下")
     internal float StepLabels(Frame frame, Matrix view, Matrix projection, float width, float height, bool flat, double now, out LabelFades.Did did)
     {
-        did = frame.Labels.Count > 0
-            ? _fades.Step(frame.Labels, view, projection, width, height, frame.CameraToCenter, flat, frame.Eye, now)
-            : LabelFades.Did.None;
+        // terrain (step 2.2): anchors and line points raised by the ground while they are placed (LabelTerrain)
+        LabelTerrain.Ground = flat ? null : frame.Ground;
+        try
+        {
+            did = frame.Labels.Count > 0
+                ? _fades.Step(frame.Labels, view, projection, width, height, frame.CameraToCenter, flat, frame.Eye, now)
+                : LabelFades.Did.None;
+        }
+        finally { LabelTerrain.Ground = null; }
         return _fades.FadeChange(now);
     }
 
@@ -305,9 +313,13 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         if (!ReferenceEquals(_symbolKeysOf, symbolEffect.Effect)) { _symbolKeys.Clear(); _symbolResolved.Clear(); _symbolKeysOf = symbolEffect.Effect; }
         if (!ReferenceEquals(_circleKeysOf, circleEffect.Effect)) { _circleKeys.Clear(); _circleResolved.Clear(); _circleKeysOf = circleEffect.Effect; }
         if (_circleKeys.Count == 0)
+        {
             foreach (var cb in circleEffect.Effect.Bytecode.Reflection.ConstantBuffers)
                 foreach (var m in cb.Members)
                     if (m.KeyInfo.Key is { } key) _circleKeys[m.KeyInfo.KeyName] = key;
+            foreach (var r in circleEffect.Effect.Bytecode.Reflection.ResourceBindings)
+                if (r.KeyInfo.Key is { } key) _circleKeys[r.KeyInfo.KeyName] = key;
+        }
         if (_symbolKeys.Count == 0)
         {
             foreach (var cb in symbolEffect.Effect.Bytecode.Reflection.ConstantBuffers)
@@ -499,6 +511,10 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     SetCircle(circleParameters, "GcOpacityV", V(CirclePerFeature.Opacity));
                     SetCircle(circleParameters, "GcStrokeWidthV", V(CirclePerFeature.StrokeWidth));
                     SetCircle(circleParameters, "GcStrokeOpacityV", V(CirclePerFeature.StrokeOpacity));
+                    // terrain (step 2.2): the circle's centre raised by the DEM tile RaiseOnTerrain gave it
+                    SetCircle(circleParameters, "GcDemTile", item.DemRect);
+                    SetCircle(circleParameters, "GcDemOn", item.DemInfo.Y);
+                    if (_circleKeys.TryGetValue("GlobeCircle.GcDem", out var circleDem)) circleParameters.Set((ObjectParameterKey<Texture>)circleDem, frame.Dem?.Texture ?? NoDem(commandList.GraphicsDevice));
                     circleEffect.Apply(graphicsContext);
                     vectorApplied = false;
                     commandList.DrawIndexed(item.Count, item.Start);
@@ -530,6 +546,10 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     SetText(symbolParameters, "GsNearest", t.Nearest ? 1f : 0f);
                     SetText(symbolParameters, "GsRotateWithMap", t.RotateWithMap ? 1f : 0f);
                     if (_symbolKeys.TryGetValue("GlobeSymbol.GsAtlas", out var atlasKey)) symbolParameters.Set((ObjectParameterKey<Texture>)atlasKey, t.Atlas);
+                    // terrain (step 2.2): each point label's anchor raised by the DEM tile RaiseOnTerrain gave the tile
+                    SetText(symbolParameters, "GsDemTile", item.DemRect);
+                    SetText(symbolParameters, "GsDemOn", item.DemInfo.Y);
+                    if (_symbolKeys.TryGetValue("GlobeSymbol.GsDem", out var symbolDem)) symbolParameters.Set((ObjectParameterKey<Texture>)symbolDem, frame.Dem?.Texture ?? NoDem(commandList.GraphicsDevice));
                     long tApply = System.Diagnostics.Stopwatch.GetTimestamp();
                     symbolEffect.Apply(graphicsContext);
                     long tDraw = System.Diagnostics.Stopwatch.GetTimestamp();
