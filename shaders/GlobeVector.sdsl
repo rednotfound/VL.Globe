@@ -97,6 +97,7 @@ shader GlobeVector : ShaderBase
     stage stream float3 GvViewPos;  // the vertex in view space, before the lift
     stage stream float GvRaise;     // fill-extrusion: the metres above the ground, per pixel (ambient occlusion)
     stage stream float GvThin;      // a line seen edge-on: its alpha, its width held at a pixel (see VSMain)
+    stage stream float GvFacing;    // a building's wall: its outward normal towards the eye (< 0: its back); 1 elsewhere
 
     float3 ToSrgb(float3 c)
     {
@@ -315,6 +316,7 @@ shader GlobeVector : ShaderBase
         float3 lineCentre = v.xyz, lineTangent = 0;
         float lineWant = 0;
         streams.GvThin = 1;
+        streams.GvFacing = 1;
         if (GvIsLine > 0.5)
         {
             float3 p, east, north;
@@ -380,9 +382,10 @@ shader GlobeVector : ShaderBase
             float3 n = dot(e, e) > 0 ? normalize(e.x * east - e.y * north) : p;
             // GL JS draws fill-extrusion culling back faces (CullFaceMode.backCCW). Here by the wall's outward normal, our
             // walls' winding following their ring's: two buildings side by side have two walls in one plane, facing
-            // apart - one lit, one dark - and they fought over every pixel, flickering black (the user, Hong Kong, 2026-11-29)
-            float facing = dot(mul(float4(n, 0), GvWorldView).xyz, -streams.GvViewPos);
-            if (GvCull > 0.5 && dot(e, e) > 0 && facing < 0) streams.ShadingPosition = float4(0, 0, -1, 1);
+            // apart - one lit, one dark - and they fought over every pixel, flickering black (the user, Hong Kong, 2026-11-29).
+            // Decided per pixel (PSMain): moved off the screen per vertex, a wall seen almost edge-on lost some of its
+            // vertices and its triangles were stretched to the culled ones - shards across the city (the user, the same day)
+            if (dot(e, e) > 0) streams.GvFacing = dot(mul(float4(n, 0), GvWorldView).xyz, -streams.GvViewPos);
             bool scene = GvLight.w > 0.5;
             float3 light = scene ? 1.15 * GvLight.xyz : 0.2875 * east + 0.498 * north + 0.996 * p;
             float intensity = GvLightColor.a;
@@ -431,6 +434,8 @@ shader GlobeVector : ShaderBase
         // Chongqing, 2026-11-29; the margin past the square that hid it had become the skirt)
         float2 margin = dr.DemInfo.y != 0 ? 0.5 * fwidth(uv) : float2(0, 0);   // under terrain only: GL JS clips exactly (the render tests)
         if (!cap && (uv.x < GvClip.x - margin.x || uv.x > GvClip.z + margin.x || (uv.y < GvClip.y - margin.y && !northRow) || (uv.y > GvClip.w + margin.y && !southRow))) discard;
+        // a building's wall seen from behind (VSMain's GvFacing, linear across the wall): not drawn, except casting shadows
+        if (GvCull > 0.5 && GvExtrusion > 0.5 && streams.GvFacing < 0) discard;
         // Ground layers on the sphere take the depth of the sphere itself at their pixel, not of their
         // chord (ROADMAP 4h, docs/DESIGN-OVERSCALED.md): a bucket is cut by its source tile's zoom, and
         // shown far past the source's maxzoom its triangles sag under the sphere by more than the lift
