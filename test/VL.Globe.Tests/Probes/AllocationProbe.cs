@@ -1,4 +1,4 @@
-using System.Runtime;
+﻿using System.Runtime;
 using Xunit.Abstractions;
 
 namespace VL.Globe.Tests.Probes;
@@ -13,7 +13,7 @@ public class AllocationProbe(ITestOutputHelper output)
     [Probe]
     public void Tokyo_z14_on_liberty()
     {
-        using var service = new VectorTileService("https://tiles.openfreemap.org/styles/liberty");
+        using var service = new VectorTileService(Environment.GetEnvironmentVariable("VLGLOBE_STYLE") ?? "https://tiles.openfreemap.org/styles/liberty");
         service.Start();
         var until = DateTime.UtcNow.AddSeconds(60);
         while (service.Document is null && DateTime.UtcNow < until) Thread.Sleep(100);
@@ -23,7 +23,12 @@ public class AllocationProbe(ITestOutputHelper output)
         var shapes = all.Where(l => !l.IsSymbol).ToList();
         var symbols = all.Where(l => l.IsSymbol).ToList();
 
-        foreach (var key in (Environment.GetEnvironmentVariable("VLGLOBE_PROBE_TILES") == "low"
+        // VLGLOBE_PROBE_TILES=hk: Sheung Wan and Central (2026-11-29, a GB a second allocated while Hong Kong's 3D
+        // buildings load); VLGLOBE_CELLS=64: built as under terrain
+        int cells = int.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_CELLS"), out var c) ? c : 0;
+        foreach (var key in Environment.GetEnvironmentVariable("VLGLOBE_PROBE_TILES") == "hk"
+            ? new[] { new TileKey(14, 13386, 7151), new TileKey(14, 13387, 7151) }
+            : (Environment.GetEnvironmentVariable("VLGLOBE_PROBE_TILES") == "low"
             ? new[] { new TileKey(10, 909, 403), new TileKey(11, 1819, 806), new TileKey(12, 3638, 1612) }   // Tokyo zoomed out (the zoom bench)
             : new[] { new TileKey(14, 14552, 6451), new TileKey(14, 14553, 6451), new TileKey(13, 7276, 3225) }))
         {
@@ -31,7 +36,7 @@ public class AllocationProbe(ITestOutputHelper output)
             while (DateTime.UtcNow < until)
             {
                 bool complete = true;
-                var w = VectorBucketBuilder.Build(doc, source, all, false, key, true, null, out complete);
+                var w = VectorBucketBuilder.Build(doc, source, all, false, key, true, null, out complete, terrainCells: cells);
                 if (w != null && complete) { w.Release(); break; }
                 Thread.Sleep(200);
             }
@@ -45,10 +50,10 @@ public class AllocationProbe(ITestOutputHelper output)
             long a1 = GC.GetAllocatedBytesForCurrentThread();
             int features = data.Values.Sum(l => l.Count);
             long afterDecode = Settle() - before;
-            var b1 = VectorBucketBuilder.Build(doc, source, shapes, false, key, true, null, out _)!;
+            var b1 = VectorBucketBuilder.Build(doc, source, shapes, false, key, true, null, out _, terrainCells: cells)!;
             long a2 = GC.GetAllocatedBytesForCurrentThread();
             long afterShapes = Settle() - before;
-            var b2 = VectorBucketBuilder.Build(doc, source, symbols, false, key, true, null, out _)!;
+            var b2 = VectorBucketBuilder.Build(doc, source, symbols, false, key, true, null, out _, terrainCells: cells)!;
             long a3 = GC.GetAllocatedBytesForCurrentThread();
             long afterSymbols = Settle() - before;
             output.WriteLine($"{key}: {features} features in {data.Count} source layers");
@@ -67,7 +72,7 @@ public class AllocationProbe(ITestOutputHelper output)
             foreach (var layer in all)
             {
                 long l0 = GC.GetAllocatedBytesForCurrentThread();
-                VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { layer }, false, key, true, null, out _)?.Release();
+                VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { layer }, false, key, true, null, out _, terrainCells: cells)?.Release();
                 byLayer.Add((layer.Layer.Id, layer.Layer.Type, (GC.GetAllocatedBytesForCurrentThread() - l0) / 1048576.0));
             }
             foreach (var (id, type, mb) in byLayer.OrderByDescending(x => x.mb).Take(10))
@@ -77,13 +82,13 @@ public class AllocationProbe(ITestOutputHelper output)
             var worst = all.First(l => l.Layer.Id == byLayer.OrderByDescending(x => x.mb).First().id);
             using (var ticks = new AllocationTicks())
             {
-                VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { worst }, false, key, true, null, out _)?.Release();
+                VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { worst }, false, key, true, null, out _, terrainCells: cells)?.Release();
                 output.WriteLine($"    {worst.Layer.Id} by type (100-KB ticks):");
                 foreach (var (type, n) in ticks.Top(12)) output.WriteLine($"      {n,5}  {type}");
             }
             // ... and by stage of the per-feature loop (AllocMeter, temporary)
             AllocMeter.Reset(); AllocMeter.On = true;
-            try { VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { worst }, false, key, true, null, out _)?.Release(); }
+            try { VectorBucketBuilder.Build(doc, source, new List<GpuStyleLayer> { worst }, false, key, true, null, out _, terrainCells: cells)?.Release(); }
             finally { AllocMeter.On = false; }
             output.WriteLine($"    {worst.Layer.Id} by stage:");
             for (int i = 0; i < AllocMeter.Mb.Length; i++)

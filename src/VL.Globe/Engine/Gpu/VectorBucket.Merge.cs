@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NetTopologySuite.Geometries;
-using NetTopologySuite.Operation.Union;
+using NetTopologySuite.Operation.OverlayNG;
 
 namespace VL.Globe.Engine.Gpu;
 
@@ -13,6 +13,10 @@ namespace VL.Globe.Engine.Gpu;
 // pixel was blended twice, darker - a different set of pixels each frame. In one tile of Sheung Wan: 81 pairs
 // (BuildingOverlapProbe). A layer's buildings of one base, height and colour are united before they are built: one
 // roof, and no wall left inside it; each polygon of the union is a building of its own (its centroid, its ground).
+//
+// Translucent layers only (the same night): opaque, two coplanar roofs or walls of one colour and height draw the same
+// pixels whichever wins, and the union cost the workers 0.2-5 GB of garbage a tile (NTS's old overlay, Envelopes by the
+// million; AllocationProbe, VLGLOBE_PROBE_TILES=hk): the user's frames stalled while buildings loaded. OverlayNG now.
 internal static partial class VectorBucketBuilder
 {
     /// <summary>A building to extrude: its footprint (in the features' world units), its colour, its height range.</summary>
@@ -25,6 +29,7 @@ internal static partial class VectorBucketBuilder
         {
             var l = layer.Layer;
             var groups = new Dictionary<(uint, long, long), List<StyleFeature>>();
+            var opaque = new List<Building>();
             foreach (var f in features)
             {
                 if (f.Kind != StyleFeature.Shape.Polygon) continue;
@@ -34,10 +39,12 @@ internal static partial class VectorBucketBuilder
                 var color = layer.ColorPerFeature ? Expression.Color(layer.Color, ctx, StyleColor.Black) : new StyleColor(1, 1, 1, 1);
                 double height = Math.Max(0, Expression.Number(layer.Height, ctx, 0));
                 double floor = Math.Clamp(Expression.Number(layer.Base, ctx, 0), 0, height);
-                var key = (Pack(color.WithOpacity(opacity)), (long)Math.Round(floor * 100), (long)Math.Round(height * 100));
+                var colour = color.WithOpacity(opacity);
+                if (colour.A >= 1) { opaque.Add(new Building(features.Get(f.Index), Pack(colour), height, floor)); continue; }
+                var key = (Pack(colour), (long)Math.Round(floor * 100), (long)Math.Round(height * 100));
                 (groups.TryGetValue(key, out var g) ? g : groups[key] = new()).Add(features.Get(f.Index));
             }
-            var buildings = new List<Building>();
+            var buildings = opaque;
             foreach (var ((color, floor100, height100), group) in groups)
             {
                 double floor = floor100 / 100.0, height = height100 / 100.0;
@@ -63,7 +70,7 @@ internal static partial class VectorBucketBuilder
                     polygons.Add(polygon.IsValid ? polygon : polygon.Buffer(0));
                 }
             Geometry? union = null;
-            try { union = UnaryUnionOp.Union(polygons); }
+            try { union = OverlayNGRobust.Union(_factory.BuildGeometry(polygons)); }
             catch (Exception e) when (e is TopologyException or ArgumentException or InvalidOperationException) { }
             if (union is null)
             {
