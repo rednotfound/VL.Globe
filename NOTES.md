@@ -986,3 +986,20 @@ Found by listing, for every help patch, each tile layer's Enabled pin and what e
 - **Shoot-Patch left a vvvv up once** ("STILL RUNNING"): WM_CLOSE hid the editor, the GlobeWindow stayed and
   ignored WM_CLOSE. The user saw a frozen window. Ended by Stop-Process on that pid only, with the user's
   report. Cause not found; next time look at the window class before closing.
+
+## 2026-11-29 - terrain step 1 in the user's hands: four things the offscreen probe did not show
+
+Each was seen by the user in vvvv, each fixed at its cause, in this order:
+- **Dark stripes while zooming out** - two surfaces over one spot. The GPU's ground and the opaque tile under it
+  must be one surface: the GPU takes the DEM the opaque tile was built with (`GlobeNode.DemUnder`); a missing
+  square is a stand-in of its own, not its finer descendants (`DrawSet.Resolve` childLevels 0 under terrain); a
+  raster square fading out is drawn on the grid of the tile under it, clipped (`GroundUnder`) - a grid twice as
+  dense stood below the coarse one's straight cells in every valley. Found by splitting the user's GIF into frames
+  and counting dark pixels: 5 frames a step = the 0.3 s raster fade.
+- **A hole under Fuji's summit** - tiles culled at sea level: the slope under a tilted eye was outside the frustum
+  where the sphere below it lies. `TileSelector.Relief` grows each bound along the radius to the DEM's highest.
+- **The street map 30 s late** - my first relief fix shortened every distance by the relief: 298 tiles for a view
+  of ~100, every cache full. The zoom is chosen by the ground at the tile's nearest point (`GroundAt`); a bound
+  grown on every side by kilometres took in a ring of neighbours.
+- **Fixed cache limits** (600, 600, 400, 256) all reached at once by that view: sized from the view now
+  (`CacheSize`, MapLibre's five views), and the DEM atlas grows.
