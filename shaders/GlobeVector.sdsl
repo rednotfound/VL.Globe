@@ -17,7 +17,8 @@ shader GlobeVector : ShaderBase
         float4 CentreHalfWidth; // the tile's centre on the unit sphere (for the tangent frame); half the width, px (0: a fill)
         float4 Misc;            // the tile centre's Mercator y (radians), tiles per side (2^z), is a line, a ground halo's radius in metres (0: not one)
         float4 DemRect;         // terrain (ROADMAP 0.2): the tile's square in its DEM tile, u0 v0 u1 v1
-        float4 DemInfo;         // the DEM tile's slice in GvDem; the exaggeration (0: no terrain); a skirt's depth, metres
+        float4 DemInfo;         // the DEM tile's slice in GvDem; the exaggeration (0: no terrain); a skirt's depth, metres; the ground's cells a side
+        float4 GroundRect;      // the globe tile under the draw (its opaque mesh), in the draw's uv: u0 v0 u1 v1
     };
 
     rgroup PerDraw.GvDraws
@@ -158,6 +159,27 @@ shader GlobeVector : ShaderBase
         return (top * (1 - a.y) + bottom * a.y) * dr.DemInfo.y;
     }
 
+    // The ground's height where the globe's opaque tile under the draw has it: its mesh, GroundRect cut into DemInfo.w
+    // cells, two triangles a cell split along the same diagonal as TileGeometry's (north-east to south-west), the
+    // corners at Elevation. A vertex between the mesh's vertices - a line's, a fill's - lies on that mesh, not on the
+    // DEM's bilinear surface above or below it (step 2, docs/RESEARCH-TERRAIN.md: one surface for every pass).
+    float GroundHeight(GvDraw dr, float2 uv)
+    {
+        if (dr.DemInfo.y == 0) return 0;
+        float cells = dr.DemInfo.w;
+        if (cells <= 0) return Elevation(dr, uv);
+        float2 size = dr.GroundRect.zw - dr.GroundRect.xy;
+        float2 g = clamp((uv - dr.GroundRect.xy) / size * cells, 0, cells);
+        float2 i = min(floor(g), cells - 1);
+        float2 f = g - i;
+        float2 step = size / cells;
+        float2 c0 = dr.GroundRect.xy + i * step;
+        float ha = Elevation(dr, c0), hb = Elevation(dr, c0 + float2(step.x, 0));
+        float hc = Elevation(dr, c0 + float2(0, step.y)), hd = Elevation(dr, c0 + step);
+        return f.x + f.y <= 1 ? ha + (hb - ha) * f.x + (hc - ha) * f.y
+                              : hd + (hc - hd) * (1 - f.x) + (hb - hd) * (1 - f.y);
+    }
+
     // A row of the background's pole cap (VectorBucket Background, as TileGeometry.CapRows for the
     // globe's tiles - MapLibre GL JS extends the edge rows of tiles to the poles): the Mercator edge
     // point at this u, moved towards the pole by the cap's fraction of the latitude left
@@ -199,11 +221,12 @@ shader GlobeVector : ShaderBase
         // Terrain (ROADMAP 0.2, algorithm B): every vertex raised by the ground's height under it, one function
         // for every pass. The background grid's margin past its square is its skirt there (GvExtrude.w): held at
         // the square's edge and lowered, a wall that closes the crack to a neighbour drawn from another DEM level.
-        float elevation = Elevation(dr, uvIn);
+        // fill-extrusion keeps the DEM's height at each vertex until step 2.3 (its centroid); everything else is on the ground mesh
+        float elevation = GvExtrusion > 0.5 ? Elevation(dr, uvIn) : GroundHeight(dr, uvIn);
         if (streams.GvExtrude.w != 0 && dr.DemInfo.y != 0)
         {
             uvIn = saturate(uvIn);
-            elevation = Elevation(dr, uvIn) - dr.DemInfo.z;
+            elevation = GroundHeight(dr, uvIn) - dr.DemInfo.z;
         }
         float3 position = Relative(dr, uvIn, (GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0) + elevation);
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;

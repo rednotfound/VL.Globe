@@ -45,7 +45,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         CircleDraw? Circle = null, TileProjection.Geo Geo = default, int BaseVertex = 0, RasterDraw? Raster = null, float Halo = 0,
         // terrain (ROADMAP 0.2): the bucket's tile; the place of its uv in its DEM tile (u0 v0 u1 v1), and the DEM's
         // slice, exaggeration (0: none) and skirt metres - GvDraws' DemRect and DemInfo
-        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default);
+        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default);
 
     internal sealed class Frame
     {
@@ -177,8 +177,9 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     {
         public Matrix WorldView;
         public Vector4 Color, Clip, TileTrig, CentreHalfWidth, Misc;   // Misc: Mercator y, tiles a side, is a line, a ground halo's radius in metres
-        public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt
-        public const int Size = 64 + 7 * 16;
+        public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt, cells
+        public Vector4 GroundRect;                                    // terrain: the globe tile under the draw, in the draw's uv
+        public const int Size = 64 + 8 * 16;
     }
     DrawData[] _drawData = new DrawData[256];
     Buffer? _draws, _drawIds;
@@ -416,7 +417,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                 WorldView = Matrix.Transpose(it.World * view), Color = it.Color, Clip = it.Clip, TileTrig = it.Geo.Trig,
                 CentreHalfWidth = new Vector4(it.Centre, it.HalfWidth),
                 Misc = new Vector4(it.Geo.MercatorY, it.Tiles, it.IsLine ? 1f : 0f, it.Halo),
-                DemRect = it.DemRect, DemInfo = it.DemInfo,
+                DemRect = it.DemRect, DemInfo = it.DemInfo, GroundRect = it.GroundRect,
             };
         }
         // terrain's heights: the slices queued since the last frame first; a slice of zeros when there is no terrain

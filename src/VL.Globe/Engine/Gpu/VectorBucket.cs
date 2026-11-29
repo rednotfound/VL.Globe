@@ -209,7 +209,7 @@ internal static partial class VectorBucketBuilder
     /// </summary>
     public static VectorBucket? Build(MapStyleDocument style, StyleSource source, IReadOnlyList<GpuStyleLayer> layers, bool withBackground,
         TileKey key, bool fetch, ICollection<string>? missing, out bool complete, VectorProjection projection = VectorProjection.Sphere,
-        int overscale = 1)
+        int overscale = 1, int terrainCells = 0)
     {
         complete = true;
         var clock = Stopwatch.StartNew();
@@ -230,7 +230,7 @@ internal static partial class VectorBucketBuilder
             geo = TileClip.Clip(geo, key);
         }
 
-        var b = new Builder(key, projection, grid: source is GeoJsonSource) { Overscale = Math.Max(1, overscale) };
+        var b = new Builder(key, projection, grid: source is GeoJsonSource, terrainCells: terrainCells) { Overscale = Math.Max(1, overscale) };
         var ctx = new StyleContext { Zoom = key.Zoom, GlobalState = style.GlobalState, Document = style };
         if (withBackground) b.Background();
         foreach (var layer in layers)
@@ -312,7 +312,9 @@ internal static partial class VectorBucketBuilder
         // maxzoom), and symbols are laid out for that - spacing and label lengths in its pixels
         public int Overscale = 1;
 
-        public Builder(TileKey key, VectorProjection projection = VectorProjection.Sphere, bool grid = false)
+        /// <param name="terrainCells">Under terrain: every edge of a fill or a line at most 1/terrainCells of the tile,
+        /// so it follows the ground between its ends (GlobeVector.sdsl puts each vertex on the ground mesh). 0: the sphere's cut.</param>
+        public Builder(TileKey key, VectorProjection projection = VectorProjection.Sphere, bool grid = false, int terrainCells = 0)
         {
             _key = key;
             _flat = projection == VectorProjection.Mercator;
@@ -331,6 +333,10 @@ internal static partial class VectorBucketBuilder
             // 450 m: discs of background in the sea (the user, 2026-11-21). From zoom 11 on a whole
             // tile sags under 2 m and nothing is cut.
             _maxSegment = key.Zoom > 10 || _flat ? double.PositiveInfinity : Math.Min(Extent / 8, 2 * Extent * _n / 360.0);
+            // Terrain (ROADMAP 0.2 step 2): Mapbox cuts its elevated lines every EXTENT/64 ("half of that frequency ...
+            // should be enough"); MapLibre cuts fills and lines along a grid for its globe. Here every edge longer
+            // than a cell is cut, a long straight road over a pass bends with the ground instead of through it.
+            if (terrainCells > 0 && !_flat) _maxSegment = Math.Min(_maxSegment, Extent / terrainCells);
         }
 
         public void Rewind()

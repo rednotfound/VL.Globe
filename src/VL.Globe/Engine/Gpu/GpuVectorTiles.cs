@@ -72,6 +72,10 @@ internal sealed class GpuVectorTiles : IDisposable
     // dark blotches for 5 frames a zoom step).
     public Func<TileKey, TileKey>? GroundOf;
     DemAtlas? _dem;
+    bool _builtOnTerrain;
+    // a vector tile's edges under terrain at most 1/64 of it: half the ground's cells where a 512-px tile is drawn
+    // on squares one level finer (64 cells each), Mapbox's EXTENT/64 for its elevated lines
+    internal const int TerrainCells = 64;
     // the ground grids under terrain: 64 cells, a cell a DEM pixel (TileGeometry.TerrainSegments)
     readonly Dictionary<TileKey, (Built built, int lastUsed)> _terrainGrids = new();
     /// <summary>Requests a raster layer has running at once (the Globe's Max Requests In Flight).</summary>
@@ -211,6 +215,12 @@ internal sealed class GpuVectorTiles : IDisposable
         // allocation that waited ~200 ms for one in the background (2026-11-21: Updates of 200-330 ms
         // with 2 ms of counted GC pause, every one in a second with a gen-2 collection). Draw runs
         // after Update on the same thread, so the other frame is free here.
+        // terrain on or off: every vector tile again, cut to the ground's cells or not (VectorBucket's terrainCells)
+        if ((Terrain is not null) != _builtOnTerrain)
+        {
+            _builtOnTerrain = Terrain is not null;
+            foreach (var k in _entries.Keys.ToList()) Drop(k);
+        }
         var result = _frames[_frame & 1];
         int itemsCapacity = result.Items.Capacity;
         result.Items.Clear();
@@ -315,7 +325,7 @@ internal sealed class GpuVectorTiles : IDisposable
                             {
                                 var missing = new List<string>();
                                 var bucket = VectorBucketBuilder.Build(doc, source, built, false, vk, fetch, missing, out bool complete,
-                                    overscale: Math.Max(1, scale));
+                                    overscale: Math.Max(1, scale), terrainCells: Terrain is null ? 0 : TerrainCells);
                                 // the buffers made here, not in Update: 5-8 ms of the frames still missed
                                 // (2026-11-23) was a tile's upload. D3D11's device is free-threaded (vvvv's
                                 // creation flags: None, logged) and Stride's buffer creation touches only the
@@ -458,7 +468,7 @@ internal sealed class GpuVectorTiles : IDisposable
         {
             _dem ??= new DemAtlas(device);
             result.Dem = _dem;
-            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf);
+            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf);
         }
         _renderer.Current = result;
         if (_frame % 30 == 0) Evict();
@@ -680,7 +690,8 @@ internal sealed class GpuVectorTiles : IDisposable
     // Terrain (ROADMAP 0.2, algorithm B): every ground item gets the DEM tile of the globe square it is clipped
     // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
     // in that DEM tile. Labels and circles are not raised yet (step 2).
-    internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null)
+    internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null,
+        Func<TileKey, TileKey>? groundOf = null)
     {
         float exaggeration = terrain.Source.Exaggeration;
         int capacity = atlas.Capacity;
@@ -692,10 +703,17 @@ internal sealed class GpuVectorTiles : IDisposable
             if ((demOf is null ? terrain.For(square) : demOf(square)) is not { } dem) continue;
             int slot = atlas.SlotOf(dem, frame);
             if (slot < 0) continue;
-            items[i] = it with { DemRect = Rect(dem.Key, it.Key), DemInfo = new Vector4(slot, exaggeration, SkirtMetres(square), 0) };
+            // the globe tile whose opaque mesh is under the square: the draw follows that mesh's cells (GlobeVector.sdsl GroundHeight)
+            var ground = groundOf?.Invoke(square) ?? square;
+            items[i] = it with
+            {
+                DemRect = Rect(dem.Key, it.Key),
+                DemInfo = new Vector4(slot, exaggeration, SkirtMetres(square), TileGeometry.TerrainSegmentsFor(ground.Zoom)),
+                GroundRect = Rect(it.Key, ground),
+            };
         }
         // the atlas grew on the way: its new texture holds only what is queued from here, so every item's slice once more
-        if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf);
+        if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf, groundOf);
     }
 
     /// <summary>The globe square an item of bucket <paramref name="key"/> is clipped to (its Clip, widened a little).</summary>
