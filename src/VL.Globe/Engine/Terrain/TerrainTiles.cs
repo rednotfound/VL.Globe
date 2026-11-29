@@ -35,6 +35,8 @@ internal sealed class TerrainTiles : IDisposable
     }
 
     public GlobeTerrain Source => _source;
+    /// <summary>The finest level of DEM tile inside (the source's finest zoom plus the levels a source tile is split into).</summary>
+    public int MaxKey => _maxKey;
     public DemPyramid Pyramid => _pyramid;
     public int Loading => _jobs.Count;
     public int Requests { get; private set; }

@@ -57,6 +57,18 @@ public sealed partial class GlobeNode
         }
     }
 
+    // a vector tile's cell (GpuVectorTiles.DemTableOf): the DEM of the shown tile it lies in; a cell holding finer
+    // shown tiles has none of its own here - null, and the finest DEM at the cell is taken
+    DemTile? DemOfCell(TileKey cell)
+    {
+        for (var a = cell; ; a = a.Parent)
+        {
+            if (_standIns.TryGetValue(a, out var si)) return si.With.Dem;
+            if (_shown.Contains(a) && _loaded.TryGetValue(a, out var s)) return s.With.Dem;
+            if (a.Zoom == 0) return null;
+        }
+    }
+
     // The globe tile drawn under a square: a stand-in, or the shown tile it lies in (GpuVectorTiles.GroundOf)
     TileKey GroundUnder(TileKey square)
     {

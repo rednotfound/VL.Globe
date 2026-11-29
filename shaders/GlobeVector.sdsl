@@ -19,6 +19,19 @@ shader GlobeVector : ShaderBase
         float4 DemRect;         // terrain (ROADMAP 0.2): the tile's square in its DEM tile, u0 v0 u1 v1
         float4 DemInfo;         // the DEM tile's slice in GvDem; the exaggeration (0: no terrain); a skirt's depth, metres; the ground's cells a side
         float4 GroundRect;      // the globe tile under the draw (its opaque mesh), in the draw's uv: u0 v0 u1 v1
+        // A vector tile's DEM table (step 2, 2026-11-29): the tile cut into DemTable.x x DemTable.x cells (0: no table,
+        // DemRect instead), each cell's DEM tile in DemSlots (slice + 1024 x the levels it is coarser than the cell) and
+        // where the cell lies in it in DemSubs (x + 1024 y, in cells). Row by row, four a float4.
+        // (eight float4s, one a line: SDSL's parser takes no array in a struct, and failed on two members declared on one line)
+        float4 DemTable;
+        float4 DemSlots0;
+        float4 DemSlots1;
+        float4 DemSlots2;
+        float4 DemSlots3;
+        float4 DemSubs0;
+        float4 DemSubs1;
+        float4 DemSubs2;
+        float4 DemSubs3;
     };
 
     rgroup PerDraw.GvDraws
@@ -143,14 +156,35 @@ shader GlobeVector : ShaderBase
 
     // The ground's height at a place in the tile, metres times the exaggeration; 0 without terrain. Bilinear
     // between pixel centres, the arithmetic of DemPyramid.Sample in C# (the opaque tiles, picking, the camera).
+    // A vector tile drawn whole looks its cell's DEM tile up in its table: every place of it is raised by the DEM the
+    // globe's tile there stands on, in one draw (drawn a square at a time instead, its buildings cost 24 times the
+    // vertices and the frame rate fell - the user, San Francisco, 2026-11-29).
     float Elevation(GvDraw dr, float2 uv)
     {
         if (dr.DemInfo.y == 0) return 0;
         float2 dem = lerp(dr.DemRect.xy, dr.DemRect.zw, uv);
+        int slice = (int)dr.DemInfo.x;
+        float n = dr.DemTable.x;
+        if (n > 0)
+        {
+            float2 c = clamp(floor(uv * n), 0, n - 1);
+            // the cell's entry picked by one-hot weights (no dynamic index): row cy of four rows, column cx
+            float cellIndex = c.y * n + c.x;
+            float rowIndex = floor(cellIndex / 4);
+            float columnIndex = cellIndex - rowIndex * 4;
+            float4 rowWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - rowIndex));
+            float4 columnWeight = 1 - saturate(abs(float4(0, 1, 2, 3) - columnIndex));
+            float4 slotRow = dr.DemSlots0 * rowWeight.x + dr.DemSlots1 * rowWeight.y + dr.DemSlots2 * rowWeight.z + dr.DemSlots3 * rowWeight.w;
+            float4 subRow = dr.DemSubs0 * rowWeight.x + dr.DemSubs1 * rowWeight.y + dr.DemSubs2 * rowWeight.z + dr.DemSubs3 * rowWeight.w;
+            float cellEntry = dot(slotRow, columnWeight);
+            float cellPlace = dot(subRow, columnWeight);
+            float coarser = floor(cellEntry / 1024);
+            slice = (int)(cellEntry - coarser * 1024);
+            dem = (uv * n - c + float2(fmod(cellPlace, 1024), floor(cellPlace / 1024))) / exp2(coarser);
+        }
         float2 f = clamp(dem * 256 + 0.5, 0, 257);
         int2 p = min(int2(floor(f)), 256);
         float2 a = f - p;
-        int slice = (int)dr.DemInfo.x;
         float h00 = GvDem.Load(int4(p.x, p.y, slice, 0));
         float h10 = GvDem.Load(int4(p.x + 1, p.y, slice, 0));
         float h01 = GvDem.Load(int4(p.x, p.y + 1, slice, 0));
@@ -231,8 +265,15 @@ shader GlobeVector : ShaderBase
         // (multiplied, not branched: fxc itself overflowed its stack on the branch, 2026-11-29)
         float extrusion = step(0.5, GvExtrusion);
         float2 toCentroid = float2((float)streams.GvExtrude.z, (float)streams.GvExtrude.w) / 1024.0;
-        float elevation = GroundHeight(dr, uvIn + toCentroid * extrusion);
-        elevation -= 10 * extrusion * step(streams.GvEdgeIn.y, 0) * step(1e-9, abs(dr.DemInfo.y));
+        float elevation = GroundHeight(dr, uvIn);
+        // A building (2026-11-29, the user: half of many buried on steep slopes): its foot follows the ground, 2 m into
+        // it; its roof and the tops of its walls stand at the higher of the ground at its centroid and under the vertex -
+        // flat where the ground falls away, never under the ground uphill (GL JS's centroid alone buries the uphill side)
+        if (GvExtrusion > 0.5 && dr.DemInfo.y != 0)
+        {
+            float atCentroid = Elevation(dr, uvIn + toCentroid);
+            elevation = streams.GvEdgeIn.y <= 0 ? elevation - 2 : max(elevation, atCentroid);
+        }
         if (skirt) elevation -= dr.DemInfo.z;
         float3 position = Relative(dr, uvIn, (GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0) + elevation);
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;

@@ -71,6 +71,8 @@ internal sealed class GpuVectorTiles : IDisposable
     // cells stood above the finer one - in every valley - the opaque tile hid the map (the user's GIF, 2026-11-28:
     // dark blotches for 5 frames a zoom step).
     public Func<TileKey, TileKey>? GroundOf;
+    /// <summary>Under terrain, the DEM of the globe tile a vector tile's cell lies in; null: none (the finest DEM at the cell).</summary>
+    public Func<TileKey, DemTile?>? DemOfCell;
     DemAtlas? _dem;
     bool _builtOnTerrain;
     // a vector tile's edges under terrain at most 1/64 of it: half the ground's cells where a 512-px tile is drawn
@@ -465,6 +467,7 @@ internal sealed class GpuVectorTiles : IDisposable
         }
         result.Dem = null;
         result.Ground = null;
+        result.DemTables.Clear();
         if (Terrain is { } terrain)
         {
             float exaggeration = terrain.Source.Exaggeration;
@@ -472,7 +475,7 @@ internal sealed class GpuVectorTiles : IDisposable
             result.Ground = d => pyramid.HeightAt(Math.Atan2(d.X, d.Z) * 180 / Math.PI, Math.Asin(Math.Clamp(d.Y / d.Length(), -1f, 1f)) * 180 / Math.PI, 22) * exaggeration;
             _dem ??= new DemAtlas(device);
             result.Dem = _dem;
-            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf);
+            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell);
         }
         _renderer.Current = result;
         if (_frame % 30 == 0) Evict();
@@ -579,7 +582,9 @@ internal sealed class GpuVectorTiles : IDisposable
                 // ones the globe's opaque tile there has. Drawn whole over finer squares, a z14 tile took the DEM of
                 // its own square (z12) while the squares under it stood on z16 - on Nob Hill its streets and
                 // buildings were tens of metres under the ground or over it (the user, 2026-11-29).
-                if (!finerInside && Terrain is null) list.Add((built, full));
+                // (under terrain a draw a square was tried on 2026-11-29: right, and 24 times the vertices - each vector
+                // tile now looks its DEM up cell by cell instead, RaiseOnTerrain's table)
+                if (!finerInside) list.Add((built, full));
                 else foreach (var g in served) list.Add((built, Rect(vk, g)));
                 continue;
             }
@@ -607,8 +612,7 @@ internal sealed class GpuVectorTiles : IDisposable
                 if (_entries.TryGetValue((service, source, a, 0), out var ae) && ae.Built is { } ab)
                 {
                     ae.LastUsed = _frame;
-                    if (Terrain is null) list.Add((ab, Rect(a, vk)));
-                    else foreach (var g in served) list.Add((ab, Rect(a, g)));   // a stand-in, a square at a time too
+                    list.Add((ab, Rect(a, vk)));
                     break;
                 }
             }
@@ -700,8 +704,10 @@ internal sealed class GpuVectorTiles : IDisposable
     // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
     // in that DEM tile. Labels and circles are not raised yet (step 2).
     internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null,
-        Func<TileKey, TileKey>? groundOf = null)
+        Func<TileKey, TileKey>? groundOf = null, List<VectorRenderer.DemCells>? tables = null, Func<TileKey, DemTile?>? demOfCell = null)
     {
+        tables?.Clear();
+        var tableOf = new Dictionary<TileKey, int>();
         float exaggeration = terrain.Source.Exaggeration;
         int capacity = atlas.Capacity;
         for (int i = 0; i < items.Count; i++)
@@ -718,6 +724,22 @@ internal sealed class GpuVectorTiles : IDisposable
                 items[i] = it with { DemRect = new Vector4(covering.Key.X, covering.Key.Y, 1 << covering.Key.Zoom, at), DemInfo = new Vector4(at, exaggeration, 0, 0) };
                 continue;
             }
+            // a vector tile (not a raster layer's square): its DEM table, one a tile a frame
+            if (it.Raster is null && tables is not null && !(it.Key.Zoom == 0 && it.Key.X == 0 && it.Key.Y == 0 && it.Tiles != 1))
+            {
+                if (!tableOf.TryGetValue(it.Key, out int t))
+                {
+                    var cells = DemTableOf(it.Key, terrain, atlas, frame, demOfCell);
+                    t = cells is { } c ? tables.Count : -1;
+                    if (cells is { } c2) tables.Add(c2);
+                    tableOf[it.Key] = t;
+                }
+                if (t >= 0)
+                {
+                    items[i] = it with { DemTable = t, DemInfo = new Vector4(0, exaggeration, 0, 0) };
+                    continue;
+                }
+            }
             var square = SquareOf(it.Key, it.Clip);
             if ((demOf is null ? terrain.For(square) : demOf(square)) is not { } dem) continue;
             int slot = atlas.SlotOf(dem, frame);
@@ -733,6 +755,32 @@ internal sealed class GpuVectorTiles : IDisposable
         }
         // the atlas grew on the way: its new texture holds only what is queued from here, so every item's slice once more
         if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf, groundOf);
+    }
+
+    // A vector tile's cells, two levels finer than it (as finer as the DEM goes): each the DEM tile the globe's tile
+    // there stands on - a shown or stand-in tile the cell lies in (demOf), or for a cell holding finer globe tiles the
+    // finest DEM at the cell (their L - 2 when they are two levels finer). Null when no cell has a DEM yet.
+    static VectorRenderer.DemCells? DemTableOf(TileKey tile, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf)
+    {
+        int levels = Math.Clamp(terrain.MaxKey - tile.Zoom, 0, 2), n = 1 << levels;
+        var table = new VectorRenderer.DemCells { Table = new Vector4(n, 0, 0, 0) };
+        bool any = false;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                var cell = new TileKey(tile.Zoom + levels, (tile.X << levels) + x, (tile.Y << levels) + y);
+                var dem = (demOf is null ? null : demOf(cell)) ?? terrain.Pyramid.Best(cell);
+                float slot = -1, sub = 0;
+                if (dem is not null && dem.Key.Zoom <= cell.Zoom && atlas.SlotOf(dem, frame) is var s && s >= 0)
+                {
+                    int k = Math.Min(cell.Zoom - dem.Key.Zoom, 10);
+                    slot = s + 1024 * k;
+                    sub = (cell.X - (dem.Key.X << k)) + 1024 * (cell.Y - (dem.Key.Y << k));
+                    any = true;
+                }
+                table.Set(y * n + x, Math.Max(0, slot), sub);
+            }
+        return any ? table : null;
     }
 
     /// <summary>The globe square an item of bucket <paramref name="key"/> is clipped to (its Clip, widened a little).</summary>

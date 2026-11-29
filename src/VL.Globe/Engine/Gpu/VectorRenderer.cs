@@ -45,7 +45,26 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         CircleDraw? Circle = null, TileProjection.Geo Geo = default, int BaseVertex = 0, RasterDraw? Raster = null, float Halo = 0,
         // terrain (ROADMAP 0.2): the bucket's tile; the place of its uv in its DEM tile (u0 v0 u1 v1), and the DEM's
         // slice, exaggeration (0: none) and skirt metres - GvDraws' DemRect and DemInfo
-        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default);
+        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default, int DemTable = -1);
+
+    /// <summary>A vector tile's DEM table: up to 4 x 4 cells, each its DEM tile's slice and its place in it (GvDraw's DemTable, DemSlots, DemSubs).</summary>
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    internal struct DemCells
+    {
+        public Vector4 Table, Slots0, Slots1, Slots2, Slots3, Subs0, Subs1, Subs2, Subs3;
+        public const int Size = 9 * 16;
+
+        public void Set(int index, float slot, float sub)
+        {
+            switch (index / 4)
+            {
+                case 0: Slots0[index % 4] = slot; Subs0[index % 4] = sub; break;
+                case 1: Slots1[index % 4] = slot; Subs1[index % 4] = sub; break;
+                case 2: Slots2[index % 4] = slot; Subs2[index % 4] = sub; break;
+                default: Slots3[index % 4] = slot; Subs3[index % 4] = sub; break;
+            }
+        }
+    }
 
     internal sealed class Frame
     {
@@ -68,6 +87,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         public DemAtlas? Dem;
         // and on the CPU, for placing the labels: metres at an absolute direction (LabelTerrain); null without terrain
         public Func<Vector3, float>? Ground;
+        // the vector tiles' DEM tables this frame, indexed by an item's DemTable
+        public readonly List<DemCells> DemTables = new();
     }
 
     public volatile Frame? Current;
@@ -181,7 +202,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         public Vector4 Color, Clip, TileTrig, CentreHalfWidth, Misc;   // Misc: Mercator y, tiles a side, is a line, a ground halo's radius in metres
         public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt, cells
         public Vector4 GroundRect;                                    // terrain: the globe tile under the draw, in the draw's uv
-        public const int Size = 64 + 8 * 16;
+        public DemCells Dem;                                          // terrain: a vector tile's DEM table (GlobeVector.sdsl)
+        public const int Size = 64 + 8 * 16 + DemCells.Size;
     }
     DrawData[] _drawData = new DrawData[256];
     Buffer? _draws, _drawIds;
@@ -430,6 +452,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                 CentreHalfWidth = new Vector4(it.Centre, it.HalfWidth),
                 Misc = new Vector4(it.Geo.MercatorY, it.Tiles, it.IsLine ? 1f : 0f, it.Halo),
                 DemRect = it.DemRect, DemInfo = it.DemInfo, GroundRect = it.GroundRect,
+                Dem = it.DemTable >= 0 && it.DemTable < frame.DemTables.Count ? frame.DemTables[it.DemTable] : default,
             };
         }
         // terrain's heights: the slices queued since the last frame first; a slice of zeros when there is no terrain
