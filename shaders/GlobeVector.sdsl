@@ -395,7 +395,10 @@ shader GlobeVector : ShaderBase
             float3 rgb = color.rgb + 0.03;
             float directional = saturate(dot(n, light));
             if (scene) directional *= smoothstep(-0.05, 0.05, dot(p, GvLight.xyz));
-            directional = lerp(1 - intensity, max(1 - value + intensity, 1.0), directional);
+            // the sky's light on the side away from the sun: GL JS's floor is 1 - intensity, black at its intensity 1 -
+            // SunLight's 2.5 maps there, and every wall facing away from the sun was pitch black (21, 21, 20 in the
+            // user's Hong Kong, through the translucent towers in front of it). A third at least with a scene light.
+            directional = lerp(scene ? max(1 - intensity, 0.35) : 1 - intensity, max(1 - value + intensity, 1.0), directional);
             directional *= streams.GvEdgeIn.x;   // the wall's vertical gradient; 1 on a roof
             rgb = clamp(rgb * directional * lightColor, lerp(0, 0.3, 1 - lightColor), 1);
             // Mapbox's fill-extrusion-cutoff-fade-range: out before the tiles fall to a zoom without heights
