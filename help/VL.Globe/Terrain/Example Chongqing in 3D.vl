@@ -17,7 +17,7 @@
       </p:NodeReference>
       <Patch Id="EGsiLC9tQNv27wUl6fATSu">
         <Canvas Id="EiwpmregPXqluWMcSzWOJU" CanvasType="Group">
-          <Pad Id="OFhHCdTEjIUVfrFuzMv93s" Bounds="60,40,460,41" ShowValueBox="true" isIOBox="true" Value="San Francisco in 3D">
+          <Pad Id="OFhHCdTEjIUVfrFuzMv93s" Bounds="60,40,460,41" ShowValueBox="true" isIOBox="true" Value="Chongqing in 3D">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -26,7 +26,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="J2qEszLdpVPJuAQeBvrKiI" Bounds="60,90,640,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. Streets, labels and 3D buildings on the hills of San Francisco: the vector tiles lie on Mapterhorn's terrain. Drag, wheel, right-drag to turn and tilt.">
+          <Pad Id="J2qEszLdpVPJuAQeBvrKiI" Bounds="60,90,640,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. Streets, labels and 3D buildings on the hills of Chongqing, between its two rivers: the vector tiles lie on Mapterhorn's terrain. Drag, wheel, right-drag to turn and tilt.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -84,12 +84,12 @@
             <Pin Id="UM2sFSuE0KUujQQzbdLicW" Name="Attribution" Kind="OutputPin" />
             <Pin Id="CsyqSMibqlwjalA3SH2URx" Name="Status" Kind="OutputPin" />
           </Node>
-          <Pad Id="FcovJgclFC6euhBEXceGUr" Comment="Hour" Bounds="642,175,33,15" ShowValueBox="true" isIOBox="true" Value="20">
+          <Pad Id="FcovJgclFC6euhBEXceGUr" Comment="Hour" Bounds="642,175,33,15" ShowValueBox="true" isIOBox="true" Value="4">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Integer32" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="DPaCP4KERkotPXMtByZ7Wd" Bounds="740,171,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; the hour in UTC: 20 is 12:00 in San Francisco. Change it: the shadows turn">
+          <Pad Id="DPaCP4KERkotPXMtByZ7Wd" Bounds="740,171,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; the hour in UTC: 4 is 12:00 in Chongqing. Change it: the shadows turn">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -133,10 +133,10 @@
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
             </p:NodeReference>
             <Pin Id="UUix69EOh58UgNYmuG1P5Y" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="P0HhirItvMxZDPalvKv15C" Name="Initial Longitude" Kind="InputPin" DefaultValue="-122.4135" />
-            <Pin Id="IoSQaU9VAGoqdy596wBleC" Name="Initial Latitude" Kind="InputPin" DefaultValue="37.7880" />
-            <Pin Id="TSz4RwrHjnUmmHvqPC6NOm" Name="Initial Height" Kind="InputPin" DefaultValue="2600" />
-            <Pin Id="E6ZeRf6mrdOXlt56FVY5XQ" Name="Initial Heading" Kind="InputPin" DefaultValue="-15" />
+            <Pin Id="P0HhirItvMxZDPalvKv15C" Name="Initial Longitude" Kind="InputPin" DefaultValue="106.5740" />
+            <Pin Id="IoSQaU9VAGoqdy596wBleC" Name="Initial Latitude" Kind="InputPin" DefaultValue="29.5560" />
+            <Pin Id="TSz4RwrHjnUmmHvqPC6NOm" Name="Initial Height" Kind="InputPin" DefaultValue="2200" />
+            <Pin Id="E6ZeRf6mrdOXlt56FVY5XQ" Name="Initial Heading" Kind="InputPin" DefaultValue="-100" />
             <Pin Id="Hukodf5YYUdD7Nrrl09h7W" Name="Initial Tilt" Kind="InputPin" DefaultValue="60" />
             <Pin Id="PIm24Nwriglv4Q7ZsQ5AfJ" Name="Output" Kind="OutputPin" />
             <Pin Id="NK5PWqYmANV2gfznqi1WN2" Name="View" Kind="OutputPin" />
@@ -150,7 +150,7 @@
             <Pin Id="ASWMoVW4vEoGtb8krT1o7z" Name="Reset" Kind="InputPin" />
             <Pin Id="K9bu9bHXHrGOFLB1amSiU9" Name="Enabled" Kind="InputPin" />
           </Node>
-          <Pad Id="Iv5eqOrqx8cl0KOw0zgx3x" Bounds="450,326,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; starts tilted over Nob Hill, looking north">
+          <Pad Id="Iv5eqOrqx8cl0KOw0zgx3x" Bounds="450,326,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; starts tilted over Yuzhong, looking west up its ridge">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -172,7 +172,7 @@
             <Pin Id="MD2evgy3E2Z4sraadjK6fu" Name="Input" Kind="InputPin" />
             <Pin Id="Oa9FTxKbfXdyLK19zR3ojN" Name="Terrain" Kind="InputPin" />
             <Pin Id="QVY4e1EQsiqtqJOr6H5Jmn" Name="Camera" Kind="InputPin" />
-            <Pin Id="NrGKScDaIdXXoTrIdFSfUQ" Name="Title" Kind="InputPin" DefaultValue="San Francisco in 3D" />
+            <Pin Id="NrGKScDaIdXXoTrIdFSfUQ" Name="Title" Kind="InputPin" DefaultValue="Chongqing in 3D" />
             <Pin Id="DYi3JjcZWnPkNIKP4niGPi" Name="Background" Kind="InputPin" />
             <Pin Id="NXc2AogpF52E4Nbm8pue14" Name="Scene" Kind="InputPin" />
             <Pin Id="CIMqejivNAvhkvBM0Ntrut" Name="Enabled" Kind="InputPin" DefaultValue="True" />
