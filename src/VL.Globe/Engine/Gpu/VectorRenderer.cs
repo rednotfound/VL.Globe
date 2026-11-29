@@ -104,11 +104,13 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     int _drawFrames, _labelsMax;
 
     /// <summary>The Draw timings since the last call (ms, max/mean), and resets them.</summary>
+    readonly GpuTimer _timer = new();
+
     public string TakeStats()
     {
         if (_drawFrames == 0) return "no draws";
         var s = $"place {_placeMax:F1}/{_placeSum / _drawFrames:F1}, upload {_uploadMax:F1}/{_uploadSum / _drawFrames:F1}, " +
-                $"submit {_submitMax:F1}/{_submitSum / _drawFrames:F1} ms (max/mean), {ItemsDrawn} draws, {_labelsMax} label tiles";
+                $"submit {_submitMax:F1}/{_submitSum / _drawFrames:F1} ms (max/mean), {ItemsDrawn} draws, {_labelsMax} label tiles; {_timer.Take()}";
         _placeMax = _placeSum = _uploadMax = _uploadSum = _submitMax = _submitSum = 0;
         _drawFrames = 0; _labelsMax = 0;
         return s;
@@ -266,6 +268,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             if (_effect.Effect is null || _symbolEffect.Effect is null || _circleEffect.Effect is null || _fogEffect.Effect is null) return;   // still compiling
             var view = context.RenderContext.RenderView;
             Light = ReadLight(context.RenderContext, out var lightInfo);
+            _timer.Begin(context.CommandList, context.GraphicsDevice);
             if (frame.Items.Count > 0)
                 DrawFrame(context.CommandList, context.GraphicsContext, _effect, _symbolEffect, _circleEffect, view.View, view.Projection, view.ViewSize.Y, frame,
                     Lift, linearize: true, flat: false,
@@ -279,6 +282,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             if (Fog && FogOf(frame) is { } fog)
                 _fog.Draw(context.CommandList, context.GraphicsContext, _fogEffect, view.View, view.Projection,
                     (-frame.Eye!.Value).ToVector3(), frame.Radius, fog);
+            _timer.End(context.CommandList);
         }
         catch (Exception e)
         {

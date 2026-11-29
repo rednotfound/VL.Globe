@@ -1,4 +1,4 @@
-using Stride.Core.Mathematics;
+﻿using Stride.Core.Mathematics;
 using VL.Globe.Tests.MapLibre;
 using Xunit.Abstractions;
 
@@ -130,6 +130,44 @@ public class ViewProbe(ITestOutputHelper output)
         foreach (var i in gpu.Frame!.Items.Where(i => i.Pass == VectorRenderer.Pass.ExtrusionColor))
             output.WriteLine($"  extrusion z{Math.Log2(i.Tiles)} clip {i.Clip} {i.Count} indices");
         output.WriteLine($"light: {Sun()?.ToString() ?? "default"}");
+        // VLGLOBE_TIME=1: the GPU's time for this view, each part switched off in turn (a frame drawn and read back, the
+        // best of 8 after 2 warm-ups; the readback alone subtracted) - the user's 17 fps standing still, 2026-11-29
+        if (Environment.GetEnvironmentVariable("VLGLOBE_TIME") == "1")
+        {
+            int tw = int.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_TIME_W"), out var ww) ? ww : (int)W;
+            int th = int.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_TIME_H"), out var hh) ? hh : (int)H;
+            var tproj = Matrix.PerspectiveFovRH((float)FovY, (float)tw / th, (float)Math.Min(height * 0.01, v.ClipPlanes().near), 10f);
+            var all = gpu.Frame!.Items.ToList();
+            double Time(string name, Func<VectorRenderer.Item, bool> keep, global::Stride.Graphics.MultisampleCount ms, VectorRenderer.SceneLight? light, bool depth = false)
+            {
+                gpu.Frame!.Items.Clear(); gpu.Frame.Items.AddRange(all.Where(keep));
+                var best = double.MaxValue;
+                for (int k = 0; k < 10; k++)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    GpuFixtureRenderer.RenderGlobe(gpu.Frame!, viewRotation, tproj, tw, th, false, depth ? tiles : null, ms, light, terrain);
+                    if (k >= 2) best = Math.Min(best, sw.Elapsed.TotalMilliseconds);
+                }
+                gpu.Frame!.Items.Clear(); gpu.Frame.Items.AddRange(all);
+                output.WriteLine($"TIME {name,-34} {best,7:F1} ms");
+                return best;
+            }
+            var X4 = global::Stride.Graphics.MultisampleCount.X4; var X1 = global::Stride.Graphics.MultisampleCount.None;
+            var sun = Sun() ?? new VectorRenderer.SceneLight(SunPosition.Direction(new DateTime(2026, 11, 29, 4, 0, 0, DateTimeKind.Utc)), Vector3.One, 0.5f, Shadows: true);
+            output.WriteLine($"TIME {tw}x{th}, {all.Count} items, {all.Sum(i => (long)i.Count)} indices, extrusion {all.Where(i => i.Pass is VectorRenderer.Pass.ExtrusionColor).Sum(i => (long)i.Count)}");
+            foreach (var g in all.GroupBy(i => i.Pass)) output.WriteLine($"TIME   {g.Key,-15} {g.Count(),5} items {g.Sum(i => (long)i.Count),10} indices");
+            foreach (var g in all.GroupBy(i => (i.Pass, i.IsLine, z: (int)Math.Log2(i.Tiles), cells: i.DemInfo.W)).OrderByDescending(g => g.Sum(i => (long)i.Count)).Take(12))
+                output.WriteLine($"TIME     {g.Key,-40} {g.Count(),5} items {g.Sum(i => (long)i.Count),10} indices, largest {g.Max(i => i.Count)}");
+            Time("nothing (readback)", _ => false, X4, null, depth: false);
+            Time("globe tiles' depth only (CPU meshes too)", _ => false, X4, null, depth: true);
+            Time("all, MSAA4, sun + shadows", _ => true, X4, sun);
+            Time("all, MSAA4, sun, no shadows", _ => true, X4, sun with { Shadows = false });
+            Time("all, MSAA4, no light", _ => true, X4, null);
+            Time("all, no MSAA, sun + shadows", _ => true, X1, sun);
+            Time("no buildings, MSAA4, sun + shadows", i => i.Pass is not (VectorRenderer.Pass.ExtrusionColor or VectorRenderer.Pass.ExtrusionDepth), X4, sun);
+            Time("no labels, MSAA4, sun + shadows", i => i.Pass is not (VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle), X4, sun);
+            Time("buildings only, MSAA4, sun + shadows", i => i.Pass is VectorRenderer.Pass.ExtrusionColor or VectorRenderer.Pass.ExtrusionDepth, X4, sun);
+        }
         foreach (bool fog in new[] { false, true })
         {
             var px = GpuFixtureRenderer.RenderGlobe(gpu.Frame!, viewRotation, projection, (int)W, (int)H, fog, Environment.GetEnvironmentVariable("VLGLOBE_NODEPTH") == "1" ? null : tiles,
