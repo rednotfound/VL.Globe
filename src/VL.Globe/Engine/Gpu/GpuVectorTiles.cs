@@ -575,7 +575,11 @@ internal sealed class GpuVectorTiles : IDisposable
             if (e.Built is { } built)
             {
                 bool finerInside = needed.Keys.Any(o => o.Zoom > vk.Zoom && Contains(vk, o));
-                if (!finerInside) list.Add((built, full));
+                // Under terrain a draw a square, always: each is raised by its own square's DEM and ground mesh, the
+                // ones the globe's opaque tile there has. Drawn whole over finer squares, a z14 tile took the DEM of
+                // its own square (z12) while the squares under it stood on z16 - on Nob Hill its streets and
+                // buildings were tens of metres under the ground or over it (the user, 2026-11-29).
+                if (!finerInside && Terrain is null) list.Add((built, full));
                 else foreach (var g in served) list.Add((built, Rect(vk, g)));
                 continue;
             }
@@ -603,7 +607,8 @@ internal sealed class GpuVectorTiles : IDisposable
                 if (_entries.TryGetValue((service, source, a, 0), out var ae) && ae.Built is { } ab)
                 {
                     ae.LastUsed = _frame;
-                    list.Add((ab, Rect(a, vk)));
+                    if (Terrain is null) list.Add((ab, Rect(a, vk)));
+                    else foreach (var g in served) list.Add((ab, Rect(a, g)));   // a stand-in, a square at a time too
                     break;
                 }
             }

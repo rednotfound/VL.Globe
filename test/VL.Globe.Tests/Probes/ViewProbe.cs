@@ -103,7 +103,15 @@ public class ViewProbe(ITestOutputHelper output)
         if (terrain is not null && v.Pick(W / 2, H / 2) is { } mid)
             output.WriteLine($"ground at the centre: {terrain.Pyramid.HeightAt(Math.Atan2(mid.X, mid.Z) * 180 / Math.PI, Math.Asin(mid.Y) * 180 / Math.PI, 16):F0} m");
         foreach (var g in gpu.Frame!.Items.GroupBy(i => (i.Pass, z: (int)Math.Log2(i.Tiles))).OrderBy(g => g.Key.Pass).ThenBy(g => g.Key.z))
-            output.WriteLine($"  {g.Key.Pass,-16} z{g.Key.z}: {g.Count()} items, {g.Sum(i => (long)i.Count)} indices");
+            output.WriteLine($"  {g.Key.Pass,-16} z{g.Key.z}: {g.Count()} items, {g.Sum(i => (long)i.Count)} indices" + (terrain is null ? "" : $", {g.Count(i => i.DemInfo.Y == 0)} not raised"));
+        if (terrain is not null && Environment.GetEnvironmentVariable("VLGLOBE_DUMP") == "1")
+            foreach (var it in gpu.Frame!.Items.Where(i => i.Pass != VectorRenderer.Pass.Text && i.Pass != VectorRenderer.Pass.Circle))
+            {
+                var sq = GpuVectorTiles.SquareOf(it.Key, it.Clip);
+                if (sq.Zoom < 18) continue;
+                var dem = terrain.For(sq);
+                output.WriteLine($"DUMP {it.Pass} key {it.Key} square {sq} slot {it.DemInfo.X} dem {dem?.Key} demRect {it.DemRect} ground {it.GroundRect} cells {it.DemInfo.W}");
+            }
         var viewRotation = GlobeView.ViewRotation(forward, up);
         var projection = Matrix.PerspectiveFovRH((float)FovY, (float)(W / H), (float)Math.Min(height * 0.01, v.ClipPlanes().near), 10f);   // above the ground, not only the sphere
         foreach (var i in gpu.Frame!.Items.Where(i => i.Pass == VectorRenderer.Pass.ExtrusionColor))
