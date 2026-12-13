@@ -116,6 +116,31 @@
             <Pin Id="QRXYyeXvVLTvxLWmjvcbxo" Name="Enabled" Kind="InputPin" />
             <Pin Id="P5V7cNPB4gXgAf2qxS1k7f" Name="View" Kind="OutputPin" />
           </Node>
+          <Node Bounds="60,440,145,19" Id="AzD51AjsLj6OSY25Qd0MX8">
+            <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="GroundHeight" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="HJowG2sCdBszhInEyBCeNA" Name="View" Kind="InputPin" />
+            <Pin Id="FrW0PjEBNjPd0fJS6HG5Rl" Name="Longitude" Kind="InputPin" DefaultValue="7.6586" />
+            <Pin Id="SRtbSWR8jaUMXZCbfTttr3" Name="Latitude" Kind="InputPin" DefaultValue="45.9763" />
+            <Pin Id="Lu21sMf0kCzkDmpopEckat" Name="Height" Kind="OutputPin" />
+          </Node>
+          <Pad Id="PsFYIi5bRPlbUqhCiBBeFI" Comment="Height" Bounds="62,490,60,15" ShowValueBox="true" isIOBox="true">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="Float64" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Pad Id="MGnj9qTEAeV2dE34fpisb0" Bounds="220,440,420,20" ShowValueBox="true" isIOBox="true" Value="&lt; the ground at the Matterhorn's top, in metres, once its tiles are in">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
           <Node Bounds="60,370,260,19" Id="VvWVPFYwoGTzPu1P4pTVaY">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
@@ -144,6 +169,8 @@
           <Fragment Id="JOI7a71CACNI7HqShaSgfF" Patch="AaD3hRYv46fPFNWTFTVCSB" Enabled="true" />
         </ProcessDefinition>
         <Link Id="TWgwMiBvpOF4rSWKFfS9fs" Ids="OdqFDj5riMUVHwQ9IWNjr3,TW20SocreLtvYOYLnO0gSj" />
+        <Link Id="OHARPdF4tbAIW65uGx4ewg" Ids="LIbIRehrARt7o9nsdvzDy0,HJowG2sCdBszhInEyBCeNA" />
+        <Link Id="J0d83Bk8qRwBziDv3MYVHo" Ids="Lu21sMf0kCzkDmpopEckat,PsFYIi5bRPlbUqhCiBBeFI" />
         <Link Id="VvQcCZIaAannkCRs97wtpF" Ids="OdqFDj5riMUVHwQ9IWNjr3,AIQxH3VeifIc9h9bMg3zD8" />
         <Link Id="PnlOStBBxig5rXzstmnu2P" Ids="H7EOG2kiZdJyKte6cNZ7cM,NxuvGD6kxcGBdzlTSFE9PP" />
         <Link Id="Onf1SQY5f2YY1nfk6YchIn" Ids="T3kT27KNngMmUxRkvtK3qO,DZ49iaaB6qZD9AQOTIGgwj" />

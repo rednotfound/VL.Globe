@@ -1037,3 +1037,17 @@ Each was seen by the user in vvvv, each fixed at its cause, in this order:
   ~11 ms, 4851 draws, submit 5-6 ms. Loading ~30 tiles/s: 460-550 MB/s allocated (decode 6.5-9 MB a tile), 36-45 MB/s
   promoted, GC paused 60-78 ms a second. Next if resumed: keep built buckets' arrays out of gen0 until uploaded (what
   survives sets the pause, 4g), the decoder's garbage, and fewer draws (the same range drawn up to 12 times).
+
+## 2026-12-13 — terrain step 3: the help compile failed five patches that compile, because of a sibling's vvvv 8.0 build
+
+`tools\Compile-HelpPatches.ps1` failed "no C# generated" on Choose a vector tile style, Draw shapes, Fly to a place,
+Pick a feature and Place objects - every patch that uses VL.NetTopologySuite's nodes - with a stack and no message.
+The same patches compiled by hand. The difference: the script adds `vl-nettopologysuite\dist` and `\deps` as package
+repositories, and that repository moved to vvvv 8.0 on 12-09: its VL.NetTopologySuite.dll references System.Runtime
+10.0, which vvvvc 7.4 (.NET 8) cannot load - `CS1705`, visible only in vvvvc's full log (the script prints its last 12
+lines, all stack). Not this branch's change. Until VL.Globe moves to 8.0 (or the script stops reaching for the
+sibling's dist), compile the help without those two folders: the patches then take VL.NetTopologySuite from the
+nuget cache, as a user's install does. All 19 passed that way on 12-13.
+
+Also learned on the way: a scratchpad output folder (`...\AppData\Local\Temp\claude\s\<n>\scratchpad\...`) is long
+enough to suspect the 260-character limit; it was not the cause, but a short `%TEMP%\hc` rules it out at no cost.

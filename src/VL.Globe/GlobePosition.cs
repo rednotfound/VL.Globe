@@ -25,16 +25,30 @@ namespace VL.Globe;
 // entity's Components (Sphere, Model, Entity all have that pin). The entity's own Transformation is
 // then the model's local transformation IN METRES: +X east, +Y up, -Z north.
 
+// Terrain step 3 (2026-12-13): a height is above sea level or above the ground the Terrain input draws - the
+// choice every 3D globe offers (Cesium HeightReference, Google's AltitudeMode, KML altitudeMode, ArcGIS
+// elevationInfo); their "clamp to ground" is Ground with Height 0. Without terrain the ground is sea level, so one
+// patch works with and without it.
+/// <summary>What a height on the globe is measured from.</summary>
+public enum GlobeHeightReference
+{
+    /// <summary>Metres above sea level.</summary>
+    SeaLevel,
+    /// <summary>Metres above the ground the Terrain input draws; sea level without terrain.</summary>
+    Ground,
+}
+
 /// <summary>Where on the globe an entity stands; put it into the entity's Components.</summary>
 [DefaultEntityComponentProcessor(typeof(GlobePositionProcessor))]
 public sealed class GlobePosition : EntityComponent
 {
     internal double Longitude, Latitude, Height;
+    internal GlobeHeightReference HeightReference;
     internal float Radius = 1f;
 }
 
 /// <summary>Stands an entity on the globe at a longitude and latitude; its own Transformation is then in metres, +Y up, -Z north.</summary>
-/// <remarks>Put Output into the entity's Components (Sphere, Model, Entity). Height is above sea level.</remarks>
+/// <remarks>Put Output into the entity's Components (Sphere, Model, Entity). Height Reference Ground stands it on the terrain.</remarks>
 [ProcessNode(Name = "GlobePositionComponent", Category = "Globe")]
 public sealed class GlobePositionComponentNode
 {
@@ -42,14 +56,19 @@ public sealed class GlobePositionComponentNode
 
     /// <param name="longitude">Degrees east.</param>
     /// <param name="latitude">Degrees north.</param>
-    /// <param name="height">Metres above sea level.</param>
+    /// <param name="height">Metres above sea level, or above the ground with Height Reference Ground.</param>
+    /// <param name="heightReference">What Height is measured from: sea level, or the ground of the Terrain input.</param>
     /// <param name="radius">The globe's radius in scene units - the same as Globe's.</param>
+    // Height Reference was added after Height (2026-12-13); pins link by id, saved patches keep theirs and SeaLevel
+    // is what they had
     [return: Pin(Name = "Output")]
-    public GlobePosition Update(double longitude = 0, double latitude = 0, double height = 0, float radius = 1f)
+    public GlobePosition Update(double longitude = 0, double latitude = 0, double height = 0,
+        GlobeHeightReference heightReference = GlobeHeightReference.SeaLevel, float radius = 1f)
     {
         _component.Longitude = longitude;
         _component.Latitude = latitude;
         _component.Height = height;
+        _component.HeightReference = heightReference;
         _component.Radius = radius > 0 ? radius : 1f;
         return _component;
     }
@@ -77,7 +96,12 @@ internal sealed class GlobePositionLink(GlobePosition position) : TransformLink
     public override void ComputeMatrix(bool recursive, out Matrix matrix)
     {
         var p = Position;
-        matrix = GlobeCoordinates.Place(Matrix.Identity, FindFrame()?.Eye, p.Longitude, p.Latitude, p.Height, p.Radius);
+        var frame = FindFrame();
+        // on the ground: read at draw time, so the entity follows the DEM as finer tiles arrive. GroundAt only reads
+        // the DEM pyramid, which the Globe changes in its Update, never during the draw that calls this
+        double ground = p.HeightReference == GlobeHeightReference.Ground && frame?.View?.GroundAt is { } groundAt
+            ? groundAt(p.Longitude, p.Latitude) : 0;
+        matrix = GlobeCoordinates.Place(Matrix.Identity, frame?.Eye, p.Longitude, p.Latitude, p.Height + ground, p.Radius);
     }
 
     // The GlobeCameraFrame in the same root scene; null (absolute placement, as under OrbitCamera)

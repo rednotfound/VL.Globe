@@ -826,6 +826,21 @@ height at their centroid with a 10 m basement (GL JS); the shadow pass's ground 
 The camera's floor = ground + Min Height, smoothed as Cesium (≤ 10 % a frame unless the user moved);
 ScreenToGlobe and Pick by a CPU raycast against the heights (MapLibre 6.6: bracket by min/max, step, bisect);
 GlobePositionComponent and ToGlobe gain "on the ground".
+**Built 2026-12-13** (branch `feature/terrain-step3`), changed from the plan above after reading GL JS's camera:
+- the centre of the view lies on the ground (MapLibre's `centerClampedToGround`): at rest it moves along the sight
+  line through the middle of the screen onto the ground there, the eye and its direction kept to the micrometre
+  (`GlobeView.SettleOnGround`, as GL JS's `recalculateZoomAndCenter`), so nothing on the screen moves and the view
+  turns, tilts and zooms about the ground seen; a gesture or a flight holds it (`GlobeView.Moves`). No smoothing is
+  needed: nothing jumps. The floor stays Min Height above the ground under the eye, raised at once (Cesium's
+  `adjustHeightForTerrain` does the same);
+- a drag holds the place grabbed at its ground height, the wheel zooms toward the ground under the cursor;
+  FlyTo, CenterOn, the Initial pins and a view hash put the centre on the ground at the place asked for;
+- `ScreenToGlobe` reads the ground (and outputs its `Height`); `Pick` did since step 2;
+- `GlobePositionComponent` has `Height Reference` (Sea Level | Ground) - Cesium's HeightReference, Google's
+  AltitudeMode, KML's altitudeMode; `ToGlobe` stays a plain conversion and a new `GroundHeight [Globe]` gives the
+  ground at a place for it, for `GlobeToScreen` and anything else. Without terrain the ground is sea level, so one
+  patch works with and without it - one entry, not a node per kind of globe (the user asked, 2026-12-13).
+Left: `GlobeToScreen` hides a place behind the sphere only, not behind a mountain.
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

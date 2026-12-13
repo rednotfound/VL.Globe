@@ -15,6 +15,7 @@
         'ZoomByWheel'            = 'new\s+[\w\.]*GlobeZoomByWheelNode\('
         'DragRotate'             = 'new\s+[\w\.]*GlobeDragRotateNode\('
         'ScreenToGlobe'          = 'GlobeViewNodes\.ScreenToGlobe\('
+        'GroundHeight'           = 'GlobeViewNodes\.GroundHeight\('
         'GlobeToScreen'          = 'GlobeViewNodes\.GlobeToScreen\('
         'GlobeViewInfo'          = 'GlobeViewNodes\.GlobeViewInfo\('
         'GlobePositionComponent' = 'new\s+[\w\.]*GlobePositionComponentNode\('

@@ -103,4 +103,32 @@ public class PlaceOnGlobeFacts(ITestOutputHelper output)
         new GlobePositionLink(position).ComputeMatrix(false, out var m);
         Assert.True((Vector3.TransformCoordinate(Vector3.Zero, m) - GlobeCoordinates.ToGlobe(10, -1.5, 5000, 2f)).Length() < 1e-6f);
     }
+
+    // Terrain step 3: Height Reference Ground stands the entity on the ground its GlobeCamera's view knows; the same
+    // ground GroundHeight gives. Without terrain, and under a camera of the user's, Ground is sea level.
+    [Fact]
+    public void OnTheGroundTheHeightIsAboveTheTerrain()
+    {
+        static double Hill(double lon, double lat) => 350;
+        var scene = new global::Stride.Engine.Scene();
+        var view = new GlobeView { GroundAt = Hill };
+        scene.Entities.Add(new global::Stride.Engine.Entity { new GlobeCameraFrame { View = view } });
+        var node = new GlobePositionComponentNode();
+        var position = node.Update(10, -1.5, 20, GlobeHeightReference.Ground, 2f);
+        scene.Entities.Add(new global::Stride.Engine.Entity { position });
+        Vector3 At()
+        {
+            new GlobePositionLink(position).ComputeMatrix(false, out var m);
+            return Vector3.TransformCoordinate(Vector3.Zero, m);
+        }
+        Assert.True((At() - GlobeCoordinates.ToGlobe(10, -1.5, 370, 2f)).Length() < 1e-6f, "not 20 m above the 350 m ground");
+        Assert.Equal(350, GlobeViewNodes.GroundHeight(view, 10, -1.5));
+        node.Update(10, -1.5, 20, GlobeHeightReference.SeaLevel, 2f);
+        Assert.True((At() - GlobeCoordinates.ToGlobe(10, -1.5, 20, 2f)).Length() < 1e-6f, "sea level read the ground");
+        node.Update(10, -1.5, 20, GlobeHeightReference.Ground, 2f);
+        view.GroundAt = null;   // the terrain switched off
+        Assert.True((At() - GlobeCoordinates.ToGlobe(10, -1.5, 20, 2f)).Length() < 1e-6f, "without terrain the ground is sea level");
+        Assert.Equal(0, GlobeViewNodes.GroundHeight(view, 10, -1.5));
+        Assert.Equal(0, GlobeViewNodes.GroundHeight(null, 10, -1.5));
+    }
 }
