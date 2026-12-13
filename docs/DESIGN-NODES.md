@@ -113,7 +113,7 @@ layers and the start of the view as its own pins — the family would follow lat
   window had Initial values, and GlobeViewInfo where they read the height. The feel of the gestures:
   the user's to judge.
 
-## 6. Since then - decisions that shaped nodes (2026-11-24 to 28)
+## 6. Since then - decisions that shaped nodes (2026-11-24 to 12-13)
 
 | decision | whose, when | what it means for a node |
 |---|---|---|
@@ -130,13 +130,15 @@ layers and the start of the view as its own pins — the family would follow lat
 | **A layer that fetches is off by default; windows and renderers are on** | the user, 11-28 ("我以为xyz什么的默认也是关的，只有render默认是开就行"), and a count of vvvv's own packs the same day: of the patched nodes that open a network or a device, UdpClient, UdpServer, OSCServer, ArtNet, TUIOClient, FirmataDevice, NamedPipe, SerialPort, ClockSync, VideoPlayer, AudioPlayer are off, only VideoIn is on; Skia's Renderer, SceneWindow and the renderers are on | `OpenStreetMap` and `XyzTiles` are off like `VectorTiles` (they were on since 11-23); `GlobeWindow`, `Globe`, `GlobeCamera`, the layers that fetch nothing (Geometry, FeatureLayer, Graticule, Group) stay on. A forgotten link now shows a blue globe instead of fetching in silence: five help patches had an unlinked OpenStreetMap that fetched when opened |
 | Vector tiles lead the help | the user, 11-28 | Overview: an Explanation of every node, the first window draws VectorTiles, an Example |
 | Widgets wait | the user, 11-28 ("小部件不是很想做") | ScaleBar, ZoomButtons, Click are not in 0.1 |
+| Terrain is not a layer | the user, 11-28, agreeing to RESEARCH-TERRAIN.md ("我同意你的建议") | an input of its own, `Terrain` on Globe and GlobeWindow, fed by `Mapterhorn` or `XyzTerrain` [Globe.Terrain] (Exaggeration, Cache, Enabled off - it fetches) |
 | One globe with and without terrain; a height says what it is above | the user, 12-13 ("加地形和不加地形是不是两套系统") - answered: no ground = ground at sea level, as Cesium (an ellipsoid terrain), MapLibre (`setTerrain`) and Google Earth; and the three-way choice of every 3D globe (Cesium HeightReference, Google AltitudeMode, KML altitudeMode, ArcGIS elevationInfo) reduced to two, "clamp" being Ground with 0 | `Terrain` stays one input of Globe/GlobeWindow; `GlobePositionComponent` gains `Height Reference` (Sea Level default, saved patches unchanged); `GroundHeight [Globe]` (View, Longitude, Latitude -> Height) for ToGlobe and the rest; `ScreenToGlobe` gains `Height`. Lon/lat stay two pins like VL.Globe's other nodes until the family's one-Coordinate rule (12-12) reaches this package |
 | Effects of Stride's are not taken over wholesale | survey + prototype, 11-28 (docs/DESIGN-EFFECTS.md) | they assume metres and the scene's depth; the wall's ambient occlusion and the ground halo are computed from the geometry; a screen-space pass is a prototype behind a switch |
 
 The surface on 2026-11-28, 33 nodes: `GlobeWindow`, `Globe`, `GlobeCamera`, `Drag`, `ZoomByWheel`, `DragRotate`,
 `GlobeViewInfo`, `ScreenToGlobe`, `GlobeToScreen`, `ToGlobe`, `ToGlobe (Coordinate)`, `FromGlobe`,
-`GlobePositionComponent` [Globe]; `OpenStreetMap`, `XyzTiles`, `VectorTiles`, `Geometry`, `FeatureLayer`,
-`Graticule`, `Group`, `Group (Spectral)`, `TileCache`, `Pick` [Globe.Layers]; `MapLibreStyle (URL)`,
+`GlobePositionComponent`, `Pick` [Globe]; `OpenStreetMap`, `XyzTiles`, `VectorTiles`, `Geometry`, `FeatureLayer`,
+`Graticule`, `Group`, `Group (Spectral)`, `TileCache` [Globe.Layers]; `MapLibreStyle (URL)`,
 `MapLibreStyle (File)`, `VectorStyle` [Globe.Styles]; `FlyTo`, `CenterOn`, `ZoomToBounds`, `ZoomToLevel`,
-`ZoomIn`, `ZoomOut` [Globe.Navigate]; `SunLight` [Globe.Lights]. The table that the tools check is
+`ZoomIn`, `ZoomOut` [Globe.Navigate]; `SunLight` [Globe.Lights]. Since then (0.2, terrain): `Mapterhorn`,
+`XyzTerrain` [Globe.Terrain] (11-28) and `GroundHeight` [Globe] (12-13) - 36 nodes. The table that the tools check is
 `tools\Nodes.psd1`.

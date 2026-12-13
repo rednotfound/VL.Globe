@@ -15,6 +15,15 @@ same evening (`Test-Install.ps1 -Published -Version 0.1.0-alpha`: signed, the fo
 patches compile; the installed dll and README are byte for byte those of `b5adfe5`). Tag `v0.1.0-alpha` on `b5adfe5` and the
 GitHub release (prerelease) made the same evening, on the maintainer's go. The tree is at the working version `0.1.1-alpha`.
 
+## The next version, 0.1.1-alpha (in the tree, not released; 2026-12-13)
+
+| | |
+|---|---|
+| what is new | terrain (ROADMAP 0.2 steps 1-3): `Mapterhorn`, `XyzTerrain`, the `Terrain` pin, `GroundHeight`, `Height Reference`; Pick and ScreenToGlobe on the ground |
+| host | **vvvv gamma 8.0 or newer only** (net10.0, VL 2026.8.0, Stride 4.3); 0.1.0-alpha stays the version for 7.4 - the nuspec's release note and the README say so |
+| tests | 421 pass, 11 probes skipped; Compile-HelpPatches with vvvvc 8.0: 19 patches; every help opened in vvvv 8.0 with 0 errors |
+| still to do before an upload | `Test-Install.ps1` on 8.0 (not yet run); the version number (a new host and a new feature may deserve `0.2.0-alpha` - the maintainer's call); VL.NetTopologySuite's dependency is still 0.0.10-alpha (net8.0, loads in 8.0) - raise it once a net10 version is on nuget.org; Mapterhorn's data is credited in the window (`© Mapterhorn`) but not yet in THIRD-PARTY-NOTICES.md or the README's Credits - its sources' licences to be read first; the steps below with the new number |
+
 ## Where it stood before the upload (2026-11-28)
 
 | | |

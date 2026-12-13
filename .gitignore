@@ -41,3 +41,8 @@ deps/
 
 # MapLibre's render-test fixtures, fetched by tools\Fetch-MapLibreFixtures.ps1 (ROADMAP 4b)
 test/fixtures/maplibre/
+
+# Claude's working notes for this machine - kept locally, not in the public repository (the maintainer, 2026-12-13, as VL.Mapsui and VL.NetTopologySuite)
+CLAUDE.md
+CLAUDE.local.md
+.claude/

@@ -4,9 +4,13 @@ Written 2026-11-09 at the end of the session that built the package. Revised 202
 camera-relative session. **Re-planned 2026-11-21 around releases**, from the research in
 [RESEARCH-0.1.md](RESEARCH-0.1.md) and two decisions by the user (below).
 
+**Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3
+done and merged into `main`, step 4 open; the working version `0.1.1-alpha` moved to **vvvv gamma 8.0** the same
+day (.NET 10, Stride 4.3; NOTES.md 2026-12-13) - it will not load in 7.x.
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for what exists and [../NOTES.md](../NOTES.md) for what
-already failed. Items are in the order they should be done; each says how it is verified. Nothing is
-published. Everything is on `main` (2026-11-28, renamed from master: `feature/camera-relative`, where 0.1 was built,
+already failed. Items are in the order they should be done; each says how it is verified. 0.1.0-alpha is
+published (nuget.org, 2026-11-28). Everything is on `main` (2026-11-28, renamed from master: `feature/camera-relative`, where 0.1 was built,
 fast-forwarded into it), `github.com/rednotfound/VL.Globe`; the user says when to merge, push and release.
 
 **2026-11-28: 0.1 is prepared for release as `0.1.0-alpha`** - the steps and the open decisions are in
@@ -14,7 +18,7 @@ fast-forwarded into it), `github.com/rednotfound/VL.Globe`; the user says when t
 visual polish (the user, the same day); terrain is 0.2.
 
 **The user's standard (2026-11-09): street level.** "我们肯定还是要做到很细才行". Judge every item
-at the lowest height, not the comfortable one. The verification host is **vvvv 7.4 (LTS)**.
+at the lowest height, not the comfortable one. The verification host was **vvvv 7.4 (LTS)** until 2026-12-13, **vvvv gamma 8.0** since.
 
 ## The releases, decided 2026-11-21
 
@@ -23,7 +27,8 @@ at the lowest height, not the comfortable one. The verification host is **vvvv 7
   - heights mean above sea level;
   - a `Height Reference` (above sea level / on the ground / above the ground) is reserved in the
     surface;
-  - 0.1 implements only sea level.
+  - 0.1 implements only sea level. (Built in 0.2 step 3 as two choices, Sea Level and Ground, on
+    `GlobePositionComponent`; "above the ground" is Ground with a height.)
 - **0.2 = terrain** (the user chose "0.1 先平地，地形进 0.2"). Stages are in section 0.2 below.
 - **How lines and polygons are drawn is decided by an experiment**, not up front. The user: "先做实验再定，
   因为我再考虑如何支持raster tiles". Draping vectors into tile textures and compositing several raster
@@ -826,7 +831,7 @@ height at their centroid with a 10 m basement (GL JS); the shadow pass's ground 
 The camera's floor = ground + Min Height, smoothed as Cesium (≤ 10 % a frame unless the user moved);
 ScreenToGlobe and Pick by a CPU raycast against the heights (MapLibre 6.6: bracket by min/max, step, bisect);
 GlobePositionComponent and ToGlobe gain "on the ground".
-**Built 2026-12-13** (branch `feature/terrain-step3`), changed from the plan above after reading GL JS's camera:
+**Built 2026-12-13** (branch `feature/terrain-step3`, merged into `main` and pushed the same day), changed from the plan above after reading GL JS's camera:
 - the centre of the view lies on the ground (MapLibre's `centerClampedToGround`): at rest it moves along the sight
   line through the middle of the screen onto the ground there, the eye and its direction kept to the micrometre
   (`GlobeView.SettleOnGround`, as GL JS's `recalculateZoomAndCenter`), so nothing on the screen moves and the view
@@ -840,7 +845,11 @@ GlobePositionComponent and ToGlobe gain "on the ground".
   AltitudeMode, KML's altitudeMode; `ToGlobe` stays a plain conversion and a new `GroundHeight [Globe]` gives the
   ground at a place for it, for `GlobeToScreen` and anything else. Without terrain the ground is sea level, so one
   patch works with and without it - one entry, not a node per kind of globe (the user asked, 2026-12-13).
-Left: `GlobeToScreen` hides a place behind the sphere only, not behind a mountain.
+Tried in vvvv with the mouse (2026-12-13, on 7.4 and again on 8.0, by driven input at the Matterhorn and in Hong
+Kong): turning, tilting, dragging and the wheel keep the ground seen in place; 0 errors.
+Left: `GlobeToScreen` hides a place behind the sphere only, not behind a mountain; the floor reads only the ground
+under the eye, so beside a steep wall the eye may come within ~50 m of it (left as is); no help patch shows
+`Height Reference` on terrain yet; the user's own look at the mouse in the mountains.
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

@@ -1,7 +1,8 @@
 # VL.Globe — how it got here
 
 Moved verbatim from CLAUDE.md's "Start here" on 2026-11-24, where it had grown one session at a
-time into the log below. Current state and next steps: CLAUDE.md and docs/ROADMAP.md.
+time into the log below. Current state and next steps: docs/ROADMAP.md (and CLAUDE.md, kept
+out of the repository since 2026-12-13).
 
 ## Up to 2026-11-23
 
@@ -88,3 +89,25 @@ time into the log below. Current state and next steps: CLAUDE.md and docs/ROADMA
   Stride's effects and a prototype of screen-space ambient occlusion, left switched off (docs/DESIGN-EFFECTS.md):
   the user put GIS features before visual polish. Then the documents brought together and the release
   prepared: docs/RELEASE.md.
+
+## 2026-11-28 to 12-13 - after the release: terrain, then vvvv 8.0
+
+- **11-28, the release**: 0.1.0-alpha uploaded by the maintainer, installed back from nuget.org, tagged and a
+  GitHub release made; the tree moved on to `0.1.1-alpha`. The terrain survey (docs/RESEARCH-TERRAIN.md)
+  agreed the same day: Mapterhorn, one height function on the GPU for every pass, terrain an input of its own.
+- **11-28/29, terrain step 1** (ROADMAP 0.2): DEM tiles, the atlas and `Elevation` in GlobeVector.sdsl, the
+  opaque tiles displaced on the CPU, the floor above the ground; `Mapterhorn`, `XyzTerrain` and the `Terrain`
+  pin. Walls from a mesh swap seen only in vvvv, fixed (NOTES 11-28, 11-29).
+- **11-29, step 2**: vectors, labels, circles and buildings on the ground, judged by the user in San Francisco,
+  Chongqing and Hong Kong; Hong Kong's flicker (coplanar faces, translucency) and its frame rate (17-30 fps,
+  two causes fixed, the rest measured) in NOTES; Pick on the DEM early. Merged into `main` (7e26c25).
+- **12-13, step 3**: the centre of the view on the ground (MapLibre's `centerClampedToGround`), ScreenToGlobe on
+  the DEM with a `Height` output, `Height Reference` on GlobePositionComponent, `GroundHeight`; one entry for a
+  globe with or without terrain (the user asked whether there are two systems: no, no terrain = ground at sea
+  level). Tried with driven mouse input at the Matterhorn and in Hong Kong while the user was away. Merged and
+  pushed (12fa223).
+- **12-13, vvvv 8.0**: net10.0, VL 2026.8.0, Stride 4.3, as vl-mapsui and vl-nettopologysuite; one obsolete
+  call replaced, no shader change; vvvvc 8.0's new dll name and the vvvv guard taught to the tools; 421 tests,
+  every help patch opened in vvvv 8.0 with no error. Merged and pushed (9aa1d3e). 0.1.0-alpha stays the
+  version for 7.4. Then CLAUDE.md taken out of the repository (git-ignored, kept locally), as in vl-mapsui and
+  vl-nettopologysuite.

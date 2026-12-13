@@ -1,6 +1,6 @@
 # VL.Globe — architecture
 
-What exists on 2026-11-21, and why it is built that way. The plan for what comes next is
+What exists on 2026-12-13 (0.1 plus terrain, 0.2 steps 1-3), and why it is built that way. The plan for what comes next is
 [ROADMAP.md](ROADMAP.md); the failures that shaped this are [../NOTES.md](../NOTES.md); the scope
 decision is `D:\2026_Projects\vl-overworld\docs\GLOBE-SCOPE-PROPOSAL.md` (§3–§5 the surface, §9 the
 camera revision, both decided by the user).
@@ -14,10 +14,12 @@ and positions on the sphere. **It does not depend on VL.Mapsui**: tiles come thr
 decoded by Stride and drawn on meshes built in C#. It shares two things with VL.Mapsui by
 convention only — the tile disk-cache folders and the `Enabled`-off consent rule.
 
-Dependencies: VL.Stride (ships with vvvv 7.4 → Stride 4.2.1.2487), BruTile 5.0.6 (**pinned to
+Dependencies: VL.Stride (ships with vvvv 8.0 → Stride 4.3), BruTile 5.0.6 (**pinned to
 VL.Mapsui's version**: both load into one vvvv process and NuGet unifies to one BruTile),
-NetTopologySuite 2.6.0 (for `ToGlobe (Coordinate)`). net8.0. Developed and verified on **vvvv 7.4,
-the LTS line** (user, 2026-11-20); `tools\Find-Vvvv.ps1` stays below 8.0.
+NetTopologySuite 2.6.0 (for `ToGlobe (Coordinate)`), VL.NetTopologySuite. net10.0. Developed and verified on
+**vvvv gamma 8.0** since 2026-12-13 (VL 2026.8.0; the move needed no change to the C# but one obsolete call, and
+none to the shaders - NOTES.md 2026-12-13); `tools\Find-Vvvv.ps1` takes 8.x only. 0.1.0-alpha, on nuget.org, was
+built for vvvv 7.4 (net8.0, Stride 4.2.1) and is the last version for it.
 
 ## The nodes
 
@@ -36,7 +38,14 @@ the LTS line** (user, 2026-11-20); `tools\Find-Vvvv.ps1` stays below 8.0.
 | `DragRotate [Globe]` | process | `GlobeCameraNodes.cs` | right button: turn (sideways) and tilt (up/down) about the view's centre, MapLibre's handler (input `View`, output `Result`) |
 | `GlobePositionComponent [Globe]` | process → component | `GlobePosition.cs` | stands an entity on the globe: into its `Components`; its own Transformation is then in metres (+X east, +Y up, −Z north); placed camera-relative at draw time |
 | `ToGlobe`, `ToGlobe (Coordinate)`, `FromGlobe [Globe]` | static | `GlobeCoordinates.cs` | lon/lat/height ↔ Vector3, absolute scene coordinates |
-| `ScreenToGlobe`, `GlobeToScreen`, `GlobeViewInfo [Globe]` | static | `GlobeViewNodes.cs` | projection-space position ↔ lon/lat (Success: hit the globe; Visible: not on the far side or behind); the view's centre, height, heading, tilt, ground m/px and web-map zoom (Mapsui's) |
+| `ScreenToGlobe`, `GlobeToScreen`, `GlobeViewInfo [Globe]` | static | `GlobeViewNodes.cs` | projection-space position ↔ lon/lat (Success: hit the globe; Visible: not on the far side or behind); the view's centre, height, heading, tilt, ground m/px and web-map zoom (Mapsui's). ScreenToGlobe hits the ground under terrain and outputs its `Height` |
+| `GroundHeight [Globe]` | static | `GlobeViewNodes.cs` | the ground's height at a lon/lat under a view's terrain (0 without terrain), for ToGlobe, GlobeToScreen and the rest |
+| `Pick [Globe]` | process | `GlobePickNode.cs` | the vector-tile feature under a screen position, as an NTS `Feature`; raycasts the DEM under terrain |
+| `VectorTiles`, `Graticule`, `Group`, `Group (Spectral)` [Globe.Layers] | process | `GlobeLayers.cs` | a MapLibre style's vector tiles on the GPU; a lon/lat grid; layers combined into one Input |
+| `MapLibreStyle (URL)`, `MapLibreStyle (File)` [Globe.Styles] | process | `MapLibreStyleNodes.cs` | a MapLibre style document for VectorTiles |
+| `SunLight [Globe.Lights]` | process | `GlobeLightNodes.cs` | a directional light at the sun's place for a date and time (`Engine\Lighting`), an Entity for Scene |
+| `CenterOn`, `ZoomToLevel`, `ZoomIn`, `ZoomOut`, `FlyTo`, `ZoomToBounds` [Globe.Navigate] | process | `GlobeNavigateNodes.cs` | move a GlobeCamera's view on a Trigger's rising edge; FlyTo glides, and a drag or the wheel takes over |
+| `Mapterhorn`, `XyzTerrain` [Globe.Terrain] | process | `GlobeTerrain.cs` | where the ground's heights come from (a `GlobeTerrain`, for the `Terrain` pin of Globe/GlobeWindow): Mapterhorn's open DEM, or any XYZ server of Terrarium / Mapbox RGB / GSI images; Exaggeration, Cache, Enabled (off) |
 
 Help patches: `HowTo Open a globe window` (OpenStreetMap → GlobeWindow, the front door),
 `HowTo Build your own globe scene` (the separate nodes, for a window shared with other things) and
@@ -103,6 +112,8 @@ per subsystem (`GlobalUsings.cs` names them all), and the tests mirror it in `te
 | `Gpu\` | buckets (`VectorBucket*.cs`: fills/lines, symbols, circles), raster layers (`RasterTiles.cs`), the renderer, fog, atlas textures |
 | `Symbols\` | GL JS's text shaping, glyphs, sprites, icons, label placement, collision and fades |
 | `Camera\` | navigation, picking, the camera-relative frame |
+| `Terrain\` | DEM tiles fetched and decoded (`TerrainTiles`), the pyramid and its CPU sampler (`DemPyramid`), the GPU atlas (`DemAtlas`) |
+| `Lighting\` | the sun's position for SunLight |
 | `Diagnostics\` | frame stats, allocation meter, the camera bench (`VLGLOBE_BENCH`) |
 
 Tests add `Nodes\` (the public nodes), `MapLibre\` (the render tests) and `Probes\` (measurements run
@@ -186,6 +197,26 @@ Each frame, on vvvv's main thread:
    `Attribution`, `Status` — logging `Status` when its head changes.
 
 `Enabled` off requests nothing and draws only the background.
+
+### Terrain (0.2, `GlobeNode.Terrain.cs`, `Engine\Terrain\`)
+
+Terrain is not a layer: one `Terrain` input on Globe and GlobeWindow (a `GlobeTerrain` from `Mapterhorn` or
+`XyzTerrain`), as every engine keeps it apart. **Without one the ground is sea level**, so one patch works with
+and without terrain (the user asked, 2026-12-13). RESEARCH-TERRAIN.md is the survey; ROADMAP 0.2 the steps.
+- **DEM tiles** (`TerrainTiles`): fetched through the source's HTTP client and disk cache, decoded on workers
+  (SkiaSharp, no colour conversion) into floats with a 1-px border filled from the neighbours; a 512-px tile is
+  four 256-px ones a level finer. A globe tile at zoom L reads the DEM at L − 2.
+- **One height function for every pass** (algorithm B): the DEM tiles in one `Texture2DArray` (`DemAtlas`,
+  R32_Float, 258 × 258 a slice), each draw's slice and rectangle in its `GvDraws` element; `Elevation` in
+  `GlobeVector.sdsl` raises the ground grid, the raster layers, fills, lines, label anchors and building bases
+  alike (real geometry, no drape). Skirts hide cracks between levels.
+- **The same sampler on the CPU** (`DemPyramid.HeightAt`, the finest DEM delivered there): the opaque tiles
+  displaced, labels placed (`LabelTerrain`), buildings stood on the highest ground at their footprint, `Pick` and
+  `ScreenToGlobe` raycast (bracket by min/max, step, bisect - MapLibre 6.6), `GroundHeight`, and the camera
+  (below).
+- **What a height is above**: `GlobePositionComponent`'s `Height Reference` - Sea Level (default, saved patches
+  unchanged) or Ground; `ToGlobe` stays a plain conversion, `GroundHeight` gives the ground for it.
+- Left: `GlobeToScreen` hides a place behind the sphere only, not behind a mountain.
 A one-level seam where neighbours differ stays visible on a still globe; MapLibre and Cesium accept
 it too — rounding makes its two sides 0.71× and 1.41× instead of 1× and 2×.
 
@@ -214,6 +245,14 @@ it too — rounding makes its two sides 0.71× and 1.41× instead of 1× and 2×
 - **Tiles are filtered anisotropically**: a tilted view sees the ground at a grazing angle, where
   trilinear picks the blurriest mip.
 - **Off the globe** (the cursor in space) the camera does not move — ROADMAP item 5.
+- **Under terrain the centre lies on the ground** (MapLibre's `centerClampedToGround`, 0.2 step 3): at rest
+  `GlobeView.SettleOnGround` moves the centre along the sight line through the middle of the screen onto the
+  ground there, the eye and its direction kept, so nothing on the screen moves and the view turns, tilts and zooms
+  about the ground seen; a gesture or a flight holds it (`GlobeView.Moves`). The floor is Min Height above the
+  ground under the eye (`Ground`), raised at once, never lowered by itself (Cesium's `adjustHeightForTerrain`).
+  A drag holds the grabbed place at its ground height; the wheel zooms toward the ground under the cursor; the
+  Initial pins, FlyTo, CenterOn and a view hash put the centre on the ground. The floor reads only the ground
+  under the eye: beside a steep wall the eye may come within ~50 m of it (seen at the Matterhorn, left as is).
 
 ## Threading and lifetime
 
@@ -235,7 +274,7 @@ with `VLGLOBE_VIEW=#...` (`CameraBench.cs`), against `tools/GLJS-Yardstick.html`
   `tools\Fetch-MapLibreFixtures.ps1` (the test fails, saying so, when they are missing), pixelmatch
   8.0.0 ported, `render-tests-gpu.json` holding the ignores and the count that may only go up.
   The drape's own run (`MapLibreRenderFacts`, 98 passing) went with the drape on 2026-11-24.
-- **Tests** (`test\VL.Globe.Tests`, 284 on 2026-11-23, no network; the GPU path's fixtures on a D3D11 device of the test's own — SkiaSharp runs in the test host): coordinates; tile geometry (exact
+- **Tests** (`test\VL.Globe.Tests`, 421 on 2026-12-13, net10.0, no network; the GPU path's fixtures on a D3D11 device of the test's own — SkiaSharp runs in the test host): coordinates; tile geometry (exact
   seams, sag); camera-relative precision (0.008 mm vs 0.54 m); selection — the tile below at
   0.6–1.42×, **every sampled pixel of the screen** at ≤ 1.5× over seven poses (`TileCoverageFacts`;
   the tile-below test could not see a stretched row), a wrong Screen Height making text small; draw
@@ -244,7 +283,7 @@ with `VLGLOBE_VIEW=#...` (`CameraBench.cs`), against `tools/GLJS-Yardstick.html`
   VL.Stride.Runtime **without** `ExcludeAssets`, or Stride's module initializer kills every test.
 - **`tools\Compile-HelpPatches.ps1`** compiles every help patch with vvvvc and reads the generated C#
   for each node and for dropped links. **It cannot see inside GlobeWindow**: the package's `.vl`
-  compiles to `VL.Globe.vl.dll` with no source. Decompile it (`ilspycmd`) and read
+  compiles to `VL.Globe.vl.dll` (vvvvc 8.0: `VL.Globe.<version>.vl.dll`) with no source. Decompile it (`ilspycmd`) and read
   `GlobeWindow_P.Update` after every change to the definition.
 - **Probes by hand** (`VLGLOBE_PROBE=1`): `ViewProbe` draws a logged view offscreen
   (`VLGLOBE_VIEW=#...`; two runs of the same code differ by ~20-30 pixels of 255k, label timing),

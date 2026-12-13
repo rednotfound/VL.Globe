@@ -35,13 +35,18 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 
 ![Your own lines and polygons over OpenStreetMap](https://raw.githubusercontent.com/rednotfound/VL.Globe/main/docs/images/shapes.jpg)
 
+**Terrain** (in `main`, coming with the next release; vvvv 8.0)
+* `Mapterhorn` raises the ground from open elevation data, 30 m worldwide and finer in many countries; `XyzTerrain` takes any other XYZ elevation server
+* Raster tiles, vector tiles, labels and 3D buildings all follow the ground; the camera turns and zooms about the ground you look at
+* `GroundHeight` gives the ground's height at a place; `GlobePositionComponent` stands things on the ground or at a height above sea level
+
 **Your own 3D things**
 * `GlobePositionComponent` stands any Stride entity on the globe at a longitude, latitude and height
 * `SunLight`: the sun at a date and time lights the 3D buildings, and they cast shadows
 
 ## What it does not do yet
 
-* No terrain: the globe is a smooth sphere at sea level (elevation is the next release)
+* Terrain: no hillshade, no sea floor, and `GlobeToScreen` does not yet hide places behind mountains
 * No scale bar, zoom buttons or other on-screen widgets
 * Vector styles: the layer types `heatmap`, `hillshade` and `raster`, and pattern fills and lines, are not drawn; a style using them still loads, without those layers
 * Tile sources are Web Mercator XYZ; no WMS, WMTS or 3D Tiles
@@ -50,8 +55,8 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 
 ## Where it is going
 
-* **0.1, this release**: what [VL.Mapsui](https://github.com/rednotfound/VL.Mapsui) does on a flat map, on a globe, plus vector tiles
-* **0.2**: terrain, with heights above sea level, on the ground and above the ground
+* **0.1, the first release**: what [VL.Mapsui](https://github.com/rednotfound/VL.Mapsui) does on a flat map, on a globe, plus vector tiles
+* **0.2**: terrain - built in `main`, with heights above sea level or on the ground; light from the ground's shape still to come
 * After that, GIS features come before visual polish: more ways to bring data in, to style it and to ask the map questions. The plan and its reasons are in [docs/ROADMAP.md](https://github.com/rednotfound/VL.Globe/blob/main/docs/ROADMAP.md)
 
 ## Getting started
