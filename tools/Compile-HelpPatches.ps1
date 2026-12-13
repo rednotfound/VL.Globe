@@ -98,9 +98,22 @@ $NtsRepo = 'D:\2026_Projects\vl-nettopologysuite'
 # (2): restore walks up from the generated .csproj and finds this. nuget.org is listed as well
 # because the generated project also references Mapsui and NetTopologySuite themselves, which our
 # feed does not carry; on a warm cache it is never consulted, on a cold one it is needed.
+
+# The sibling's dist only when it is built for the .NET this package is (2026-12-13, NOTES.md): vl-nettopologysuite
+# moved to vvvv 8.0 / net10.0 on 12-09, and its assembly in a vvvv 7.4 session fails every patch with CS1705. Without
+# it vvvv takes the published VL.NetTopologySuite from nuget, as a user's install does.
+function Test-SameDotNet([string]$SiblingDist) {
+    $ours = @(Get-ChildItem (Join-Path $RepoRoot 'dist\VL.Globe\lib') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
+    $theirs = @(Get-ChildItem $SiblingDist -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'lib') -Directory -ErrorAction SilentlyContinue } | ForEach-Object Name)
+    if ($theirs.Count -eq 0 -or @($theirs | Where-Object { $ours -contains $_ }).Count -gt 0) { return $true }
+    Write-Host "  $SiblingDist is built for $($theirs -join ', '), this package for $($ours -join ', ') - left out, VL.NetTopologySuite comes from nuget" -ForegroundColor Yellow
+    return $false
+}
+$ntsSameDotNet = Test-SameDotNet (Join-Path $NtsRepo 'dist')
 $sources = @("    <add key=`"mapsui-dist`" value=`"$Feed`" />")
 $ntsFeed = Join-Path $NtsRepo 'dist\feed'
-if (Test-Path $ntsFeed) { $sources += "    <add key=`"nts-dist`" value=`"$ntsFeed`" />" }
+if ($ntsSameDotNet -and (Test-Path $ntsFeed)) { $sources += "    <add key=`"nts-dist`" value=`"$ntsFeed`" />" }
 @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -116,7 +129,7 @@ $($sources -join "`n")
 # an error naming something else entirely ("The referenced symbol source 'Mapsui.dll' couldn't be
 # found", or 25 ambiguous Point candidates). Same list as tools\Open-HelpPatch.ps1.
 $repositories = @($Dist, $Deps)
-foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $NtsRepo $sub }
+if ($ntsSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $NtsRepo $sub } }
 $repositories = ($repositories | Where-Object { Test-Path $_ }) -join ';'
 
 $patches = @(Get-ChildItem (Join-Path $RepoRoot 'help') -Filter '*.vl' -Recurse -File |

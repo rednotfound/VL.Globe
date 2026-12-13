@@ -92,11 +92,23 @@ if ($Path) {
 
 # The three folders, each checked - a repository that does not exist is silently ignored by vvvv,
 # which is how a missing one looks like a missing package.
+
+# The sibling's dist only when it is built for the .NET this package is (2026-12-13, NOTES.md): vl-nettopologysuite
+# moved to vvvv 8.0 / net10.0 on 12-09, and its assembly in a vvvv 7.4 session fails every patch with CS1705. Without
+# it vvvv takes the published VL.NetTopologySuite from nuget, as a user's install does.
+function Test-SameDotNet([string]$SiblingDist) {
+    $ours = @(Get-ChildItem (Join-Path $RepoRoot 'dist\VL.Globe\lib') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
+    $theirs = @(Get-ChildItem $SiblingDist -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'lib') -Directory -ErrorAction SilentlyContinue } | ForEach-Object Name)
+    if ($theirs.Count -eq 0 -or @($theirs | Where-Object { $ours -contains $_ }).Count -gt 0) { return $true }
+    Write-Host "  $SiblingDist is built for $($theirs -join ', '), this package for $($ours -join ', ') - left out, VL.NetTopologySuite comes from nuget" -ForegroundColor Yellow
+    return $false
+}
 $wanted = @(
     @{ Name = 'dist (VL.Globe)';        Path = (Join-Path $RepoRoot 'dist') }
     @{ Name = 'deps (BruTile)'; Path = (Join-Path $RepoRoot 'deps') }
-    @{ Name = 'VL.NetTopologySuite';     Path = (Join-Path $NtsRepo 'dist') }
 )
+if (Test-SameDotNet (Join-Path $NtsRepo 'dist')) { $wanted += @{ Name = 'VL.NetTopologySuite'; Path = (Join-Path $NtsRepo 'dist') } }
 
 $missing = @($wanted | Where-Object { -not (Test-Path $_.Path) })
 if ($missing) {
