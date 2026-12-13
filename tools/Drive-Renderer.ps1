@@ -18,7 +18,8 @@ param(
     [int]$Notches = 1,            # wheel: positive = toward the screen (zoom in)
     [double]$AtX = 0.5, [double]$AtY = 0.5,          # fraction of the client area
     [double]$ToX = 0.5, [double]$ToY = 0.5,          # drag end
-    [int]$Steps = 20
+    [int]$Steps = 20,
+    [ValidateSet('Left', 'Right')] [string]$Button = 'Left'   # drag: Right turns and tilts GlobeCamera (DragRotate)
 )
 # Drives MY vvvv's renderer with real mouse input. Refuses when another window covers the point.
 Add-Type @'
@@ -65,11 +66,12 @@ if ($Action -eq 'wheel') {
     }
 } else {
     $x1, $y1 = P $ToX $ToY
-    [DriveGlobe]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 100
+    $down, $up = if ($Button -eq 'Right') { 0x0008, 0x0010 } else { 0x0002, 0x0004 }
+    [DriveGlobe]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 100
     for ($i = 1; $i -le $Steps; $i++) {
         [void][DriveGlobe]::SetCursorPos([int]($x0 + ($x1 - $x0) * $i / $Steps), [int]($y0 + ($y1 - $y0) * $i / $Steps)); Start-Sleep -Milliseconds 40
     }
-    Start-Sleep -Milliseconds 100; [DriveGlobe]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 100; [DriveGlobe]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero)
 }
 Start-Sleep -Milliseconds 300
 "$Action done at ($x0,$y0)"
