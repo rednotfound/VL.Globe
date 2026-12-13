@@ -16,6 +16,8 @@ internal readonly record struct ViewState(double Longitude, double Latitude, dou
     {
         v.Longitude = Navigation.WrapLongitude(Longitude);
         v.Latitude = Math.Clamp(Latitude, -89.9, 89.9);
+        v.CenterElevation = v.GroundUnderCentre();   // a place asked for is on the ground there
+        v.Moves++;
         v.Heading = Navigation.WrapHeading(Heading);
         v.Tilt = Math.Clamp(Tilt, 0, v.MaxTilt);
         v.SetHeight(Height);

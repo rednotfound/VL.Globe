@@ -18,7 +18,8 @@ namespace VL;
 // They read the GlobeView as it is when they run: after Drag/ZoomByWheel/DragRotate if wired after
 // them, which is the view the next frame is drawn from.
 //
-// Heights are above sea level; on the smooth sphere of 0.1 that is the surface (terrain is 0.2).
+// Heights are above sea level. ScreenToGlobe reads the ground the Terrain input draws (its Height output);
+// without terrain that is the sphere, at 0.
 
 /// <summary>Converts between screen positions and longitude/latitude on a globe, and reads where it looks.</summary>
 [Name("Globe")]
@@ -29,14 +30,20 @@ public static class GlobeViewNodes
     /// <param name="position">In projection space, -1..1 - the Mouse's Position in Projection.</param>
     /// <param name="longitude">Degrees east.</param>
     /// <param name="latitude">Degrees north.</param>
+    /// <param name="height">Metres above sea level of the ground there; 0 without terrain.</param>
     /// <param name="success">False when the position looks past the globe into space.</param>
-    public static void ScreenToGlobe(GlobeView? view, Vector2 position, out double longitude, out double latitude, out bool success)
+    // Terrain step 3 (2026-12-13): on the ground the Terrain input draws (GlobeView.PickGround, MapLibre 6.6's raycast
+    // against the DEM), so a mountainside is not read where the sight line would meet sea level behind it.
+    // Height was added after Latitude; pins are linked by id, so saved patches keep their links.
+    public static void ScreenToGlobe(GlobeView? view, Vector2 position, out double longitude, out double latitude, out double height, out bool success)
     {
-        longitude = latitude = 0;
+        longitude = latitude = height = 0;
         success = false;
-        if (view?.PickDir(view.CameraDirectionFromProjection(position.X, position.Y)) is not { } p) return;
+        if (view?.PickGround(view.CameraDirectionFromProjection(position.X, position.Y)) is not { } hit) return;
+        var p = hit.Direction;
         longitude = Math.Atan2(p.X, p.Z) * 180 / Math.PI;
         latitude = Math.Asin(Math.Clamp(p.Y, -1, 1)) * 180 / Math.PI;
+        height = hit.Height;
         success = true;
     }
 
@@ -50,6 +57,17 @@ public static class GlobeViewNodes
         view = camera?.Get<VL.Globe.Engine.Camera.GlobeCameraFrame>()?.View;
         return camera;
     }
+
+    // Terrain step 3 (2026-12-13): the ground as a value, for what has no Height Reference of its own - ToGlobe, GlobeToScreen,
+    // a label's height. The same function every pass draws the ground with (GlobeView.GroundAt).
+    /// <summary>The height above sea level of the ground the Terrain input draws; 0 without terrain.</summary>
+    /// <remarks>Read from the finest DEM tile loaded there, so it can change as tiles arrive.</remarks>
+    /// <param name="view">From GlobeCamera or GlobeWindow.</param>
+    /// <param name="longitude">Degrees east.</param>
+    /// <param name="latitude">Degrees north.</param>
+    [return: Pin(Name = "Height")]
+    public static double GroundHeight(GlobeView? view, double longitude = 0, double latitude = 0)
+        => view?.GroundAt?.Invoke(longitude, latitude) ?? 0;
 
     /// <summary>Where on the screen a longitude/latitude is drawn; Visible is false behind the globe or the camera.</summary>
     /// <param name="view">From GlobeCamera or GlobeWindow.</param>

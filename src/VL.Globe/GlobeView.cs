@@ -57,6 +57,13 @@ public sealed class GlobeView
     // and the ground's height at any longitude and latitude (degrees), metres; null without terrain - for picking
     // on the ground (PickGround), as MapLibre 6.6 picks: a raycast against the DEM on the CPU
     internal Func<double, double, double>? GroundAt;
+    // Terrain step 3 (2026-12-13), MapLibre's centerClampedToGround: the point at the centre of the view lies at
+    // this height above sea level - on the ground under it at rest (SettleOnGround), held while a gesture or a
+    // flight moves the view. Height is the distance from the eye to that point. 0 without terrain.
+    internal double CenterElevation;
+    // counted up by every gesture and flight on each frame it moves the view: the Globe settles the centre onto
+    // the ground only on a frame nothing moved it (MapLibre holds the elevation while a movement runs)
+    internal int Moves;
     internal float Radius = 1f;
     internal double FovY = Math.PI / 4;
     internal double Width = 1280, Height_px = 720;
@@ -65,6 +72,10 @@ public sealed class GlobeView
     internal double ProjX = 1 / Math.Tan(Math.PI / 8) / (16.0 / 9), ProjY = 1 / Math.Tan(Math.PI / 8);
 
     internal double HeightScene => Height / GlobeCoordinates.EarthRadius * Radius;
+    // the distance from the globe's centre to the view's centre point, scene units
+    double CentreRadius => Radius * (1 + CenterElevation / GlobeCoordinates.EarthRadius);
+    // a sphere `metres` above sea level, scene units
+    double RadiusAt(double metres) => Radius * (1 + metres / GlobeCoordinates.EarthRadius);
 
     // Height is the distance to the centre point; the floor is on the EYE's altitude, which a tilt
     // lowers to about Height x cos(tilt).
@@ -78,7 +89,8 @@ public sealed class GlobeView
     }
 
     // the least Height: the eye at MinHeight above the ground (Ground), a tilt lowering the eye to about Height x cos(tilt)
-    internal double Floor() => (MinHeight + Math.Max(0, Ground)) / Math.Max(Math.Cos(Tilt * Math.PI / 180), 0.2);
+    // (the centre on the ground: the eye is about CenterElevation + Height x cos(tilt) up)
+    internal double Floor() => Math.Max(MinHeight, MinHeight + Math.Max(0, Ground) - CenterElevation) / Math.Max(Math.Cos(Tilt * Math.PI / 180), 0.2);
 
     // ROADMAP 4f step 1 (2026-11-22): the tilt allowed grows with the zoom, as Google's vector maps
     // allow it - 30 degrees to z10, 45 at z14, 60 at z15, 67.5 from z15.5, linear between - so a tilted
@@ -123,6 +135,42 @@ public sealed class GlobeView
         Heading = ((Heading + degreesHeading) % 360 + 540) % 360 - 180;
         Tilt = Math.Clamp(Tilt + degreesTilt, 0, TiltLimit());
         SetHeight(Height);   // the floor moved with the tilt
+        Moves++;
+    }
+
+    /// <summary>The ground's height under the view's centre, metres; 0 without terrain.</summary>
+    internal double GroundUnderCentre() => GroundAt?.Invoke(Longitude, Latitude) ?? 0;
+
+    // MapLibre's centre clamped to the ground, at rest (its Transform.recalculateZoomAndCenter): the centre point
+    // moves along the sight line through the middle of the screen onto the ground there - the eye and the direction
+    // it looks stay exactly where they are, so nothing on the screen moves, and the view then turns, tilts and zooms
+    // about the ground the user sees instead of about sea level under it. Without terrain the same puts it back on
+    // the sphere. False when nothing changed.
+    internal bool SettleOnGround()
+    {
+        if (GroundAt is null && CenterElevation == 0) return false;
+        if (PickGround(new D3(0, 0, 1)) is not { } hit) return false;   // the eye under the ground: the floor's work
+        var t = hit.Direction;
+        var was = Unit(Longitude, Latitude);
+        if (Math.Abs(hit.Height - CenterElevation) < 1e-3 && (t - was).Length < 1e-10) return false;
+        var (eye, fwd, up) = Pose();
+        var centre = t * RadiusAt(hit.Height);
+        double height = (centre - eye).Length / Radius * GlobeCoordinates.EarthRadius;
+        // the same forward and up about the new centre: eye, old centre and new centre lie in the plane of forward
+        // and up, so tilt and heading say the same direction about it
+        double tilt = Math.Acos(Math.Clamp(-D3.Dot(fwd, t), -1, 1)) * 180 / Math.PI;
+        var level = up - t * D3.Dot(up, t);
+        if (level.Length > 1e-12)
+        {
+            var (east, north) = Frame(t);
+            Heading = Math.Atan2(D3.Dot(level, east), D3.Dot(level, north)) * 180 / Math.PI;
+        }
+        Longitude = Math.Atan2(t.X, t.Z) * 180 / Math.PI;
+        Latitude = Math.Asin(Math.Clamp(t.Y, -1, 1)) * 180 / Math.PI;
+        CenterElevation = hit.Height;
+        Height = height;
+        Tilt = tilt;
+        return true;
     }
 
     // ---------------------------------------------------------------- frame and pose
@@ -150,7 +198,7 @@ public sealed class GlobeView
         double p = Tilt * Math.PI / 180;
         var fwd = -t * Math.Cos(p) + dir * Math.Sin(p);   // tilt 0: straight down
         var up = dir * Math.Cos(p) + t * Math.Sin(p);     // tilt 0: the heading direction
-        return (t * Radius - fwd * HeightScene, fwd, up);
+        return (t * CentreRadius - fwd * HeightScene, fwd, up);
     }
 
     /// <summary>The horizontal direction the heading points to at a unit surface point.</summary>
@@ -267,19 +315,22 @@ public sealed class GlobeView
         return null;
     }
 
-    internal D3? PickDir(D3 camDir, bool horizon = false)
+    // surface: metres above sea level of the sphere picked on - a drag or a zoom holds the place it grabbed at the
+    // height of the ground there (MapLibre drags on the grabbed point's elevation)
+    internal D3? PickDir(D3 camDir, bool horizon = false, double surface = 0)
     {
         var (o, fwd, up) = Pose();
         var right = D3.Cross(fwd, up).Normalized;
         var d = (right * camDir.X + up * camDir.Y + fwd * camDir.Z).Normalized;
-        double b = D3.Dot(o, d), c = D3.Dot(o, o) - Radius * (double)Radius;
+        double r = RadiusAt(surface);
+        double b = D3.Dot(o, d), c = D3.Dot(o, o) - r * r;
         double disc = b * b - c;
         if (disc >= 0)
         {
             double s = -b - Math.Sqrt(disc);
             if (s > 0) return (o + d * s).Normalized;
         }
-        return horizon ? HorizonToward(o, d) : null;
+        return horizon ? HorizonToward(o, d, r) : null;
     }
 
     // MapLibre's globe drag past the edge (the user's choice, 2026-11-23; before, the camera stopped as
@@ -287,9 +338,9 @@ public sealed class GlobeView
     // direction. Seen from the eye o the horizon is a cone round the direction to the centre, of
     // half-angle a with sin a = R / |o|; the direction is turned toward the centre, in the plane of the
     // two, onto the cone, and the point where that sight line touches the sphere is the one.
-    D3? HorizonToward(D3 o, D3 d)
+    D3? HorizonToward(D3 o, D3 d, double r)
     {
-        double dist = o.Length, r = Radius;
+        double dist = o.Length;
         if (dist <= r) return null;
         var toCentre = o * (-1 / dist);
         double cosA = Math.Sqrt(dist * dist - r * r) / dist, sinA = r / dist;
@@ -325,20 +376,20 @@ public sealed class GlobeView
     // the cursor again with the camera 180 degrees round, which is the jump this replaced. A large
     // move's first Newton step can also overshoot the limit when the answer lies well inside it, so
     // "at the pole" is believed only when the rigid guess finds nothing nearer.
-    internal bool BringUnderCursor(D3 wanted, D3 camDir, bool horizon = false)
+    internal bool BringUnderCursor(D3 wanted, D3 camDir, bool horizon = false, double surface = 0)
     {
         double lon0 = Longitude, lat0 = Latitude, heading = Heading;
-        var near = Refine(wanted, camDir, horizon);
+        var near = Refine(wanted, camDir, horizon, surface);
         if (near == Fit.Exact) return true;
         double lonNear = Longitude, latNear = Latitude;
 
         Longitude = lon0; Latitude = lat0;
-        bool rig = RotateRig(wanted, camDir, horizon);
+        bool rig = RotateRig(wanted, camDir, horizon, surface);
         Heading = heading;
         if (rig)
         {
             Latitude = Math.Clamp(Latitude, -MaxLatitude, MaxLatitude);
-            if (Refine(wanted, camDir, horizon) == Fit.Exact && Math.Abs(Wrap(Longitude - lon0)) < 90) return true;
+            if (Refine(wanted, camDir, horizon, surface) == Fit.Exact && Math.Abs(Wrap(Longitude - lon0)) < 90) return true;
         }
         if (near == Fit.AtPole) { Longitude = lonNear; Latitude = latNear; return true; }
         Longitude = lon0; Latitude = lat0;
@@ -358,12 +409,12 @@ public sealed class GlobeView
     // the longitude was fitted - the cross-screen part; the grabbed point then stays below the cursor
     // and the camera stops, as a map stops at its edge. Failed: the cursor left the globe, or no
     // convergence from here.
-    Fit Refine(D3 wanted, D3 camDir, bool horizon = false)
+    Fit Refine(D3 wanted, D3 camDir, bool horizon = false, double surface = 0)
     {
         var (east, north) = Frame(wanted);
         (double, double)? Residual()
         {
-            if (PickDir(camDir, horizon) is not { } p) return null;
+            if (PickDir(camDir, horizon, surface) is not { } p) return null;
             var r = p - wanted;
             return (D3.Dot(r, east), D3.Dot(r, north));
         }
@@ -409,9 +460,9 @@ public sealed class GlobeView
     }
 
     /// <summary>The shortest move: rotate the whole rig about the centre by the rotation taking the point under the cursor to the wanted one.</summary>
-    bool RotateRig(D3 wanted, D3 camDir, bool horizon = false)
+    bool RotateRig(D3 wanted, D3 camDir, bool horizon = false, double surface = 0)
     {
-        if (PickDir(camDir, horizon) is not { } now) return false;
+        if (PickDir(camDir, horizon, surface) is not { } now) return false;
         var axis = D3.Cross(now, wanted);
         double sin = axis.Length, cos = Math.Clamp(D3.Dot(now, wanted), -1, 1);
         if (sin < 1e-15) return true;                          // already there
@@ -453,6 +504,7 @@ public sealed class GlobeView
     internal sealed class DragSession
     {
         readonly D3? _grabbed;
+        readonly double _surface;   // the grabbed place's height above sea level, metres
         readonly bool _globe;
         double _x, _y;
 
@@ -461,7 +513,10 @@ public sealed class GlobeView
         {
             _x = x; _y = y;
             _globe = ZoomOf(view.GroundResolution(), view.Latitude) - 1 < GlobeControlsBelowZoom;
-            if (!_globe) _grabbed = view.PickDir(camDir, horizon: true);
+            if (_globe) return;
+            // on the ground the Terrain input draws, held at its height; pressed in space, the horizon's point
+            if (view.PickGround(camDir) is { } hit) { _grabbed = hit.Direction; _surface = hit.Height; }
+            else _grabbed = view.PickDir(camDir, horizon: true);
         }
         public DragSession(GlobeView view, double x, double y) : this(view, x, y, view.CameraDirection(x, y)) { }
 
@@ -471,7 +526,8 @@ public sealed class GlobeView
         public void Move(GlobeView view, double x, double y, D3 camDir)
         {
             if (_globe) view.PanBy(x - _x, y - _y);
-            else if (_grabbed is { } g) view.DragTo(g, camDir);
+            else if (_grabbed is { } g) view.BringUnderCursor(g, camDir, horizon: true, _surface);
+            view.Moves++;
             _x = x; _y = y;
         }
         public void Move(GlobeView view, double x, double y) => Move(view, x, y, view.CameraDirection(x, y));
@@ -503,9 +559,10 @@ public sealed class GlobeView
     /// <summary>Multiply the height by <paramref name="factor"/> keeping the point under the cursor where it is.</summary>
     internal void ZoomAt(D3 camDir, double factor)
     {
-        var before = PickDir(camDir);
+        var before = PickGround(camDir);
         SetHeight(Height * factor);
-        if (before is { } p) BringUnderCursor(p, camDir);
+        if (before is { } p) BringUnderCursor(p.Direction, camDir, surface: p.Height);
+        Moves++;
     }
     internal void ZoomAt(double x, double y, double factor) => ZoomAt(CameraDirection(x, y), factor);
 
@@ -530,6 +587,7 @@ public sealed class GlobeView
             if (!double.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out n[i])) return false;
         Latitude = Math.Clamp(n[1], -85.0511, 85.0511);
         Longitude = ((n[2] + 180) % 360 + 360) % 360 - 180;
+        CenterElevation = GroundUnderCentre();
         Heading = ((n[3] % 360) + 540) % 360 - 180;
         Tilt = Math.Clamp(n[4], 0, MaxTilt);
         // the height whose ground resolution at the centre is that of MapLibre's zoom (ours is one more)

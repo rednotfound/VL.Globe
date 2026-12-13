@@ -103,6 +103,7 @@ public sealed class GlobeCameraNode : IDisposable
         {
             _view.Longitude = initialLongitude;
             _view.Latitude = Math.Clamp(initialLatitude, -89.9, 89.9);
+            _view.CenterElevation = _view.GroundUnderCentre();
             _view.Heading = Engine.Camera.Navigation.WrapHeading(initialHeading);
             _view.Tilt = Math.Clamp(initialTilt, 0, _view.MaxTilt);
             _initialised = true;

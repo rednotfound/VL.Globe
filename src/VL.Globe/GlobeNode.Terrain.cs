@@ -11,19 +11,37 @@ namespace VL.Globe;
 // lowered: the camera does not sink by itself when a finer DEM arrives.
 public sealed partial class GlobeNode
 {
+    int _movesSeen;
+    double _centreLogged;
     void FollowTheGround(Entity? camera)
     {
         if (camera?.Get<GlobeCameraFrame>() is not { View: { } view } frame) return;
-        if (_terrainTiles is not { } terrain) { view.Ground = 0; view.GroundAt = null; return; }
+        // at rest - no gesture or flight moved the view since the last frame - the centre settles onto the ground
+        // under the middle of the screen, the eye kept (GlobeView.SettleOnGround); a movement holds it
+        bool atRest = view.Moves == _movesSeen;
+        _movesSeen = view.Moves;
+        if (_terrainTiles is not { } terrain)
+        {
+            view.Ground = 0; view.GroundAt = null;
+            if (atRest) view.SettleOnGround();   // back onto the sphere when the terrain went
+            return;
+        }
         double exaggeration = terrain.Source.Exaggeration;
         double At(D3 p)
         {
             double lon = Math.Atan2(p.X, p.Z) * 180 / Math.PI, lat = Math.Asin(Math.Clamp(p.Y / Math.Max(p.Length, 1e-12), -1, 1)) * 180 / Math.PI;
             return terrain.Pyramid.HeightAt(lon, lat, 22) * exaggeration;   // the finest DEM delivered there
         }
-        view.Ground = Math.Max(At(frame.Eye), At(GlobeView.Unit(view.Longitude, view.Latitude)));
         var pyramid = terrain.Pyramid;
         view.GroundAt = (lon, lat) => pyramid.HeightAt(lon, lat, 22) * exaggeration;
+        // in the log when the centre's ground changes by a metre or more: what the camera turns about, for a look in vvvv
+        if (atRest && view.SettleOnGround() && Math.Abs(view.CenterElevation - _centreLogged) >= 1)
+        {
+            _centreLogged = view.CenterElevation;
+            _logger.LogInformation("Globe camera: the centre settled on the ground at {Elevation:F0} m, {Height:F0} m from the eye, tilt {Tilt:F1}, heading {Heading:F1}",
+                view.CenterElevation, view.Height, view.Tilt, view.Heading);
+        }
+        view.Ground = Math.Max(At(frame.Eye), At(GlobeView.Unit(view.Longitude, view.Latitude)));
         if (view.Height < view.Floor()) view.SetHeight(view.Height);
     }
 
