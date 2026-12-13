@@ -70,7 +70,7 @@ A reported view is drawn offscreen by `tools\Probe-View.ps1` (Probes\ViewProbe).
 | `ToGlobe`, `ToGlobe (Coordinate)`, `FromGlobe [Globe]` | built, 4 rungs, **absolute** — right under OrbitCamera; under GlobeCamera use GlobePositionComponent |
 
 421 tests pass and 11 probes are skipped (incl. MapLibre v6.19.0's render tests — 409 fixtures, fetched by script — run offscreen on a D3D11 device of the test's own, on the GPU path: 329 pass). Work is on `main` since 2026-11-28 (renamed from master that day, as the siblings') (`feature/camera-relative` fast-forwarded into it and pushed; new work on a branch of its own), `github.com/rednotfound/VL.Globe`
-(public); not merged, not published - prepared as 0.1.0-alpha (docs/RELEASE.md). Verified on vvvv **7.4 (LTS)**; `Find-Vvvv.ps1` stays below 8.0.
+(public); not merged, not published - prepared as 0.1.0-alpha (docs/RELEASE.md). On vvvv **8.0** (.NET 10, VL 2026.8.0, Stride 4.3) since 2026-12-13, as vl-mapsui and vl-nettopologysuite; 0.1.0-alpha on nuget.org is the last for 7.4. `Find-Vvvv.ps1` takes 8.x only.
 
 ## Facts this repo paid for (details in NOTES.md)
 

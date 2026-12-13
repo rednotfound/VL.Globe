@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Compiles every help patch headlessly with vvvvc and checks that this package's nodes RESOLVED.
 
@@ -82,7 +82,14 @@ if (-not (Test-Path $vvvvc)) { throw "vvvvc.exe not found at '$vvvvc'" }
 
 # Detect and refuse - never kill. A running vvvv holds the staged assemblies open, and killing it
 # corrupts its session state. Same guard as build.ps1.
-$running = @(Get-Process 'vvvv' -ErrorAction SilentlyContinue)
+$running = @(Get-Process 'vvvv' -ErrorAction SilentlyContinue | Where-Object {
+    # Only a vvvv on this repository holds our files: a sibling session's vvvv on another repository
+    # blocked the build for nothing (vl-mapsui NOTES 2026-12-12; here 2026-12-13, vl-zeroset's).
+    $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
+    $mods = @(try { $_.Modules.FileName } catch { })
+    ($cmd -and $cmd.IndexOf($RepoRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+    @($mods | Where-Object { $_ -and $_.StartsWith($RepoRoot, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+})
 if ($running) { throw "vvvv is running (PID $($running.Id -join ', ')). Close it by hand, then run this again." }
 
 if (-not $OutputDirectory) {
@@ -274,7 +281,8 @@ foreach ($p in $patches) {
 # compiled VL.Globe.vl.dll, with no source - decompiled and its links counted by Test-PatchedDefinitions.ps1.
 # A check that could not run is a failure, not a skip.
 $document = Join-Path $RepoRoot 'VL.Globe.vl'
-$compiled = Get-ChildItem $OutputDirectory -Recurse -Filter 'VL.Globe.vl.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+$compiled = Get-ChildItem $OutputDirectory -Recurse -Filter 'VL.Globe*.vl.dll' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^VL\.Globe(\.[\d.]+(-[\w.]+)?)?\.vl\.dll$' } | Select-Object -First 1   # 8.0: VL.Globe.<version>.vl.dll
 Write-Host "`nchecking the patched definitions of VL.Globe.vl" -ForegroundColor Cyan
 if (-not $compiled) {
     $failures.Add("VL.Globe.vl: no compiled VL.Globe.vl.dll in the output - its patched definitions were not checked")

@@ -10,7 +10,7 @@
         dist\VL.Globe\
           VL.Globe.vl           <- entry point (nodes appear in the NodeBrowser)
           VL.Globe.nuspec       <- required for vvvv to recognise a source package
-          lib\net8.0\*.dll|.xml
+          lib\net10.0\*.dll|.xml
           help\**
 
     That is the same shape a published package has once installed under
@@ -59,7 +59,14 @@ if ($Packages.Count -eq 0) { throw "No package found: expected a .vl with a matc
 # A running vvvv holds the staged assemblies open, so restaging fails with a confusing "used by
 # another process". Say so plainly. It also would not pick up the change: vvvv keeps whatever it
 # loaded at startup.
-$running = @(Get-Process 'vvvv' -ErrorAction SilentlyContinue)
+$running = @(Get-Process 'vvvv' -ErrorAction SilentlyContinue | Where-Object {
+    # Only a vvvv on this repository holds our files: a sibling session's vvvv on another repository
+    # blocked the build for nothing (vl-mapsui NOTES 2026-12-12; here 2026-12-13, vl-zeroset's).
+    $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
+    $mods = @(try { $_.Modules.FileName } catch { })
+    ($cmd -and $cmd.IndexOf($RepoRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+    @($mods | Where-Object { $_ -and $_.StartsWith($RepoRoot, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+})
 if ($running) {
     throw @"
 vvvv is running (PID $($running.Id -join ', ')) and is holding the staged assemblies open.
@@ -155,7 +162,7 @@ foreach ($pkg in $Packages) {
         $rel       = $fwd.Location -replace '^\./', ''
         $asmName   = [IO.Path]::GetFileNameWithoutExtension($rel)
         $targetDir = Join-Path $pkg.PkgDir (Split-Path $rel -Parent)
-        $sourceDir = Join-Path $RepoRoot "src\$asmName\bin\$Configuration\net8.0"
+        $sourceDir = Join-Path $RepoRoot "src\$asmName\bin\$Configuration\net10.0"
 
         if (-not (Test-Path $sourceDir)) { throw "Build output not found: $sourceDir" }
         New-Item -ItemType Directory -Force -Path $targetDir | Out-Null

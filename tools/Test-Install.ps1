@@ -66,9 +66,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path $PSScriptRoot -Parent
-$Vvvv     = 'C:\Program Files\vvvv\vvvv_gamma_7.4-win-x64'
-$NuGet    = Join-Path $Vvvv 'tools\NuGet.exe'
-$Vvvvc    = Join-Path $Vvvv 'vvvvc.exe'
+$Vvvvc    = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1') -Compiler
+$Vvvv     = Split-Path $Vvvvc -Parent
+$NuGet    = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1') -NuGet   # 8.0 ships none
 $SiblingFeed = 'D:\2026_Projects\vl-nettopologysuite\dist\feed'
 
 foreach ($tool in @($NuGet, $Vvvvc)) {

@@ -46,7 +46,7 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 * Vector styles: the layer types `heatmap`, `hillshade` and `raster`, and pattern fills and lines, are not drawn; a style using them still loads, without those layers
 * Tile sources are Web Mercator XYZ; no WMS, WMTS or 3D Tiles
 * No sky or atmosphere; the ground is not darkened at night
-* Tried on vvvv gamma 7.4 only
+* Tried on vvvv gamma 8.0 only; 0.1.0-alpha is the last version for vvvv 7.4
 
 ## Where it is going
 
@@ -55,8 +55,8 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 * After that, GIS features come before visual polish: more ways to bring data in, to style it and to ask the map questions. The plan and its reasons are in [docs/ROADMAP.md](https://github.com/rednotfound/VL.Globe/blob/main/docs/ROADMAP.md)
 
 ## Getting started
-- Requires vvvv gamma 7.4 (.NET 8, Stride 4.2).
-- Install as [described here](https://thegraybook.vvvv.org/reference/hde/managing-nugets.html) via commandline:
+- Requires vvvv gamma 8.0 or newer (.NET 10, Stride 4.3). For vvvv 7.4, use 0.1.0-alpha.
+- Install with vvvv's [package manager](https://thegraybook.vvvv.org/reference/hde/packman.html), or as [described here](https://thegraybook.vvvv.org/reference/hde/managing-nugets.html) via commandline:
 
     `nuget install VL.Globe -pre`
 

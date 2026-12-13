@@ -53,7 +53,7 @@ public sealed class GlobeCameraNode : IDisposable
         _entity.Add(_frame);
         _entity.Add(_input);
         _frame.View = _view;
-        _inputManager = VL.Stride.Resources.GetInputManagerHandle(nodeContext);
+        _inputManager = VL.Stride.Resources.GetInputManagerHandle(VL.Core.AppHost.Current.Services);
         _drag = new GlobeDragNode(nodeContext);
         _wheel = new GlobeZoomByWheelNode(nodeContext);
         _rotate = new GlobeDragRotateNode(nodeContext);

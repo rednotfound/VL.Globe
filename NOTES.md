@@ -1051,3 +1051,26 @@ nuget cache, as a user's install does. All 19 passed that way on 12-13.
 
 Also learned on the way: a scratchpad output folder (`...\AppData\Local\Temp\claude\s\<n>\scratchpad\...`) is long
 enough to suspect the 260-character limit; it was not the cause, but a short `%TEMP%\hc` rules it out at no cost.
+
+## 2026-12-13 — the move to vvvv gamma 8.0 (branch `feature/vvvv8`)
+
+- **Why:** the family moved to 8.0 (.NET 10, VL 2026.8.0) - vl-mapsui and vl-nettopologysuite on 12-09; the
+  maintainer asked for VL.Globe the same way. 0.1.0-alpha on nuget.org stays the last version for 7.4.
+- **Changed:** net10.0, LangVersion 14, VL.Core / VL.Stride.Runtime / VL.Core.Skia 2026.8.0 (Stride 4.2.1 ->
+  4.3.0.2507), nuspec lib\net10.0, `VL.Globe.vl` forwards `./lib/net10.0/`, every .vl at LanguageVersion
+  2026.8.0 with VL.CoreLib / VL.Stride 2026.8.0 (scripted, counts asserted); `Find-Vvvv` is vl-mapsui's (8.x,
+  release before preview, `-NuGet` from any install); Open-HelpPatch and Test-Install through it.
+- **One API change:** `Resources.GetInputManagerHandle(NodeContext)` is obsolete; GlobeCamera passes
+  `AppHost.Current.Services` (the obsolete overload did the same through `ServiceRegistry.Current`, itself
+  obsolete). The compiler's hint names `IAppHost`; the type in VL.Core 2026.8.0 is `AppHost`. Stride 4.3 needed
+  no change in our C# or our shaders.
+- **vvvvc 8.0 names the compiled package document `VL.Globe.<version>.vl.dll`**: Compile-HelpPatches looked for
+  `VL.Globe.vl.dll` and failed "no VL.Globe.vl.dll in the output" - it takes both names now.
+- **build.ps1 and Compile-HelpPatches refused any running vvvv**; a sibling session's vvvv on vl-zeroset
+  blocked them three times this afternoon. They refuse only a vvvv on this repository now, as vl-mapsui's
+  since 12-12. Launching still waits for every other vvvv to close (the family rule).
+- **Results:** 421 tests on net10.0; Test-VLPatch (20), Test-VLPackage PASS; Compile-HelpPatches with 8.0's
+  vvvvc: 19 of 19, the patched definitions' links checked. **Opened in vvvv 8.0** (the release,
+  `vvvv_gamma_8.0-win-x64`): the terrain help settles on 3072 m then 3042 m as on 7.4, turn/drag/wheel driven with
+  the same numbers; Hong Kong in 3D draws its buildings, shadows, labels and terrain, turned and wheeled; 0 ERROR
+  lines in either log.

@@ -17,7 +17,7 @@
     <description>A globe of map tiles in VL, drawn with Stride from the whole Earth down to street level: raster tile layers, vector tiles from a MapLibre style with labels and 3D buildings, your own geometry on top, and a camera that moves like a map.</description>
     <summary>A globe of map tiles in VL, drawn with Stride: raster and vector tiles, 3D buildings, your own geometry on top.</summary>
     <releaseNotes>
-      0.1.1-alpha - In development, not published.
+      0.1.1-alpha - In development, not published. Requires vvvv gamma 8.0 or newer (.NET 10, Stride 4.3): from this version on the package targets net10.0 and no longer loads in vvvv 7.x.
 
       0.1.0-alpha (2026-11-28) - The first release. GlobeWindow, a globe in one node, and Globe, the entity for a
       scene of your own. Layers: OpenStreetMap, XyzTiles, VectorTiles (a MapLibre style: fills, lines,
@@ -34,7 +34,7 @@
     <!-- Must match the NugetDependency lines in VL.Globe.vl. VL.Core, VL.CoreLib and VL.Stride
          ship inside vvvv and are deliberately absent. -->
     <dependencies>
-      <group targetFramework="net8.0">
+      <group targetFramework="net10.0">
         <dependency id="NetTopologySuite" version="2.6.0" />
         <dependency id="NetTopologySuite.Features" version="2.1.0" />
         <!-- VL.Mapsui's version: one BruTile per vvvv process. -->
@@ -48,8 +48,8 @@
   </metadata>
   <files>
     <file src="VL.Globe.vl" target="" />
-    <file src="src\VL.Globe\bin\Release\net8.0\VL.Globe.dll" target="lib\net8.0\" />
-    <file src="src\VL.Globe\bin\Release\net8.0\VL.Globe.xml" target="lib\net8.0\" />
+    <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.dll" target="lib\net10.0\" />
+    <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.xml" target="lib\net10.0\" />
     <file src="help\VL.Globe\**\*.vl" target="help\" />
     <file src="help\VL.Globe\Help.xml" target="help\" />
     <file src="help\VL.Globe\Assets\**" target="help\Assets\" />
