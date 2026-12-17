@@ -1091,3 +1091,23 @@ enough to suspect the 260-character limit; it was not the cause, but a short `%T
   restored per line from HEAD, since some files mix both; a Python `glob` with `/` returns `\` on Windows, and
   `git show HEAD:<path with \>` returned nothing, so the first restore silently skipped every file. And ILSpy
   prints a fraction default as `1.0 / 6.0`, which `Test-PatchedDefinitions.ps1` counted as a passed value.
+
+## 2026-12-17 — the default style, the Set... nodes and the Style Editor: what cost a round
+
+- **A style is bound to a tile schema.** The default style (Liberty) reads OpenMapTiles' source layers; on
+  VersaTiles' Shortbread tiles it drew nothing. VectorTiles now falls back to plain colours once decoded tiles
+  showed layers and none is one the style reads (logged once). The default-style test had no network for the
+  TileJSON and saw "1 layers": it replaces the sources with a fixture template first.
+- **`Shoot-Patch.ps1 -PidFile` from this repository**: `tools\Open-HelpPatch.ps1` (copied from vl-mapsui) writes
+  `%TEMP%\vl-mapsui-vvvv.pid`, not `vl-globe-vvvv.pid`. With the wrong name Shoot-Patch threw after launching and
+  left my vvvv open; it was closed by its pid with WM_CLOSE. Pass the vl-mapsui name.
+- **A fresh Read blanked the layer** until the new style had loaded (disposed at once). With the Style Editor
+  saving on every release that would flash the map; VectorTiles now keeps the old service drawn until the new
+  one has a document or an error, for any change of style (`_previous` in GlobeVectorTilesNode). A style changed
+  by Set... nodes also reuses the fetched JSON (`Prefetched`, by `MapLibreStyle.Read` identity) - a Read again
+  must still re-read the file, which `ReadGivesANewStyleThatVectorTilesReadsAgain` holds.
+- **pwsh's Add-Type with `-ReferencedAssemblies System.Drawing`** drops the default references (List<> not found);
+  load System.Drawing with `-AssemblyName` and leave the C# its defaults.
+- **Driving an editor window without the user's mouse**: PostMessage WM_MOUSEMOVE/LBUTTONDOWN/UP and WM_CHAR to
+  the Skia renderer's largest child window of MY vvvv works (VL.Skia turns them into notifications); the real
+  cursor never moves. Modifier shortcuts (Ctrl+Shift+M) cannot be posted this way - they read the keyboard state.

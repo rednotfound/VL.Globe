@@ -111,3 +111,19 @@ out of the repository since 2026-12-13).
   every help patch opened in vvvv 8.0 with no error. Merged and pushed (9aa1d3e). 0.1.0-alpha stays the
   version for 7.4. Then CLAUDE.md taken out of the repository (git-ignored, kept locally), as in vl-mapsui and
   vl-nettopologysuite.
+
+## 2026-12-17 - node round 2, a default style, a style editor
+
+- **Node round 2** (docs/DESIGN-NODES-2.md): the user's VectorTiles drew nothing with no style and every signal
+  pointed elsewhere (NOTES 12-17). VectorTiles became URL + optional Style and draws alone; errors show on the node
+  and as Success / Error Message; one Coordinate per place, angles in cycles, as VL.Mapsui; 18 help patches
+  migrated by script. Merged into `main` (926ee27).
+- **One default style** (the user: "OpenStreetMap's default style"): OSM's own map is raster, so OpenFreeMap's
+  Liberty, the vector OSM look, is embedded; tiles of another schema fall back to plain colours (d732f5b).
+- **The style editor** - the user asked to port Maputnik into the editor. Said plainly that a rebuild would take
+  months; agreed instead (docs/DESIGN-STYLE-EDITOR.md): step 1 `SetLayerVisible/Color/Width/Opacity` by layer id
+  and `MapLibreStyle (Default)` (811dd48); the user then asked whether an editor still needs those nodes - no:
+  step 2 the Style Editor window (Ctrl+Shift+M, `VL.Globe.HDE.vl`) writes the style file of the selected
+  `MapLibreStyle (File)`, the file Maputnik opens; the Set... nodes stay for changes while a patch runs (e6ca8ad).
+  Seen in vvvv with posted clicks; the shortcut and the help patches are still the user's to look at.
+  All merged into `main` locally, not pushed.
