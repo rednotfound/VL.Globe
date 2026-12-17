@@ -45,7 +45,14 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         CircleDraw? Circle = null, TileProjection.Geo Geo = default, int BaseVertex = 0, RasterDraw? Raster = null, float Halo = 0,
         // terrain (ROADMAP 0.2): the bucket's tile; the place of its uv in its DEM tile (u0 v0 u1 v1), and the DEM's
         // slice, exaggeration (0: none) and skirt metres - GvDraws' DemRect and DemInfo
-        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default, int DemTable = -1);
+        TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default, int DemTable = -1,
+        HillshadeDraw? Hillshade = null);
+
+    // what a hillshade item draws with (docs/DESIGN-HILLSHADE.md): colours premultiplied; Light: intensity, direction and
+    // altitude (radians), anchored to the viewport (1) or the map (0); its own DEM tile (the layer's Terrain), the
+    // square's place in it and its slice in the atlas (-1: none yet)
+    internal sealed record HillshadeDraw(Vector4 Shadow, Vector4 Highlight, Vector4 Accent, Vector4 Light, float Method, float Opacity,
+        Terrain.DemTile? Dem = null, Vector4 DemRect = default, float DemSlice = -1, bool Multiply = false);
 
     /// <summary>A vector tile's DEM table: up to 4 x 4 cells, each its DEM tile's slice and its place in it (GvDraw's DemTable, DemSlots, DemSubs).</summary>
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -376,6 +383,13 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             p.State.Output.CaptureState(commandList);
             p.Update();
         }
+        if (_multiplyPipeline is { } mp)
+        {
+            mp.State.RootSignature = effect.RootSignature;
+            mp.State.EffectBytecode = effect.Effect.Bytecode;
+            mp.State.Output.CaptureState(commandList);
+            mp.Update();
+        }
         // labels: placed from this camera, then the changed placements uploaded
         _drawTimer.Restart();
         double placeMs = 0;
@@ -587,6 +601,34 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     ItemsDrawn++;
                     continue;
                 }
+                if (item.Hillshade is { } hill)
+                {
+                    // a hillshade square: the raster pass's grid and pipeline, the DEM in GvDem (its slice in GvDraws)
+                    commandList.SetVertexBuffer(1, _drawIds!, itemIndex * sizeof(float), 0);
+                    Set(parameters, "GvStraight", 0f);
+                    Set(parameters, "GvGlOutline", 0f);
+                    Set(parameters, "GvExtrusion", 0f);
+                    Set(parameters, "GvRaster", 2f);
+                    Set(parameters, "GvRasterMix", new Vector2(1, hill.Opacity));
+                    Set(parameters, "GvHillShadow", hill.Shadow);
+                    Set(parameters, "GvHillHighlight", hill.Highlight);
+                    Set(parameters, "GvHillAccent", hill.Accent);
+                    Set(parameters, "GvHillLight", hill.Light);
+                    Set(parameters, "GvHillMethod", hill.Method);
+                    Set(parameters, "GvHillDemRect", hill.DemRect);
+                    Set(parameters, "GvHillDemSlice", hill.DemSlice);
+                    Set(parameters, "GvHillMultiply", hill.Multiply ? 1f : 0f);
+                    if (hill.Multiply && _multiplyPipeline is { } multiply) { commandList.SetPipelineState(multiply.CurrentState); pass = null; }
+                    long tApplyH = System.Diagnostics.Stopwatch.GetTimestamp();
+                    effect.Apply(graphicsContext);
+                    Set(parameters, "GvRaster", 0f);
+                    vectorApplied = false;
+                    long tDrawH = System.Diagnostics.Stopwatch.GetTimestamp();
+                    commandList.DrawIndexed(item.Count, item.Start, item.BaseVertex);
+                    Tally(0, tItem, tApplyH, tDrawH);
+                    ItemsDrawn++;
+                    continue;
+                }
                 if (item.Raster is { } raster)
                 {
                     // its own Apply: the textures are the draw's, not in GvDraws
@@ -757,7 +799,20 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         r.DepthStencilState = DepthStencilStates.DepthRead;
         r.RasterizerState = RasterizerStates.CullNone;
         r.PrimitiveType = PrimitiveType.TriangleList;
+        // a hillshade blended by multiplying (docs/DESIGN-HILLSHADE.md): src x dst + dst x src, the target's alpha kept
+        _multiplyPipeline = new MutablePipelineState(device);
+        var m = _multiplyPipeline.State;
+        m.SetDefaults();
+        m.InputElements = s.InputElements;
+        var blend = new BlendStateDescription(Blend.DestinationColor, Blend.SourceColor);
+        blend.RenderTarget0.AlphaSourceBlend = Blend.Zero;
+        blend.RenderTarget0.AlphaDestinationBlend = Blend.One;
+        m.BlendState = blend;
+        m.DepthStencilState = DepthStencilStates.DepthRead;
+        m.RasterizerState = RasterizerStates.CullNone;
+        m.PrimitiveType = PrimitiveType.TriangleList;
     }
+    MutablePipelineState? _multiplyPipeline;
 
     // fill-extrusion needs to write depth, and vvvv's forward renderer binds the scene's depth
     // READ-ONLY in the transparent stage (VLForwardRenderer.BindDepthAsResourceDuringTransparentRendering,

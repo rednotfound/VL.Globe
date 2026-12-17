@@ -1111,3 +1111,16 @@ enough to suspect the 260-character limit; it was not the cause, but a short `%T
 - **Driving an editor window without the user's mouse**: PostMessage WM_MOUSEMOVE/LBUTTONDOWN/UP and WM_CHAR to
   the Skia renderer's largest child window of MY vvvv works (VL.Skia turns them into notifications); the real
   cursor never moves. Modifier shortcuts (Ctrl+Shift+M) cannot be posted this way - they read the keyboard state.
+
+## 2026-12-17 — hillshade prototype: skirts shaded twice, and a boost from the wrong zoom
+
+Offscreen only (docs/DESIGN-HILLSHADE.md). Two failures before it looked right:
+- **Thin dark lines along every tile edge.** First guess, the half-pixel clip margin overlapping
+  neighbours: removed, the lines stayed. Then the DEM border: read DemPyramid.FillBorder, it is GL JS's
+  backfill, fine. What settled it was drawing the pass as a constant translucent red: the lines were the
+  pixels covered twice - the ground grid's skirts, walls under each edge that are invisible under an
+  opaque map. A translucent pass on that grid must leave its skirts flat (`GvRaster < 1.5` in VSMain).
+  Lesson: for an overlay artefact, draw a constant colour first; it separates coverage from shading.
+- **Far too dark** (96 % of pixels darker, none lighter): GL JS's below-z15 boost is taken from its DEM
+  tile's zoom, which matches the screen; ours is terrain's DEM two levels coarser, so the copied formula
+  boosted 1.5x more, and far tiles by up to 8x. Use the globe tile's zoom.

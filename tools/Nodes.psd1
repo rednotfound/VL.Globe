@@ -34,6 +34,7 @@
         'SetLayerOpacity'        = 'new\s+[\w\.]*SetLayerOpacityNode\('
         'Graticule'              = 'new\s+[\w\.]*GlobeGraticuleNode\('
         'TileCache'              = 'new\s+[\w\.]*GlobeTileCacheNode\('
+        'Hillshade'              = 'new\s+[\w\.]*HillshadeNode\('
         # Globe.Terrain (0.2)
         'Mapterhorn'             = 'new\s+[\w\.]*MapterhornNode\('
         'XyzTerrain'             = 'new\s+[\w\.]*XyzTerrainNode\('

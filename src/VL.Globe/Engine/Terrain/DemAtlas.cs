@@ -17,8 +17,9 @@ internal sealed class DemAtlas : IDisposable
     int _capacity = 128;
     readonly GraphicsDevice _device;
     Texture? _texture;
-    readonly Dictionary<TileKey, Slot> _slots = new();
-    TileKey?[] _bySlot = new TileKey?[128];
+    // by source and tile: terrain's DEM and a hillshade's own may both hold a tile of one key (DESIGN-HILLSHADE)
+    readonly Dictionary<(int pyramid, TileKey key), Slot> _slots = new();
+    (int pyramid, TileKey key)?[] _bySlot = new (int, TileKey)?[128];
     readonly ConcurrentQueue<(int slot, float[] heights)> _pending = new();
     readonly List<(Texture texture, int frame)> _retired = new();
 
@@ -49,14 +50,15 @@ internal sealed class DemAtlas : IDisposable
     public int SlotOf(DemTile tile, int frame)
     {
         _ = Texture;
-        if (!_slots.TryGetValue(tile.Key, out var slot))
+        var id = (tile.Pyramid, tile.Key);
+        if (!_slots.TryGetValue(id, out var slot))
         {
             int index = FreeSlot(frame);
             if (index < 0 && Grow(frame)) index = FreeSlot(frame);
             if (index < 0) return -1;
             if (_bySlot[index] is { } old) _slots.Remove(old);
-            _bySlot[index] = tile.Key;
-            _slots[tile.Key] = slot = new Slot { Index = index };
+            _bySlot[index] = id;
+            _slots[id] = slot = new Slot { Index = index };
         }
         slot.LastUsed = frame;
         _ = Texture;

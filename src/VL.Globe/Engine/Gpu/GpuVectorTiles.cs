@@ -18,7 +18,8 @@ namespace VL.Globe.Engine.Gpu;
 // the shown globe tiles need, their buckets built on worker threads and uploaded a few a frame, and
 // each frame's draw list for VectorRenderer - layer by layer in style order, tile by tile.
 /// <summary>A layer the GPU draws, in the Input's order: a style's vector tiles, or a raster tile layer at its opacity.</summary>
-internal readonly record struct GpuLayer(VectorTileService? Vector, GlobeTileSource? Raster = null, float Opacity = 1);
+internal readonly record struct GpuLayer(VectorTileService? Vector, GlobeTileSource? Raster = null, float Opacity = 1, HillshadePaint? Hillshade = null, GlobeTerrain? Shade = null,
+    IReadOnlyList<GpuLayer>? Middle = null);
 
 internal sealed class GpuVectorTiles : IDisposable
 {
@@ -255,6 +256,12 @@ internal sealed class GpuVectorTiles : IDisposable
         var servicesDone = new HashSet<VectorTileService>();
         foreach (var gpuLayer in input)
         {
+            if (gpuLayer.Hillshade is { } hillshade)
+            {
+                nearest ??= eye is null ? shown.ToList() : shown.OrderBy(g => TileSelector.DistanceToTile(g, eyeUnit)).ToList();
+                if (gpuLayer.Shade is { } shade && ShadeTiles(shade, nearest) is { } shadeTiles) AddHillshade(hillshade, shadeTiles, nearest);
+                continue;
+            }
             if (gpuLayer.Raster is { } rasterSource)
             {
                 nearest ??= eye is null ? shown.ToList() : shown.OrderBy(g => TileSelector.DistanceToTile(g, eyeUnit)).ToList();
@@ -373,8 +380,11 @@ internal sealed class GpuVectorTiles : IDisposable
             Lap(4);
             var ctx = new StyleContext { Zoom = zoom, GlobalState = doc.GlobalState };
             Matrix World(Built tile) => Matrix.Scaling(radius) * Matrix.Translation(TileGeometry.Translation(tile.Bucket.Centre, radius, eye));
+            // the Middle slot's layers: before the style's first road, building or label layer (DESIGN-HILLSHADE section 8)
+            bool underDone = gpuLayer.Middle is not { Count: > 0 };
             foreach (var layer in info.Layers)
             {
+                if (!underDone && IsRoadBuildingOrLabel(layer.Layer)) { AddMiddle(gpuLayer.Middle!); underDone = true; }
                 double layerAt = _timer.Elapsed.TotalMilliseconds;
                 try { AddToDrawList(layer); }
                 finally
@@ -382,6 +392,17 @@ internal sealed class GpuVectorTiles : IDisposable
                     double ms = _timer.Elapsed.TotalMilliseconds - layerAt;
                     if (ms > _slowLayerMs) { _slowLayerMs = ms; _slowLayer = layer.Layer.Id; }
                     Lap(layer.IsSymbol ? 5 : 6);
+                }
+            }
+            if (!underDone) AddMiddle(gpuLayer.Middle!);
+
+            void AddMiddle(IReadOnlyList<GpuLayer> under)
+            {
+                nearest ??= eye is null ? shown.ToList() : shown.OrderBy(g => TileSelector.DistanceToTile(g, eyeUnit)).ToList();
+                foreach (var u in under)
+                {
+                    if (u.Hillshade is { } h) { if (u.Shade is { } shade && ShadeTiles(shade, nearest) is { } st) AddHillshade(h, st, nearest); }
+                    else if (u.Raster is { } r) AddRaster(r, u.Opacity, nearest);
                 }
             }
 
@@ -465,6 +486,26 @@ internal sealed class GpuVectorTiles : IDisposable
                         VectorRenderer.Pass.Raster, 1 << ground.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Raster: draw, Key: ground));
             }
         }
+        // A hillshade layer (docs/DESIGN-HILLSHADE.md): each globe tile's grid - raised by the globe's terrain if it
+        // has one, as every ground layer - shaded in GlobeVector from the DEM of the layer's own Terrain
+        void AddHillshade(HillshadePaint paint, TerrainTiles shadeTiles, List<TileKey> squares)
+        {
+            if (paint.Opacity <= 0) return;
+            var basic = paint.Draw();
+            var whole = new Vector4(0, 0, 1, 1);   // exactly: translucent, an overlap is a dark seam
+            foreach (var square in squares)
+            {
+                var grid = Background(device, square);
+                if (grid.Vertices is null || !grid.ByLayer.TryGetValue(-1, out var ranges)) continue;
+                if (shadeTiles.For(square) is not { } dem) continue;
+                var draw = basic with { Dem = dem, DemRect = Rect(dem.Key, square) };
+                var w = WorldOf(grid);
+                var centre = grid.Bucket.Centre.ToVector3();
+                foreach (var r in ranges)
+                    result.Items.Add(new VectorRenderer.Item(grid.Vertices, grid.Indices!, r.Start, r.Count, w, centre, Vector4.One, 0, false, whole,
+                        VectorRenderer.Pass.Raster, 1 << square.Zoom, Geo: grid.Bucket.Geo, BaseVertex: r.BaseVertex, Key: square, Hillshade: draw));
+            }
+        }
         result.Dem = null;
         result.Ground = null;
         result.DemTables.Clear();
@@ -477,6 +518,22 @@ internal sealed class GpuVectorTiles : IDisposable
             result.Dem = _dem;
             RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell);
         }
+        // the hillshades' own DEM tiles into the same atlas, after terrain's: grown on the way, every slice is given again
+        if (result.Items.Exists(i => i.Hillshade is { Dem: not null }))
+        {
+            _dem ??= new DemAtlas(device);
+            result.Dem = _dem;
+            for (int round = 0; round < 4; round++)
+            {
+                int capacity = _dem.Capacity;
+                for (int i = 0; i < result.Items.Count; i++)
+                    if (result.Items[i].Hillshade is { Dem: { } dem } h)
+                        result.Items[i] = result.Items[i] with { Hillshade = h with { DemSlice = _dem.SlotOf(dem, _frame) } };
+                if (_dem.Capacity == capacity) break;
+                if (Terrain is { } again) RaiseOnTerrain(result.Items, again, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell);
+            }
+        }
+        DropShadeTiles();
         _renderer.Current = result;
         if (_frame % 30 == 0) Evict();
         Lap(7);
@@ -650,6 +707,16 @@ internal sealed class GpuVectorTiles : IDisposable
 
     // GL JS's choice: the floored zoom for the source's tile size (a 256-px globe tile at zoom z is
     // MapLibre's zoom z - 1), clamped to the source's range; overscaled beyond its maxzoom
+    // Where the Middle slot is in a vector style: before the first layer of roads, buildings or labels - Mapbox's bottom slot,
+    // "Above polygons (land, landuse, water, etc.)". By type (labels, 3D buildings) and by the source layers of the
+    // schemas in use: OpenMapTiles (transportation, building), Shortbread (streets..., buildings), Mapbox (road,
+    // building), Protomaps (roads, buildings). VersaTiles' rule, after the leading fills, stops at Liberty's
+    // park_outline (index 3) and the land fills after it hid the hillshade (probe, Hong Kong, 2026-12-17).
+    internal static bool IsRoadBuildingOrLabel(MapStyleDocument.Layer layer)
+        => layer.Type is "symbol" or "fill-extrusion"
+           || layer.SourceLayer is { } s && (s is "transportation" or "building" or "road" or "roads" or "buildings"
+                                             || s.StartsWith("street", StringComparison.Ordinal));
+
     internal static TileKey? VectorKey(VectorSource source, TileKey g) => VectorKey(source.MinZoom, source.MaxZoom, source.TileSize, g);
 
     internal static TileKey? VectorKey(int minZoom, int maxZoom, int tileSize, TileKey g)
@@ -725,7 +792,7 @@ internal sealed class GpuVectorTiles : IDisposable
                 continue;
             }
             // a vector tile (not a raster layer's square): its DEM table, one a tile a frame
-            if (it.Raster is null && tables is not null && !(it.Key.Zoom == 0 && it.Key.X == 0 && it.Key.Y == 0 && it.Tiles != 1))
+            if (it.Raster is null && it.Hillshade is null && tables is not null && !(it.Key.Zoom == 0 && it.Key.X == 0 && it.Key.Y == 0 && it.Tiles != 1))
             {
                 if (!tableOf.TryGetValue(it.Key, out int t))
                 {
@@ -838,5 +905,34 @@ internal sealed class GpuVectorTiles : IDisposable
         _backgrounds.Clear();
         foreach (var r in _rasters.Values) r.Dispose();
         _rasters.Clear();
+        foreach (var e in _shades.Values) e.tiles.Dispose();
+        _shades.Clear();
     }
+
+    // A hillshade's heights (docs/DESIGN-HILLSHADE.md): the globe's own terrain when the layer names the same source -
+    // one set of DEM tiles for both - else a TerrainTiles of the layer's, asked for the shown tiles once a frame and
+    // dropped a second after no layer names it. Off (its Terrain node's Enabled): nothing.
+    readonly Dictionary<GlobeTerrain, (TerrainTiles tiles, int frame)> _shades = new(ReferenceEqualityComparer.Instance);
+
+    TerrainTiles? ShadeTiles(GlobeTerrain source, List<TileKey> shown)
+    {
+        if (!source.Enabled) return null;
+        if (Terrain is { } own && ReferenceEquals(own.Source, source)) return own;
+        if (!_shades.TryGetValue(source, out var e)) e = (new TerrainTiles(source), -1);
+        if (e.frame != _frame) { e.tiles.Step(shown, _frame, RasterMaxRequests); e.frame = _frame; }
+        _shades[source] = e;
+        return e.tiles;
+    }
+
+    void DropShadeTiles()
+    {
+        foreach (var gone in _shades.Where(kv => _frame - kv.Value.frame > 60).Select(kv => kv.Key).ToList())
+        {
+            _shades[gone].tiles.Dispose();
+            _shades.Remove(gone);
+        }
+    }
+
+    /// <summary>The hillshades' own DEM requests not yet answered (not the globe's terrain's).</summary>
+    public int ShadeLoading => _shades.Values.Sum(e => e.tiles.Loading);
 }

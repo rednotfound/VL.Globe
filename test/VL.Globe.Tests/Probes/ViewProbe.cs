@@ -79,6 +79,22 @@ public class ViewProbe(ITestOutputHelper output)
         var layers = osm
             ? new List<GpuLayer> { new(null, TileSourceFactory.Create("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", "https://tile.openstreetmap.org/standard"), 1f) }
             : new List<GpuLayer> { new(service) };
+        // VLGLOBE_HILLSHADE=1: a hillshade layer over it (docs/DESIGN-HILLSHADE.md), on the terrain's source - or, with no
+        // terrain, Mapterhorn of its own on a smooth globe; _METHOD standard|basic|combined|igor, _INTENSITY 0-1, _ANCHOR map|viewport
+        if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE") == "1")
+        {
+            var paint = HillshadePaint.Default;
+            if (Enum.TryParse<HillshadeMethod>(Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_METHOD"), true, out var method)) paint = paint with { Method = method };
+            if (float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_INTENSITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var intensity)) paint = paint with { Exaggeration = intensity };
+            if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_ANCHOR") == "map") paint = paint with { AnchorViewport = false };
+            if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_BLEND") == "multiply") paint = paint with { Multiply = true };
+            var shade = terrain?.Source ?? GlobeTerrain.Mapterhorn();
+            shade.Enabled = true;
+            GpuLayer hill = new(null, null, 1f, paint, shade);
+            // _UNDER=1: inside the vector style, under its roads (the Middle slot), instead of over it
+            if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_UNDER") == "1" && !osm) layers[0] = layers[0] with { Middle = new[] { hill } };
+            else layers.Add(hill);
+        }
         using var gpu = new GpuVectorTiles();
         gpu.Terrain = terrain;
         // as GlobeNode.DemOfCell: a vector tile's cell takes the DEM of the globe tile it lies in (the probe's tiles are its globe tiles)
@@ -107,7 +123,7 @@ public class ViewProbe(ITestOutputHelper output)
             terrain?.Step(tiles, frame, 6);
             GpuFixtureRenderer.Locked(() => { gpu.Update(GpuFixtureRenderer.Device, tiles, wanted, layers, 1f, eye, zoom, frame, height); return 0; });
             int progress = gpu.TilesBuilt + (terrain?.Pyramid.Count ?? 0) * 1000 + gpu.RasterCounts.requests * 7;
-            bool settled = (osm || service.Document != null) && gpu.Building == 0 && gpu.RasterCounts.loading == 0 && (terrain?.Loading ?? 0) == 0;
+            bool settled = (osm || service.Document != null) && gpu.Building == 0 && gpu.RasterCounts.loading == 0 && (terrain?.Loading ?? 0) == 0 && gpu.ShadeLoading == 0;
             if (settled && progress == lastBuilt) still++; else still = 0;
             lastBuilt = progress;
             Thread.Sleep(100);

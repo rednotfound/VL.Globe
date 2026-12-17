@@ -136,14 +136,34 @@ public sealed partial class GlobeNode : IDisposable
     // compares by identity)
     string Attribution(GlobeLayer? input, GlobeTerrain? terrain)
     {
-        var joined = AttributionOf(input);
-        if (terrain is not null) joined = AttributionLayer.Join(new[] { joined, terrain.Attribution });
+        var joined = AttributionOf(input, terrain);
         if (joined != _attribution) _attribution = joined;
         return _attribution;
     }
 
-    internal static string AttributionOf(GlobeLayer? input)
-        => AttributionLayer.Join(input?.Leaves().Select(l => l.Raster is { } r ? r.Attribution : l.Vector is { } v ? v.Attribution : l.Attribution) ?? Enumerable.Empty<string?>());
+    // one list, then joined: a hillshade on the globe's own terrain credits the same source, once (joined in two steps
+    // the line read "© Mapterhorn | © Mapterhorn", seen in vvvv 2026-12-17)
+    // The GPU's layers in the Input's order. A layer in the Middle slot goes into the nearest vector style under it, before
+    // that style's first road, building or label (docs/DESIGN-HILLSHADE.md section 8); with no vector style under it, it
+    // draws where it stands.
+    internal static List<GpuLayer> GpuLayersOf(IEnumerable<GlobeLayer> layers)
+    {
+        var result = new List<GpuLayer>();
+        foreach (var l in layers)
+        {
+            if (l is not { Enabled: true } || l.Vector is null && l.Raster is null && !l.IsShading) continue;
+            var gpu = new GpuLayer(l.Vector, l.Raster, l.Opacity, l.Hillshade, l.Shade);
+            int below = l.Slot == LayerSlot.Middle && l.Vector is null ? result.FindLastIndex(g => g.Vector is not null) : -1;
+            if (below >= 0)
+                result[below] = result[below] with { Middle = (result[below].Middle ?? Array.Empty<GpuLayer>()).Append(gpu).ToList() };
+            else result.Add(gpu);
+        }
+        return result;
+    }
+
+    internal static string AttributionOf(GlobeLayer? input, GlobeTerrain? terrain = null)
+        => AttributionLayer.Join((input?.Leaves().Select(l => l.Raster is { } r ? r.Attribution : l.Vector is { } v ? v.Attribution : l.Attribution)
+            ?? Enumerable.Empty<string?>()).Append(terrain?.Attribution));
 
     /// <param name="input">What to draw on the surface: a layer from OpenStreetMap, XyzTiles, VectorTiles, FeatureLayer or Geometry, or several from Group.</param>
     /// <param name="terrain">The heights the surface is raised by, from Terrain. Unconnected: a smooth sphere.</param>
@@ -342,10 +362,7 @@ public sealed partial class GlobeNode : IDisposable
         // The GPU's layers, in the Input's order: vector tiles and raster layers (ROADMAP 6c). They follow the
         // wanted tiles, not the ones shown: the wanted set covers the view at the right zoom even while the
         // globe's tiles are being built.
-        var gpuLayers = enabled && layers is not null
-            ? layers.Where(l => l is { Enabled: true } && (l.Vector is not null || l.Raster is not null))
-                .Select(l => new GpuLayer(l.Vector, l.Raster, l.Opacity)).ToList()
-            : new List<GpuLayer>();
+        var gpuLayers = enabled && layers is not null ? GpuLayersOf(layers) : new List<GpuLayer>();
         bool gpuVectors = gpuLayers.Any(l => l.Vector is not null);
         _gpu.RasterFade = fade;
         _gpu.RasterMaxRequests = Math.Max(1, maxRequestsInFlight);

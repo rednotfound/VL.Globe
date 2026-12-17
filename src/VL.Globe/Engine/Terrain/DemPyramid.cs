@@ -56,6 +56,8 @@ internal sealed class DemTile
     /// <summary>Grows whenever a border is filled from a neighbour: the GPU copy is stale then.</summary>
     public int Version;
     public int LastUsed;
+    /// <summary>The pyramid it belongs to: the DEM atlas holds tiles of several sources (terrain's, a hillshade's own).</summary>
+    public int Pyramid;
 }
 
 /// <summary>The DEM tiles delivered so far, all as 256-px tiles: a 512-px source tile at z is four at z + 1.</summary>
@@ -65,6 +67,9 @@ internal sealed class DemTile
 internal sealed class DemPyramid
 {
     readonly Dictionary<TileKey, DemTile> _tiles = new();
+    static int _made;
+    // tells this pyramid's tiles from another source's of the same key in the DEM atlas
+    readonly int _id = System.Threading.Interlocked.Increment(ref _made);
 
     public int Count => _tiles.Count;
     public IEnumerable<DemTile> Tiles => _tiles.Values;
@@ -94,7 +99,7 @@ internal sealed class DemPyramid
             for (int qx = 0; qx < parts; qx++)
             {
                 var key = new TileKey(source.Zoom + levels, source.X * parts + qx, source.Y * parts + qy);
-                var tile = new DemTile { Key = key, Heights = new float[DemTile.Stride * DemTile.Stride] };
+                var tile = new DemTile { Key = key, Heights = new float[DemTile.Stride * DemTile.Stride], Pyramid = _id };
                 float min = float.MaxValue, max = float.MinValue;
                 int span = size / parts;
                 for (int j = 0; j < DemTile.Size; j++)

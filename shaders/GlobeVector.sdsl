@@ -62,6 +62,15 @@ shader GlobeVector : ShaderBase
         stage float4 GvRasterOwnRect;   // the square in its own image, u0 v0 u1 v1
         stage float4 GvRasterOtherRect; // ... in the image it fades from
         stage float2 GvRasterMix;       // x: the own image's weight (GL JS's u_fade_t); y: the layer's opacity
+        // hillshade (GvRaster 2, docs/DESIGN-HILLSHADE.md): MapLibre's hillshade layer from terrain's DEM, colours premultiplied
+        stage float4 GvHillShadow;
+        stage float4 GvHillHighlight;
+        stage float4 GvHillAccent;
+        stage float4 GvHillLight;       // x: hillshade-exaggeration (intensity); y: direction, radians from north clockwise; z: altitude, radians; w 1: anchored to the viewport
+        stage float GvHillMethod;       // 0 standard, 1 combined, 2 igor, 4 basic (MapLibre's numbers)
+        stage float4 GvHillDemRect;     // the hillshade's own DEM tile (its Terrain, not necessarily the globe's): the square in it, u0 v0 u1 v1
+        stage float GvHillDemSlice;     // its slice in GvDem; -1: none yet, nothing drawn
+        stage float GvHillMultiply;     // 1: blended by multiplying the map's own colours (2 x src x dst), not painted over them
     }
 
     // a raster layer's images: sRGB textures with their mips (TileTextures), clamped at the edge - wrapping
@@ -235,6 +244,95 @@ shader GlobeVector : ShaderBase
                               : hd + (hc - hd) * (1 - f.x) + (hb - hd) * (1 - f.y);
     }
 
+    // Hillshade (docs/DESIGN-HILLSHADE.md): MapLibre GL JS's hillshade layer (hillshade_prepare / hillshade.fragment.glsl)
+    // on the DEM terrain already holds. The slope is GL JS's: a Sobel kernel over the DEM's pixels, divided by 8 pixel
+    // sizes in true metres (its cos(latitude) correction), boosted below zoom 15 as its prepare pass does. GL JS's zoom
+    // there is its DEM tile's, which matches the screen's; ours is terrain's DEM, two levels coarser, so the zoom is the
+    // globe tile's, as GL JS's (one below ours): the same boost at the same view. x east, y north, metres per metre.
+    // a height of the hillshade's DEM tile, metres, bilinear between pixel centres (Elevation's arithmetic)
+    float HillDem(float2 uv)
+    {
+        float2 f = clamp(lerp(GvHillDemRect.xy, GvHillDemRect.zw, uv) * 256 + 0.5, 0, 257);
+        int2 p = min(int2(floor(f)), 256);
+        float2 a = f - p;
+        int slice = (int)GvHillDemSlice;
+        float h00 = GvDem.Load(int4(p.x, p.y, slice, 0)), h10 = GvDem.Load(int4(p.x + 1, p.y, slice, 0));
+        float h01 = GvDem.Load(int4(p.x, p.y + 1, slice, 0)), h11 = GvDem.Load(int4(p.x + 1, p.y + 1, slice, 0));
+        return lerp(lerp(h00, h10, a.x), lerp(h01, h11, a.x), a.y);
+    }
+
+    float2 HillSlope(GvDraw dr, float2 uv)
+    {
+        float tiles = dr.Misc.y;
+        float demWidth = GvHillDemRect.z - GvHillDemRect.x;   // the globe tile's width in its DEM tile
+        float s = 1.0 / (256 * demWidth);                 // a DEM pixel in the tile's uv
+        float demTiles = tiles * demWidth;                // 2^(the DEM tile's level)
+        float mercY = dr.Misc.x + (0.5 - uv.y) * 6.283185307 / tiles;
+        float pixel = 40075016.686 / (256 * demTiles) / cosh(mercY);   // true metres a DEM pixel at this latitude
+        float a = HillDem(uv + float2(-s, -s)), b = HillDem(uv + float2(0, -s)), c = HillDem(uv + float2(s, -s));
+        float d = HillDem(uv + float2(-s, 0)), f = HillDem(uv + float2(s, 0));
+        float g = HillDem(uv + float2(-s, s)), h = HillDem(uv + float2(0, s)), i = HillDem(uv + float2(s, s));
+        // metres as they are: terrain's exaggeration raises the ground, the hillshade has its own Intensity
+        float2 slope = float2((c + f + f + i) - (a + d + d + g), (a + b + b + c) - (g + h + h + i)) / (8 * pixel);
+        float zoom = log2(tiles) - 1;
+        float factor = zoom < 2 ? 0.4 : zoom < 4.5 ? 0.35 : 0.3;
+        return zoom < 15 ? slope * exp2((15 - zoom) * factor) : slope;
+    }
+
+    float4 Hillshade(GvDraw dr, float2 uv)
+    {
+        if (GvHillDemSlice < 0) return float4(0, 0, 0, 0);
+        float2 slope = HillSlope(dr, uv);
+        float azimuth = GvHillLight.y;
+        if (GvHillLight.w > 0.5)
+        {
+            // anchored to the viewport: 0 is the top of the screen - the screen's up, laid on the ground at the tile's centre
+            float3 up = normalize(dr.CentreHalfWidth.xyz);
+            float3 east = normalize(float3(up.z, 0, -up.x));
+            float3 north = cross(up, east);
+            float2 screenUp = float2(mul(float4(east, 0), dr.WorldView).y, mul(float4(north, 0), dr.WorldView).y);
+            if (dot(screenUp, screenUp) > 1e-12) azimuth += atan2(screenUp.x, screenUp.y);
+        }
+        float2 toLight = float2(sin(azimuth), cos(azimuth));   // east, north: where the light comes from
+        float intensity = GvHillLight.x;
+        float len = length(slope);
+        if (GvHillMethod < 0.5)
+        {
+            // standard: GL JS's legacy method. shade 1 on a slope facing the light, 0 facing away, by the angle between
+            float slopeAngle = atan(0.625 * len);
+            float base = 1.875 - intensity * 1.75;
+            float maxValue = 0.5 * 3.141592654;
+            float scaled = abs(intensity - 0.5) > 1e-6 ? ((pow(base, slopeAngle) - 1) / (pow(base, maxValue) - 1)) * maxValue : slopeAngle;
+            float accent = cos(scaled);
+            float strength = saturate(intensity * 2);
+            float4 accentColor = (1 - accent) * GvHillAccent * strength;
+            float facing = len > 0 ? dot(-slope / len, toLight) : 0;
+            float shade = 1 - acos(clamp(facing, -1, 1)) / 3.141592654;
+            float4 shadeColor = lerp(GvHillShadow, GvHillHighlight, shade) * sin(scaled) * strength;
+            return accentColor * (1 - shadeColor.a) + shadeColor;
+        }
+        // basic, combined, igor: GDAL's, with the light's altitude; slope times intensity x 2 as GL JS
+        slope *= intensity * 2;
+        len *= intensity * 2;
+        float cosAlt = cos(GvHillLight.z), sinAlt = sin(GvHillLight.z);
+        float cang = (sinAlt + cosAlt * dot(-slope, toLight)) / sqrt(1 + len * len);   // the surface's normal . the light
+        if (GvHillMethod > 3.5)
+        {
+            float shade = saturate(cang);
+            return shade > 0.5 ? GvHillHighlight * (2 * shade - 1) : GvHillShadow * (1 - 2 * shade);
+        }
+        float steep = atan(len);
+        if (GvHillMethod > 1.5)
+        {
+            // igor: by slope and by how far the slope faces away, no light's altitude
+            float facing = len > 0 ? dot(-slope / len, toLight) : 0;
+            float away = acos(clamp(facing, -1, 1)) / 3.141592654;
+            return (GvHillShadow * away + GvHillHighlight * (1 - away)) * steep * 2 / 3.141592654;
+        }
+        float angle = clamp(acos(clamp(cang, -1, 1)), 0, 0.5 * 3.141592654);
+        return GvHillShadow * (angle * steep * 4 / 9.869604401) + GvHillHighlight * ((0.5 * 3.141592654 - angle) * steep * 4 / 9.869604401);
+    }
+
     // A row of the background's pole cap (VectorBucket Background, as TileGeometry.CapRows for the
     // globe's tiles - MapLibre GL JS extends the edge rows of tiles to the poles): the Mercator edge
     // point at this u, moved towards the pole by the cap's fraction of the latitude left
@@ -298,7 +396,9 @@ shader GlobeVector : ShaderBase
                 max(Elevation(dr, uvIn + toCentroid * 0.33), Elevation(dr, uvIn + toCentroid * 0.67)));
             elevation = streams.GvEdgeIn.y <= 0 ? elevation - 2 : max(elevation, atCentroid);
         }
-        if (skirt) elevation -= dr.DemInfo.z;
+        // not under a hillshade (GvRaster 2): translucent, its skirts shaded every tile edge a second time - a thin dark line
+        // along each (docs/DESIGN-HILLSHADE.md); left at the edge they have no area, and the opaque ground closes the cracks
+        if (skirt && GvRaster < 1.5) elevation -= dr.DemInfo.z;
         float3 position = Relative(dr, uvIn, (GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0) + elevation);
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;
         // a pole cap's row: GvExtrude.z is a building's way to its centroid instead, so zeroed there (multiplied: a
@@ -436,6 +536,9 @@ shader GlobeVector : ShaderBase
         // its own samples stayed empty: under terrain the ground's grid showed as dark dashed lines (the user,
         // Chongqing, 2026-11-29; the margin past the square that hid it had become the skirt)
         float2 margin = dr.DemInfo.y != 0 ? 0.5 * fwidth(uv) : float2(0, 0);   // under terrain only: GL JS clips exactly (the render tests)
+        // a hillshade is translucent: two squares overlapping by the margin shaded their seam twice, a dark line along every
+        // tile edge (docs/DESIGN-HILLSHADE.md). Clipped exactly: a pixel on the seam keeps at most a sample unshaded
+        if (GvRaster > 1.5) margin = float2(0, 0);
         if (!cap && (uv.x < GvClip.x - margin.x || uv.x > GvClip.z + margin.x || (uv.y < GvClip.y - margin.y && !northRow) || (uv.y > GvClip.w + margin.y && !southRow))) discard;
         // a building's wall seen from behind (VSMain's GvFacing, linear across the wall): not drawn, except casting shadows
         if (GvCull > 0.5 && GvExtrusion > 0.5 && streams.GvFacing < 0) discard;
@@ -482,7 +585,15 @@ shader GlobeVector : ShaderBase
         // A raster layer: its image, mixed with the one it fades from, premultiplied - the images are sRGB
         // textures, so sampled linear (vvvv); the render tests' sRGB pipeline gets sRGB back. GvRaster is
         // the draw's, the same for every pixel: no divergent gradients for the samples. (No return: Stride's PSMain returns its streams.)
-        if (GvRaster > 0.5)
+        if (GvRaster > 1.5)
+        {
+            // a hillshade layer's square: premultiplied, as GL JS's, at the layer's opacity
+            float4 shade = Hillshade(dr, saturate(uv)) * GvRasterMix.y;
+            // multiply: the shade laid over a neutral grey, then that grey scales the map (0.5 leaves it as it is) -
+            // shadows darken and highlights brighten the map's own colours instead of covering them in black and white
+            streams.ColorTarget = GvHillMultiply > 0.5 ? float4(shade.rgb + 0.5 * (1 - shade.a), 1) : shade;
+        }
+        else if (GvRaster > 0.5)
         {
             float2 st = saturate(uv);
             float4 own = GvRasterOwn.Sample(GvRasterSampler, lerp(GvRasterOwnRect.xy, GvRasterOwnRect.zw, st));

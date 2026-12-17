@@ -13,6 +13,16 @@ Next candidates for the style editor (docs/DESIGN-STYLE-EDITOR.md): a node per d
 red), text size and halo, reordering layers - none asked yet. VectorTiles Opacity and the plain style's look were
 left open in DESIGN-NODES-2.
 
+**Hillshade, 2026-12-17** (branch `design/hillshade`, docs/DESIGN-HILLSHADE.md; part of 0.2 step 4): the user found terrain
+under OpenStreetMap "特别平". A prototype of MapLibre's hillshade layer on terrain's DEM, drawn offscreen at the Matterhorn and
+in Hong Kong. The user chose B the same day: `Hillshade [Globe.Layers]` with a Terrain input of its own (the window's
+Mapterhorn shares its tiles; alone it shades a smooth globe), help `Terrain\HowTo Shade the relief`, seen in vvvv by me
+(0 errors). Waiting on the user: their look in vvvv, and the blend - MapLibre's "over" or a Multiply that keeps the map
+readable (DESIGN-HILLSHADE section 4): `Blend Mode` pin built, Normal by default. Over a VectorTiles style its `Slot`
+Middle draws it inside the style, under the roads, buildings and labels (section 8, Mapbox's slot; the first try, an
+`Under Roads` pin on VectorTiles, had no precedent and was dropped). Help `Terrain\HowTo Shade the relief under the roads`.
+Next: a style's own `hillshade` layer (its `raster-dem` source).
+
 **Style editor, step 1, 2026-12-17** (merged into `main`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 built the same day: the Style Editor window (Ctrl+Shift+M) edits the style file of the selected `MapLibreStyle (File)`; the Set... nodes stay for changes while a patch runs. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
 
 **Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3

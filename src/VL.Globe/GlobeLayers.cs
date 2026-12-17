@@ -61,9 +61,18 @@ public sealed class GlobeLayer
     internal string Attribution = "";
     // a VectorTiles layer: a MapLibre style, drawn by the GPU (Engine/Gpu/GpuVectorTiles)
     internal Engine.VectorTiles.VectorTileService? Vector;
+    // a Hillshade layer (docs/DESIGN-HILLSHADE.md): its look, and the terrain whose heights it shades
+    internal Engine.Gpu.HillshadePaint? Hillshade;
+    internal GlobeTerrain? Shade;
+    // where the layer goes: Top, over everything under it in the Input; Middle, inside the nearest VectorTiles style
+    // under it, over its land, under its roads, buildings and labels (Mapbox's slot; docs/DESIGN-HILLSHADE.md section 8)
+    internal LayerSlot Slot = LayerSlot.Top;
 
     /// <summary>True when the layer has something to drape.</summary>
-    internal bool HasContent => Raster is not null || Vector is { Document: not null } || Geometries.Count > 0;
+    internal bool HasContent => Raster is not null || Vector is { Document: not null } || Geometries.Count > 0 || IsShading;
+
+    /// <summary>A hillshade with a terrain switched on.</summary>
+    internal bool IsShading => Hillshade is not null && Shade is { Enabled: true };
 
     // Content, not identity: FromWKT and the collection nodes build new objects every frame, and the
     // tiles redraw their overlays only when this changes.
