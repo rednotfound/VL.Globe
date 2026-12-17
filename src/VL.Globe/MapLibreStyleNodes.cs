@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using VL.Core.Import;
 using VLPath = VL.Lib.IO.Path;
 
@@ -13,12 +14,29 @@ namespace VL.Globe;
 /// <summary>A MapLibre style, from MapLibreStyle (URL) or MapLibreStyle (File), for VectorTiles.</summary>
 public sealed class MapLibreStyle
 {
-    internal MapLibreStyle(string source) => Source = source;
+    internal MapLibreStyle(string source) : this(source, Array.Empty<Engine.VectorTiles.StyleEdit>(), null) { }
+
+    MapLibreStyle(string source, System.Collections.Generic.IReadOnlyList<Engine.VectorTiles.StyleEdit> edits, MapLibreStyle? read)
+    {
+        Source = source;
+        Edits = edits;
+        Read = read ?? this;
+    }
+
+    // the value its reader made: styles of one Read differ only by their edits, and share the fetched JSON
+    // (a Read again is a new value and must load the file again - the Maputnik loop)
+    internal MapLibreStyle Read { get; }
 
     /// <summary>The style's URL, or the full path of its file.</summary>
     internal string Source { get; }
 
-    public override string ToString() => Source;
+    // the Set... nodes' changes, applied in order where the style is loaded (2026-12-17); never changed once made
+    internal System.Collections.Generic.IReadOnlyList<Engine.VectorTiles.StyleEdit> Edits { get; }
+
+    /// <summary>This style with one more change.</summary>
+    internal MapLibreStyle With(Engine.VectorTiles.StyleEdit edit) => new(Source, Edits.Append(edit).ToArray(), Read);
+
+    public override string ToString() => Edits.Count == 0 ? Source : $"{Source} + {Edits.Count} changes";
 }
 
 /// <summary>A MapLibre style on the web, for VectorTiles.</summary>
@@ -37,6 +55,18 @@ public sealed class MapLibreStyleUrlNode
         if (_style?.Source != url) _style = new MapLibreStyle(url);
         return _style;
     }
+}
+
+/// <summary>VectorTiles' own style: OpenFreeMap's Liberty, the OpenStreetMap look, built into VL.Globe.</summary>
+/// <remarks>What VectorTiles draws with no Style; take it here to change its layers with the Set... nodes.</remarks>
+// 2026-12-17: the default style as a value, so SetLayerVisible and the others can start from it
+[ProcessNode(Name = "MapLibreStyle (Default)", Category = "Globe.Styles")]
+public sealed class MapLibreStyleDefaultNode
+{
+    static readonly MapLibreStyle Liberty = new(Engine.VectorTiles.VectorTilesStyles.DefaultStyleName);
+
+    [return: Pin(Name = "Output")]
+    public MapLibreStyle Update() => Liberty;
 }
 
 /// <summary>A MapLibre style in a .json file, for VectorTiles.</summary>

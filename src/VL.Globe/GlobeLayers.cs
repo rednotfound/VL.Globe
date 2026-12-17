@@ -274,6 +274,9 @@ public sealed class GlobeVectorTilesNode : IDisposable
     readonly NodeWarning _warning;
     readonly Microsoft.Extensions.Logging.ILogger? _logger;
     Engine.VectorTiles.VectorTileService? _service;
+    // the service drawn until _service's style has loaded: changing a style (a Set... node) does not blank the layer
+    Engine.VectorTiles.VectorTileService? _previous;
+    MapLibreStyle? _loadedRead;   // the reader's value behind the style _service loads
     (string Url, MapLibreStyle? Style, GlobeVectorStyle? Plain, string Cache) _key = ("\0", null, null, "");
     int _loggedVersion = -1;
     // the default style is checked against the first tiles: none of its source layers in them = another schema
@@ -328,8 +331,13 @@ public sealed class GlobeVectorTilesNode : IDisposable
             Rebuild(url, null, Engine.VectorTiles.VectorTilesStyles.Plain, cache);
         }
         if (enabled) _service!.Start();
+        if (_previous is not null && (_service!.Document is not null || _service.Error.Length > 0 || !enabled))
+        {
+            _previous.Dispose();
+            _previous = null;
+        }
         _layer.Set(null, null, enabled, name);
-        _layer.Vector = _service;
+        _layer.Vector = _previous ?? _service;
         attribution = _service!.Attribution;
         // what the style draws and skips, once it has come: for the log, not an output
         if (_logger is not null && _service.Document is { } doc && _service.Version != _loggedVersion)
@@ -343,19 +351,29 @@ public sealed class GlobeVectorTilesNode : IDisposable
 
     void Rebuild(string url, MapLibreStyle? style, GlobeVectorStyle? plain, GlobeTileCache cache)
     {
-        _service?.Dispose();
+        var old = _service;
+        // the same style changed by a Set... node: draw the old one meanwhile, and take its JSON instead of a fetch
+        var sameSource = style is not null && old is { Document: not null } && ReferenceEquals(_loadedRead, style.Read);
+        if (sameSource) { _previous?.Dispose(); _previous = old; }
+        else { old?.Dispose(); _previous?.Dispose(); _previous = null; }
         _loggedVersion = -1;
         var source = url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource;
         _service = style is not null
-            ? new Engine.VectorTiles.VectorTileService(style.Source, cache) { SourceOverride = url.Length > 0 ? url : null }
+            ? new Engine.VectorTiles.VectorTileService(style.Read.Source, cache)
+                {
+                    SourceOverride = url.Length > 0 ? url : null, Edits = style.Edits,
+                    Prefetched = sameSource ? old!.RawStyle
+                        : style.Read.Source == Engine.VectorTiles.VectorTilesStyles.DefaultStyleName ? Engine.VectorTiles.VectorTilesStyles.DefaultStyle() : null,
+                }
             : plain is not null
                 ? new Engine.VectorTiles.VectorTileService("tiles:" + source, Engine.VectorTiles.VectorTilesStyles.PlainStyle(source, plain), cache)
                 : new Engine.VectorTiles.VectorTileService(Engine.VectorTiles.VectorTilesStyles.DefaultStyleName, Engine.VectorTiles.VectorTilesStyles.DefaultStyle(), cache)
                     { SourceOverride = url.Length > 0 ? url : null };
+        _loadedRead = style?.Read;
     }
 
     // tests: whether the node fell back from the default style to plain colours
     internal bool FellBack => _fellBack;
 
-    public void Dispose() { _service?.Dispose(); _warning.Dispose(); }
+    public void Dispose() { _service?.Dispose(); _previous?.Dispose(); _warning.Dispose(); }
 }

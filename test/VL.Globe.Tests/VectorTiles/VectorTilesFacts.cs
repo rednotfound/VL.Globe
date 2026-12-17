@@ -88,6 +88,7 @@ public class VectorTilesFacts
     [Fact]
     public void ReadGivesANewStyleThatVectorTilesReadsAgain()
     {
+        static bool Sleep() { Thread.Sleep(20); return true; }
         // the Maputnik loop: the style is a file, edited and saved beside vvvv, read again on Read
         var file = Path.Combine(Path.GetTempPath(), $"vlglobe-reload-{Environment.ProcessId}.json");
         string Style(string colour) => $$"""{ "version": 8, "sources": {}, "layers": [ { "id": "bg", "type": "background", "paint": { "background-color": "{{colour}}" } } ] }""";
@@ -114,7 +115,10 @@ public class VectorTilesFacts
             var again = reader.Update(path, read: true);
             Assert.NotSame(style, again);
             Assert.Same(again, reader.Update(path, read: true));    // a held Read reads once
-            layer = node.Update(out _, out _, out _, style: again, enabled: true);
+            // the old style is drawn until the new one has loaded (2026-12-17: a changed style does not blank the layer)
+            var until = DateTime.UtcNow.AddSeconds(10);
+            do layer = node.Update(out _, out _, out _, style: again, enabled: true);
+            while (Colour(layer.Vector!) != "#00ff00" && DateTime.UtcNow < until && Sleep());
             Assert.Equal("#00ff00", Colour(layer.Vector!));
         }
         finally { File.Delete(file); }

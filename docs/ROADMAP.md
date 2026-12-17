@@ -4,7 +4,9 @@ Written 2026-11-09 at the end of the session that built the package. Revised 202
 camera-relative session. **Re-planned 2026-11-21 around releases**, from the research in
 [RESEARCH-0.1.md](RESEARCH-0.1.md) and two decisions by the user (below).
 
-**Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Not merged.
+**Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
+
+**Style editor, step 1, 2026-12-17** (branch `feature/style-layer`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 (a window listing the layers) next. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
 
 **Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3
 done and merged into `main`, step 4 open; the working version `0.1.1-alpha` moved to **vvvv gamma 8.0** the same

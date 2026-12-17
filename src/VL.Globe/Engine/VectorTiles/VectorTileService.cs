@@ -74,6 +74,16 @@ internal sealed class VectorTileService : IDisposable
     // user's own tiles of the same schema, as ol-mapbox-style's applyStyle(layer, style) on a layer's own source.
     internal string? SourceOverride { get; init; }
 
+    /// <summary>Changes to the style's layers (the Set... nodes), applied after the source override.</summary>
+    internal IReadOnlyList<StyleEdit> Edits { get; init; } = Array.Empty<StyleEdit>();
+
+    /// <summary>The style's JSON as another service already fetched it: a changed style is not fetched again.</summary>
+    internal byte[]? Prefetched { get; init; }
+
+    /// <summary>The style's JSON as fetched, before the override and the edits; null until it has come.</summary>
+    internal byte[]? RawStyle => _raw;
+    volatile byte[]? _raw;
+
     public string StyleUrl { get; }
 
     /// <summary>The parsed style, once it has come; null before.</summary>
@@ -124,8 +134,10 @@ internal sealed class VectorTileService : IDisposable
     {
         try
         {
-            var bytes = _inline ?? await GetAsync(StyleUrl).ConfigureAwait(false) ?? throw new IOException($"no style at {StyleUrl}");
+            var bytes = _inline ?? Prefetched ?? await GetAsync(StyleUrl).ConfigureAwait(false) ?? throw new IOException($"no style at {StyleUrl}");
+            _raw = bytes;
             if (SourceOverride is { Length: > 0 } over) bytes = VectorTilesStyles.ReplaceVectorSources(bytes, over);
+            bytes = StyleEdits.Apply(bytes, Edits);
             using var json = JsonDocument.Parse(bytes);
             var root = json.RootElement;
             // every vector source's TileJSON, before the parse that needs them

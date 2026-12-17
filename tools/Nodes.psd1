@@ -27,6 +27,11 @@
         'VectorTiles'            = 'new\s+[\w\.]*GlobeVectorTilesNode\('
         'Group'                  = 'new\s+[\w\.]*GlobeGroupNode\('
         'Group (Spectral)'       = 'new\s+[\w\.]*GlobeGroupSpectralNode\('
+        'MapLibreStyle (Default)' = 'new\s+[\w\.]*MapLibreStyleDefaultNode\('
+        'SetLayerVisible'        = 'new\s+[\w\.]*SetLayerVisibleNode\('
+        'SetLayerColor'          = 'new\s+[\w\.]*SetLayerColorNode\('
+        'SetLayerWidth'          = 'new\s+[\w\.]*SetLayerWidthNode\('
+        'SetLayerOpacity'        = 'new\s+[\w\.]*SetLayerOpacityNode\('
         'Graticule'              = 'new\s+[\w\.]*GlobeGraticuleNode\('
         'TileCache'              = 'new\s+[\w\.]*GlobeTileCacheNode\('
         # Globe.Terrain (0.2)
