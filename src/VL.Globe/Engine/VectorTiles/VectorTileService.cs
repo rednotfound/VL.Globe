@@ -49,6 +49,8 @@ internal sealed class VectorTileService : IDisposable
     volatile MapStyleDocument? _document;
     volatile string _styleStatus = "off - switch Enabled on to fetch";
     volatile string _lastError = "";
+    long _lastErrorAt;
+    volatile string _styleError = "";
 
     // null: nothing is kept on disk (a TileCache switched off)
     readonly string? _cacheRoot = DefaultCacheRoot;
@@ -63,9 +65,14 @@ internal sealed class VectorTileService : IDisposable
         CacheAge = (cache ?? GlobeTileCache.Default).MaxAge;
     }
 
-    /// <summary>A style given as its JSON, not fetched (GeometryStyle: shapes drawn by the GPU).</summary>
-    internal VectorTileService(string name, byte[] styleJson) { StyleUrl = name; _inline = styleJson; }
+    /// <summary>A style given as its JSON, not fetched (GeometryStyle: shapes drawn by the GPU; VectorTiles with no style).</summary>
+    internal VectorTileService(string name, byte[] styleJson, GlobeTileCache? cache = null) : this(name, cache) { _inline = styleJson; }
     readonly byte[]? _inline;
+
+    // VectorTiles' URL with a style (2026-12-17, docs/DESIGN-NODES-2.md): every vector source of the style is
+    // replaced by this one - a TileJSON's address, or a {z}/{x}/{y} template - so a style is drawn from the
+    // user's own tiles of the same schema, as ol-mapbox-style's applyStyle(layer, style) on a layer's own source.
+    internal string? SourceOverride { get; init; }
 
     public string StyleUrl { get; }
 
@@ -80,6 +87,17 @@ internal sealed class VectorTileService : IDisposable
 
     /// <summary>The credits the style's sources require, as plain text.</summary>
     public string Attribution { get; private set; } = "";
+
+    /// <summary>The style's failure, or a tile's in the last 10 seconds; empty when none. One short fact, for Error Message.</summary>
+    public string Error
+    {
+        get
+        {
+            if (_styleError.Length > 0) return _styleError;
+            var at = Interlocked.Read(ref _lastErrorAt);
+            return at != 0 && Environment.TickCount64 - at < 10_000 ? $"tiles failed: {_lastError}" : "";
+        }
+    }
 
     public string Status
     {
@@ -107,6 +125,7 @@ internal sealed class VectorTileService : IDisposable
         try
         {
             var bytes = _inline ?? await GetAsync(StyleUrl).ConfigureAwait(false) ?? throw new IOException($"no style at {StyleUrl}");
+            if (SourceOverride is { Length: > 0 } over) bytes = VectorTilesStyles.ReplaceVectorSources(bytes, over);
             using var json = JsonDocument.Parse(bytes);
             var root = json.RootElement;
             // every vector source's TileJSON, before the parse that needs them
@@ -130,6 +149,7 @@ internal sealed class VectorTileService : IDisposable
         catch (Exception e) when (e is not OperationCanceledException || !_cancel.IsCancellationRequested)
         {
             _styleStatus = $"the style failed: {e.Message}";
+            _styleError = $"style not loaded: {e.Message}";
         }
     }
 
@@ -202,6 +222,7 @@ internal sealed class VectorTileService : IDisposable
                 {
                     _failed[url] = true;
                     _lastError = e.Message;
+                    Interlocked.Exchange(ref _lastErrorAt, Environment.TickCount64);
                 }
                 finally
                 {

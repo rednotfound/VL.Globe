@@ -86,7 +86,7 @@ internal sealed class TerrainTiles : IDisposable
             else
             {
                 _failed.Add(key);
-                if (job.Exception is { } x) LastError = $"{key}: {x.InnerException?.GetType().Name} {x.InnerException?.Message}";
+                if (job.Exception is { } x) { LastError = $"{key}: {x.InnerException?.GetType().Name} {x.InnerException?.Message}"; _source.Errors.Report($"terrain failed: {x.InnerException?.Message}"); }
             }
         }
         // the source tiles under the wanted DEM tiles, coarse first

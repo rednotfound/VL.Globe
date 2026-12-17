@@ -16,7 +16,7 @@ convention only — the tile disk-cache folders and the `Enabled`-off consent ru
 
 Dependencies: VL.Stride (ships with vvvv 8.0 → Stride 4.3), BruTile 5.0.6 (**pinned to
 VL.Mapsui's version**: both load into one vvvv process and NuGet unifies to one BruTile),
-NetTopologySuite 2.6.0 (for `ToGlobe (Coordinate)`), VL.NetTopologySuite. net10.0. Developed and verified on
+NetTopologySuite 2.6.0 (a place on the earth is one `Coordinate` on every pin, X longitude, Y latitude), VL.NetTopologySuite. net10.0. Developed and verified on
 **vvvv gamma 8.0** since 2026-12-13 (VL 2026.8.0; the move needed no change to the C# but one obsolete call, and
 none to the shaders - NOTES.md 2026-12-13); `tools\Find-Vvvv.ps1` takes 8.x only. 0.1.0-alpha, on nuget.org, was
 built for vvvv 7.4 (net8.0, Stride 4.2.1) and is the last version for it.
@@ -37,11 +37,11 @@ built for vvvv 7.4 (net8.0, Stride 4.2.1) and is the last version for it.
 | `ZoomByWheel [Globe]` | process | `GlobeCameraNodes.cs` | zoom toward the cursor, eased (input `View`, output `Output`) |
 | `DragRotate [Globe]` | process | `GlobeCameraNodes.cs` | right button: turn (sideways) and tilt (up/down) about the view's centre, MapLibre's handler (input `View`, output `Result`) |
 | `GlobePositionComponent [Globe]` | process → component | `GlobePosition.cs` | stands an entity on the globe: into its `Components`; its own Transformation is then in metres (+X east, +Y up, −Z north); placed camera-relative at draw time |
-| `ToGlobe`, `ToGlobe (Coordinate)`, `FromGlobe [Globe]` | static | `GlobeCoordinates.cs` | lon/lat/height ↔ Vector3, absolute scene coordinates |
+| `ToGlobe`, `FromGlobe [Globe]` | static | `GlobeCoordinates.cs` | Coordinate + height ↔ Vector3, absolute scene coordinates (`ToGlobe (Coordinate)` merged into ToGlobe 2026-12-17) |
 | `ScreenToGlobe`, `GlobeToScreen`, `GlobeViewInfo [Globe]` | static | `GlobeViewNodes.cs` | projection-space position ↔ lon/lat (Success: hit the globe; Visible: not on the far side or behind); the view's centre, height, heading, tilt, ground m/px and web-map zoom (Mapsui's). ScreenToGlobe hits the ground under terrain and outputs its `Height` |
 | `GroundHeight [Globe]` | static | `GlobeViewNodes.cs` | the ground's height at a lon/lat under a view's terrain (0 without terrain), for ToGlobe, GlobeToScreen and the rest |
 | `Pick [Globe]` | process | `GlobePickNode.cs` | the vector-tile feature under a screen position, as an NTS `Feature`; raycasts the DEM under terrain |
-| `VectorTiles`, `Graticule`, `Group`, `Group (Spectral)` [Globe.Layers] | process | `GlobeLayers.cs` | a MapLibre style's vector tiles on the GPU; a lon/lat grid; layers combined into one Input |
+| `VectorTiles`, `Graticule`, `Group`, `Group (Spectral)` [Globe.Layers] | process | `GlobeLayers.cs` (+ `Engine\VectorTiles\VectorTilesStyles.cs`) | vector tiles on the GPU: from a URL (empty: OpenFreeMap) in VectorStyle's plain colours, or as a MapLibre style on `Style` draws them; a lon/lat grid; layers combined into one Input |
 | `MapLibreStyle (URL)`, `MapLibreStyle (File)` [Globe.Styles] | process | `MapLibreStyleNodes.cs` | a MapLibre style document for VectorTiles |
 | `SunLight [Globe.Lights]` | process | `GlobeLightNodes.cs` | a directional light at the sun's place for a date and time (`Engine\Lighting`), an Entity for Scene |
 | `CenterOn`, `ZoomToLevel`, `ZoomIn`, `ZoomOut`, `FlyTo`, `ZoomToBounds` [Globe.Navigate] | process | `GlobeNavigateNodes.cs` | move a GlobeCamera's view on a Trigger's rising edge; FlyTo glides, and a drag or the wheel takes over |
@@ -194,7 +194,8 @@ Each frame, on vvvv's main thread:
    and it is drawn whenever there is a camera, Enabled or not.
 7. **Evict** least-recently-used tiles beyond 600 (each raster layer its images beyond 600); **report**
    `Tiles Visible`, and the raster layers' `Tiles Loading`, `Requests Sent`, `Bytes Received`;
-   `Attribution`, `Status` — logging `Status` when its head changes.
+   `Attribution`, `Success` and `Error Message` (since 2026-12-17; was `Status`) — an error also shown on the node
+   (`NodeOutcome.cs`: `NodeContext.AddPersistentMessage`), and the state logged when it changes.
 
 `Enabled` off requests nothing and draws only the background.
 

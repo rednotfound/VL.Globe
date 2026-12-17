@@ -256,6 +256,19 @@ internal static partial class VectorBucketBuilder
             // tiles at the camera's zoom, and their 3D buildings (minzoom 14) are wanted there (ROADMAP 4f).
             if (key.Zoom + (layer.IsSymbol ? Math.Log2(b.Overscale) : 0) >= layer.Layer.MaxZoom) continue;
             FeatureTable? features = geo;
+            // source-layer "*": every layer the tile holds, each a range of its own (VectorTiles with no style draws
+            // a bare source this way - its layers are not known beforehand; VectorTilesStyles)
+            if (features is null && data is not null && layer.Layer.SourceLayer == "*" && !layer.IsSymbol)
+            {
+                foreach (var table in data.Values)
+                    try
+                    {
+                        if (layer.IsCircle) b.Circle(layer, table, ctx);
+                        else b.Layer(layer, table, ctx);
+                    }
+                    catch (StyleUnsupportedException e) when (style.Lenient) { style.Drop(layer.Layer.Id, e.Message); b.Rewind(); }
+                continue;
+            }
             if (features is null && (data is null || layer.Layer.SourceLayer is not { } sl || !data.TryGetValue(sl, out features))) continue;
             try
             {

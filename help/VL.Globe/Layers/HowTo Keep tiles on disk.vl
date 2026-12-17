@@ -70,7 +70,8 @@
             <Pin Id="AMMdEubPDPU5v6XwOQCcVz" Name="Output" Kind="OutputPin" />
             <Pin Id="Sgfwitl4UCjmWSHU0bXmmw" Name="Tiles" Kind="OutputPin" />
             <Pin Id="VwGdrJP66lT0PtXt7vUOIF" Name="Size MB" Kind="OutputPin" />
-            <Pin Id="ItSbmVOL04SlnmnUkX7uN8" Name="Status" Kind="OutputPin" />
+            <Pin Id="IMNpXXwt9NOUG957wX3vOa" Name="Success" Kind="OutputPin" />
+            <Pin Id="ItSbmVOL04SlnmnUkX7uN8" Name="Error Message" Kind="OutputPin" />
           </Node>
           <Pad Id="HjFHvlT3PriskO5VP0Kiri" Bounds="399,180,330,62" ShowValueBox="true" isIOBox="true" Value="&lt; megabytes, and days: over either the oldest tiles are deleted; 0 is no limit. Folder not connected: the default folders under %LOCALAPPDATA%">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -100,7 +101,7 @@
               <Choice Kind="TypeFlag" Name="Float32" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="QrnJIMjoABHpp4Tz5sdpQg" Comment="Status" Bounds="466,320,420,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="QrnJIMjoABHpp4Tz5sdpQg" Comment="Error Message" Bounds="466,320,420,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -162,7 +163,8 @@
             <Pin Id="FQN8SNP3tzoXmeYGToWzIP" Name="Enabled" Kind="InputPin" />
             <Pin Id="QvIKZlehLEr8VYC23cDFSm" Name="Output" Kind="OutputPin" />
             <Pin Id="AW8yO5vMOA5t0FJ5UhvZfn" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="HEKYAn4DnbruRYl38Vgj7P" Name="Status" Kind="OutputPin" />
+            <Pin Id="MioGA46y0T57J6ODeixK7f" Name="Success" Kind="OutputPin" />
+            <Pin Id="HEKYAn4DnbruRYl38Vgj7P" Name="Error Message" Kind="OutputPin" />
           </Node>
           <Pad Id="FAIQpZBjSicphqIexp5Du2" Bounds="607,416,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; the same cache into every tile layer: raster and vector tiles side by side in its folder">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -205,7 +207,8 @@
             <Pin Id="Vc6MfXCF31JE43tYxDvwdg" Name="View" Kind="OutputPin" />
             <Pin Id="UUPsS9VICU8zTyy7E4QX4d" Name="Cursor" Kind="OutputPin" />
             <Pin Id="NcUfdqsXDmscztr299swCZ" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="RjBzwAGtj6fDACCAJ8myfX" Name="Status" Kind="OutputPin" />
+            <Pin Id="SPhAnrnHeeTyYb2EPSwClb" Name="Success" Kind="OutputPin" />
+            <Pin Id="RjBzwAGtj6fDACCAJ8myfX" Name="Error Message" Kind="OutputPin" />
           </Node>
         </Canvas>
         <Patch Id="DYBKkw7lUrNH5ysSqMtYQ2" Name="Create" />

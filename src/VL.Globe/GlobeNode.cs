@@ -88,6 +88,7 @@ public sealed partial class GlobeNode : IDisposable
     readonly GpuVectorTiles _gpu = new();
     double _cameraZoom;
     string _gpuError = "";
+    readonly NodeWarning _warning;
     int _gpuBuiltLogged = -1;
     double _gpuLoggedAt = -10;
     string _lightInfo = "";
@@ -96,6 +97,7 @@ public sealed partial class GlobeNode : IDisposable
     {
         _context = nodeContext;
         _logger = nodeContext.GetLogger();
+        _warning = new NodeWarning(nodeContext);
         _root.Transform.Children.Add(_gpu.Entity.Transform);
         // the credits, bottom right over everything (Engine/Tiles/AttributionLayer.cs)
         _skia = new VL.Stride.SkiaRenderer(nodeContext) { Layer = _attributionLayer, Space = VL.Skia.CommonSpace.PixelTopLeft };
@@ -159,10 +161,11 @@ public sealed partial class GlobeNode : IDisposable
     /// <param name="requestsSent">The tile layers' requests made.</param>
     /// <param name="bytesReceived">Bytes of the tile layers' images arrived, from the network or the disk cache.</param>
     /// <param name="attribution">Every layer's credit, joined by " | ". Drawn bottom right of the view while Enabled.</param>
-    /// <param name="status">Why nothing is drawn, or what is happening.</param>
+    /// <param name="success">False when the globe cannot draw: no graphics device, or the GPU failed.</param>
+    /// <param name="errorMessage">What failed; empty when nothing did. What is drawn and loading is in vvvv's log.</param>
     [return: Pin(Name = "Entity")]
     public Entity Update(
-        out int tilesVisible, out int tilesLoading, out int requestsSent, out long bytesReceived, out string attribution, out string status,
+        out int tilesVisible, out int tilesLoading, out int requestsSent, out long bytesReceived, out string attribution, out bool success, out string errorMessage,
         // vvvv's order (2026-11-23, the user: "vvvv gamma的节点有自己的要求和传统的"): the main inputs first,
         // configuration between, Enabled last - as 237 of the 289 patched nodes with an Enabled pin in
         // vvvv 7.4's packs, and the Gray Book's "Main input left".
@@ -186,8 +189,13 @@ public sealed partial class GlobeNode : IDisposable
         try
         {
             var activeTerrain = enabled && terrain is { Enabled: true } ? terrain : null;
-            var entity = UpdateCore(out tilesVisible, out tilesLoading, out requestsSent, out bytesReceived, out _, out status,
+            var entity = UpdateCore(out tilesVisible, out tilesLoading, out requestsSent, out bytesReceived, out _, out _,
                 camera, enabled, radius, background, maxZoom, screenSpaceError, maxRequestsInFlight, ScreenHeight(screenHeight, camera), fadeDuration, layers, activeTerrain);
+            // an error is what stops the globe drawing; what is loading, off or unconnected is not (VL.Mapsui's rule)
+            string error = !enabled ? ""
+                : _device is null ? "no Stride graphics device"
+                : _gpu.Error;
+            Outcome.Set(_warning.Show(error), out success, out errorMessage);
             attribution = Attribution(input, activeTerrain);
             _attributionLayer.Text = enabled ? attribution : "";
             return entity;
@@ -253,6 +261,8 @@ public sealed partial class GlobeNode : IDisposable
 
         // the tiles are wanted while there is a layer to draw on them
         bool hasLayers = layers is not null && layers.Any(l => l is { Enabled: true } && l.HasContent);
+        // connected and switched on, but nothing come yet (a style still loading): not "nothing to draw"
+        bool layersComing = !hasLayers && layers is not null && layers.Any(l => l is { Enabled: true } && (l.Vector is not null || l.Raster is not null));
         var wanted = enabled && hasLayers && camera is not null && _device is not null
             ? Select(camera, Math.Clamp(maxZoom, 0, 22), screenSpaceError, screenHeight)
             : new List<TileKey>();
@@ -262,7 +272,8 @@ public sealed partial class GlobeNode : IDisposable
         // Status says WHY the globe is empty before it says anything else: every silent failure in
         // this family looked like a working node with nothing to show.
         _status = !enabled ? "off - switch Enabled on to fetch"
-            : !hasLayers ? "nothing to draw: connect OpenStreetMap, XyzTiles or another layer to Input"
+            : layersComing ? "layers loading"
+            : !hasLayers ? "no layer switched on in Input"
             : camera is null ? "no Camera"
             : _device is null ? "no Stride graphics device (is this patch rendering a Stride scene?)"
             : wanted.Count == 0 ? $"camera sees no tile (camera at {_lastEye.Length() / _radius:F3} radii)"
@@ -418,6 +429,7 @@ public sealed partial class GlobeNode : IDisposable
 
     public void Dispose()
     {
+        _warning.Dispose();
         _skia.Dispose();
         _gpu.Dispose();
         Reset();

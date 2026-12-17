@@ -1,3 +1,4 @@
+using NetTopologySuite.Geometries;
 using Stride.Core.Mathematics;
 
 namespace VL.Globe.Tests.Nodes;
@@ -17,17 +18,17 @@ public class GlobeViewNodesFacts
     [InlineData(1e7, 0)] [InlineData(500, 0)] [InlineData(500, 50)]
     public void TheCentreOfTheScreenIsTheCentreOfTheView(double h, double tilt)
     {
-        GlobeViewNodes.ScreenToGlobe(View(h, tilt, heading: 30), Vector2.Zero, out var lon, out var lat, out _, out var ok);
+        GlobeViewNodes.ScreenToGlobe(View(h, tilt, heading: 30), Vector2.Zero, out var c, out _, out var ok);
         Assert.True(ok);
-        Assert.Equal(139.77, lon, 6);
-        Assert.Equal(35.68, lat, 6);
+        Assert.Equal(139.77, c.X, 6);
+        Assert.Equal(35.68, c.Y, 6);
     }
 
     [Fact]
     public void LookingPastTheGlobeIsNoSuccess()
     {
         // from 20,000 km the globe fills the middle; a corner of the window is space
-        GlobeViewNodes.ScreenToGlobe(View(2e7), new Vector2(0.98f, 0.98f), out _, out _, out _, out var ok);
+        GlobeViewNodes.ScreenToGlobe(View(2e7), new Vector2(0.98f, 0.98f), out _, out _, out var ok);
         Assert.False(ok);
     }
 
@@ -36,9 +37,9 @@ public class GlobeViewNodesFacts
     public void ScreenToGlobeAndBackIsTheSamePosition(double h, double tilt, float x, float y)
     {
         var v = View(h, tilt, heading: 20);
-        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var lon, out var lat, out _, out var ok);
+        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var c, out _, out var ok);
         Assert.True(ok);
-        GlobeViewNodes.GlobeToScreen(v, out var back, out var visible, lon, lat, 0);
+        GlobeViewNodes.GlobeToScreen(v, out var back, out var visible, c, 0);
         Assert.True(visible);
         Assert.True((back - new Vector2(x, y)).Length() < 1e-4f, $"{back} vs ({x}, {y})");
     }
@@ -53,27 +54,27 @@ public class GlobeViewNodesFacts
         double Ground(double lon, double lat) => 900 * Math.Exp(-(Math.Pow((lon - 139.77) * 60, 2) + Math.Pow((lat - 35.68) * 60, 2)));
         var v = View(h, tilt, heading: 20);
         v.GroundAt = Ground;
-        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var lon, out var lat, out var height, out var ok);
+        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var c, out var height, out var ok);
         Assert.True(ok);
         Assert.True(height > 1, $"{height} m: read at sea level");
-        Assert.Equal(Ground(lon, lat), height, 1);
-        GlobeViewNodes.GlobeToScreen(v, out var back, out var visible, lon, lat, height);
+        Assert.Equal(Ground(c.X, c.Y), height, 1);
+        GlobeViewNodes.GlobeToScreen(v, out var back, out var visible, c, height);
         Assert.True(visible);
         Assert.True((back - new Vector2(x, y)).Length() < 1e-3f, $"{back} vs ({x}, {y})");
         // and off terrain the same pixel is further away, at sea level
         v.GroundAt = null;
-        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var lon0, out var lat0, out var h0, out _);
+        GlobeViewNodes.ScreenToGlobe(v, new Vector2(x, y), out var c0, out var h0, out _);
         Assert.Equal(0, h0);
-        Assert.True(Math.Abs(lon0 - lon) + Math.Abs(lat0 - lat) > 1e-4, "the sphere and the ground gave the same place");
+        Assert.True(Math.Abs(c0.X - c.X) + Math.Abs(c0.Y - c.Y) > 1e-4, "the sphere and the ground gave the same place");
     }
 
     [Fact]
     public void TheFarSideIsNotVisible()
     {
         // Tokyo seen from 20,000 km: Sao Paulo is on the other side
-        GlobeViewNodes.GlobeToScreen(View(2e7), out _, out var visible, -46.63, -23.55, 0);
+        GlobeViewNodes.GlobeToScreen(View(2e7), out _, out var visible, new Coordinate(-46.63, -23.55), 0);
         Assert.False(visible);
-        GlobeViewNodes.GlobeToScreen(View(2e7), out _, out var near, 135.5, 34.7, 0);   // Osaka
+        GlobeViewNodes.GlobeToScreen(View(2e7), out _, out var near, new Coordinate(135.5, 34.7), 0);   // Osaka
         Assert.True(near);
     }
 
@@ -90,12 +91,12 @@ public class GlobeViewNodesFacts
     public void ViewInfoReadsTheView()
     {
         var v = View(1000, tilt: 30, heading: 45);
-        GlobeViewNodes.GlobeViewInfo(v, out var lon, out var lat, out var h, out var heading, out var tilt, out var res, out var zoom);
-        Assert.Equal(139.77, lon, 9);
-        Assert.Equal(35.68, lat, 9);
+        GlobeViewNodes.GlobeViewInfo(v, out var center, out var h, out var heading, out var tilt, out var res, out var zoom);
+        Assert.Equal(139.77, center.X, 9);
+        Assert.Equal(35.68, center.Y, 9);
         Assert.InRange(h, 860, 870);          // 1000 m along a 30 degree line of sight: ~866 m up
-        Assert.Equal(45, heading, 9);
-        Assert.Equal(30, tilt, 9);
+        Assert.Equal(45 / 360.0, heading, 9);   // in cycles
+        Assert.Equal(30 / 360.0, tilt, 9);
         // 1000 m away with a 45 degree field over 808 px: 2 x 1000 x tan(22.5) / 808 = 1.025 m per pixel
         Assert.Equal(1.025, res, 3);
         Assert.InRange(zoom, 16.9, 17.1);     // z17 at 35.7 N: 156543 x cos / 2^17 = 0.97 m per pixel

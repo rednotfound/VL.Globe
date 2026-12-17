@@ -9,12 +9,12 @@ public class AttributionFacts
     [Fact]
     public void EveryEnabledLayersCreditOnceInTheLayersOrder()
     {
-        var osm = new OpenStreetMapNode().Update(enabled: true);
-        var topo = new XyzTilesNode().Update("https://example.org/{z}/{x}/{y}.png", "© OpenTopoMap", 0.5f, enabled: true);
-        var again = new XyzTilesNode().Update("https://example.org/b/{z}/{x}/{y}.png", "© OpenTopoMap", enabled: true);
-        var off = new XyzTilesNode().Update("https://example.org/c/{z}/{x}/{y}.png", "© Hidden", enabled: false);
-        var shapes = new GlobeGeometryLayerNode().Update(Array.Empty<NetTopologySuite.Geometries.Geometry>());
-        var mine = new GlobeFeatureLayerNode().Update(attribution: "© My survey");
+        var osm = new OpenStreetMapNode().Update(out _, out _, enabled: true);
+        var topo = new XyzTilesNode().Update(out _, out _, "https://example.org/{z}/{x}/{y}.png", "© OpenTopoMap", 0.5f, enabled: true);
+        var again = new XyzTilesNode().Update(out _, out _, "https://example.org/b/{z}/{x}/{y}.png", "© OpenTopoMap", enabled: true);
+        var off = new XyzTilesNode().Update(out _, out _, "https://example.org/c/{z}/{x}/{y}.png", "© Hidden", enabled: false);
+        var shapes = new GlobeGeometryLayerNode().Update(out _, out _, Array.Empty<NetTopologySuite.Geometries.Geometry>());
+        var mine = new GlobeFeatureLayerNode().Update(out _, out _, attribution: "© My survey");
         var group = new GlobeGroupSpectralNode().Update(new[] { osm, topo, shapes, again, off, mine });
         Assert.Equal("© OpenStreetMap contributors | © OpenTopoMap | © My survey", GlobeNode.AttributionOf(group));
         Assert.Equal("", GlobeNode.AttributionOf(null));

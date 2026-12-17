@@ -185,7 +185,7 @@ internal sealed class RasterTiles : IDisposable
             else
             {
                 e.Failed = true;   // an answer, counted, not retried
-                if (job.Exception is { } x) LastError = $"{key}: {x.InnerException?.GetType().Name} {x.InnerException?.Message}";
+                if (job.Exception is { } x) { LastError = $"{key}: {x.InnerException?.GetType().Name} {x.InnerException?.Message}"; _source.Errors.Report($"tiles failed: {x.InnerException?.Message}"); }
             }
         }
     }

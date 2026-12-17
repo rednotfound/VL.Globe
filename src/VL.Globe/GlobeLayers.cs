@@ -4,6 +4,7 @@ using System.Linq;
 using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
 using Stride.Core.Mathematics;
+using VL.Core;
 using VL.Core.Import;
 
 namespace VL.Globe;
@@ -79,13 +80,29 @@ public sealed class GlobeLayer
         return h.ToHashCode();
     }
 
-    internal void Set(IEnumerable<Geometry?>? geometries, GlobeVectorStyle? style, bool enabled, string? name)
+    internal void Set(IEnumerable<Geometry?>? geometries, GlobeVectorStyle? style, bool enabled, string? name, float opacity = 1f)
     {
         Geometries = geometries?.Where(g => g is { IsEmpty: false }).Select(g => g!).ToList() ?? new List<Geometry>();
-        Style = style ?? GlobeVectorStyle.Default;
+        Style = Faded(style ?? GlobeVectorStyle.Default, opacity);
         Enabled = enabled;
         Name = name ?? "";
     }
+
+    // a shape layer's Opacity: its fill's and line's alpha times it (the style's own alpha kept underneath)
+    internal static GlobeVectorStyle Faded(GlobeVectorStyle style, float opacity)
+    {
+        float o = Math.Clamp(opacity, 0f, 1f);
+        if (o >= 1f) return style;
+        return style with
+        {
+            FillColor = new Color4(style.FillColor.R, style.FillColor.G, style.FillColor.B, style.FillColor.A * o),
+            LineColor = new Color4(style.LineColor.R, style.LineColor.G, style.LineColor.B, style.LineColor.A * o),
+        };
+    }
+
+    // "2 of 5 not drawn: empty" - VL.Mapsui's shape of a partial failure (Outcome.NotDrawn there)
+    internal static string NotDrawn(int some, int all, string why)
+        => some == 0 ? "" : some == all && all == 1 ? $"not drawn: {why}" : $"{some} of {all} not drawn: {why}";
 }
 
 /// <summary>A grid of meridians and parallels on the globe.</summary>
@@ -98,9 +115,11 @@ public sealed class GlobeGraticuleNode
     /// <param name="spacing">Degrees between the lines.</param>
     /// <param name="lineColor">Unconnected gives a translucent white.</param>
     /// <param name="lineWidth">Pixels.</param>
+    /// <param name="opacity">0 to 1.</param>
+    /// <param name="name">The layer's name.</param>
     /// <param name="enabled">Hides the grid while off.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(double spacing = 10, Color4? lineColor = null, float lineWidth = 1f, bool enabled = true)
+    public GlobeLayer Update(double spacing = 10, Color4? lineColor = null, float lineWidth = 1f, float opacity = 1f, string name = "Graticule", bool enabled = true)
     {
         // VL.Mapsui's Graticule, a layer of lines drawn by the GPU; built again only when the spacing changes
         if (spacing != _spacing)
@@ -108,8 +127,9 @@ public sealed class GlobeGraticuleNode
             _spacing = spacing;
             _layer.Geometries = Engine.Camera.Picking.Graticule(spacing);
         }
-        _layer.Style = new GlobeVectorStyle(new Color4(0, 0, 0, 0), lineColor ?? new Color4(1, 1, 1, 0.5f), Math.Max(0, lineWidth));
+        _layer.Style = GlobeLayer.Faded(new GlobeVectorStyle(new Color4(0, 0, 0, 0), lineColor ?? new Color4(1, 1, 1, 0.5f), Math.Max(0, lineWidth)), opacity);
         _layer.Enabled = enabled;
+        _layer.Name = name ?? "";
         return _layer;
     }
 }
@@ -165,95 +185,149 @@ public static class GlobeStyleNodes
 /// <summary>Features drawn on the globe in one style.</summary>
 /// <remarks>Put Output into Globe's or GlobeWindow's Layers.</remarks>
 [ProcessNode(Name = "FeatureLayer", Category = "Globe.Layers")]
-public sealed class GlobeFeatureLayerNode
+public sealed class GlobeFeatureLayerNode : IDisposable
 {
     readonly GlobeLayer _layer = new();
+    readonly NodeWarning _warning;
 
+    public GlobeFeatureLayerNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal GlobeFeatureLayerNode() => _warning = new NodeWarning(null);
+
+    /// <param name="success">False when some features have no geometry to draw.</param>
+    /// <param name="errorMessage">How many were not drawn and why; empty when all were.</param>
     /// <param name="features">The features to draw, in longitude and latitude.</param>
     /// <param name="style">How to draw them. Unconnected gives a default style.</param>
+    /// <param name="opacity">0 to 1.</param>
     /// <param name="name">The layer's name.</param>
     /// <param name="attribution">The credit the data's source requires, shown bottom right of the view - e.g. © OpenStreetMap contributors for data from OSM.</param>
     /// <param name="enabled">Hides the layer while off.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(IEnumerable<IFeature>? features = null, GlobeVectorStyle? style = null, string name = "Features", string attribution = "", bool enabled = true)
+    public GlobeLayer Update(out bool success, out string errorMessage,
+        IEnumerable<IFeature>? features = null, GlobeVectorStyle? style = null, float opacity = 1f, string name = "Features", string attribution = "", bool enabled = true)
     {
         _layer.Attribution = attribution ?? "";
         // the features Pick can hand back: the ones whose geometry is drawn, in the same order
-        var kept = features?.Where(f => f?.Geometry is { IsEmpty: false }).Select(f => f!).ToList();
-        _layer.Set(kept?.Select(f => f.Geometry), style, enabled, name);
+        var all = features?.ToList();
+        var kept = all?.Where(f => f?.Geometry is { IsEmpty: false }).Select(f => f!).ToList();
+        _layer.Set(kept?.Select(f => f.Geometry), style, enabled, name, opacity);
         _layer.Features = kept;
+        Outcome.Set(_warning.Show(GlobeLayer.NotDrawn((all?.Count ?? 0) - (kept?.Count ?? 0), all?.Count ?? 0, "no geometry")), out success, out errorMessage);
         return _layer;
     }
+
+    public void Dispose() => _warning.Dispose();
 }
 
 /// <summary>Shapes drawn on the globe in one style - the shortcut when there are no attributes.</summary>
 /// <remarks>Put Output into Globe's or GlobeWindow's Layers.</remarks>
 [ProcessNode(Name = "Geometry", Category = "Globe.Layers")]
-public sealed class GlobeGeometryLayerNode
+public sealed class GlobeGeometryLayerNode : IDisposable
 {
     readonly GlobeLayer _layer = new();
+    readonly NodeWarning _warning;
 
+    public GlobeGeometryLayerNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal GlobeGeometryLayerNode() => _warning = new NodeWarning(null);
+
+    /// <param name="success">False when some geometries are null or empty.</param>
+    /// <param name="errorMessage">How many were not drawn and why; empty when all were.</param>
     /// <param name="geometries">The shapes to draw, in longitude and latitude.</param>
     /// <param name="style">How to draw them. Unconnected gives a default style.</param>
+    /// <param name="opacity">0 to 1.</param>
     /// <param name="name">The layer's name.</param>
     /// <param name="attribution">The credit the data's source requires, shown bottom right of the view.</param>
     /// <param name="enabled">Hides the layer while off.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(IEnumerable<Geometry>? geometries = null, GlobeVectorStyle? style = null, string name = "Geometry", string attribution = "", bool enabled = true)
+    public GlobeLayer Update(out bool success, out string errorMessage,
+        IEnumerable<Geometry>? geometries = null, GlobeVectorStyle? style = null, float opacity = 1f, string name = "Geometry", string attribution = "", bool enabled = true)
     {
         _layer.Attribution = attribution ?? "";
-        _layer.Set(geometries, style, enabled, name);
+        var all = geometries?.ToList();
+        _layer.Set(all, style, enabled, name, opacity);
+        Outcome.Set(_warning.Show(GlobeLayer.NotDrawn((all?.Count ?? 0) - _layer.Geometries.Count, all?.Count ?? 0, "empty")), out success, out errorMessage);
         return _layer;
     }
+
+    public void Dispose() => _warning.Dispose();
 }
 
-// VectorTiles (ROADMAP 4c): a MapLibre style - fills, lines and the background - from vector tiles
-// fetched as the globe needs them. Drawn by the GPU (docs/DESIGN-GPU-VECTOR.md: geometry built once
-// per tile, drawn every frame, lines a constant width on screen), measured against MapLibre's own
-// render tests (MapLibreGpuRenderFacts). The first path draped the style into the tiles' overlays;
-// judged "不太行" (2026-11-21) and kept as a Rendering choice, it was removed on 2026-11-24.
-// What the subset cannot draw yet is left out and counted in Status, not an error.
+// VectorTiles (ROADMAP 4c): vector tiles fetched as the globe needs them, drawn by the GPU
+// (docs/DESIGN-GPU-VECTOR.md: geometry built once per tile, drawn every frame, lines a constant width on
+// screen), measured against MapLibre's own render tests (MapLibreGpuRenderFacts).
+//
+// A source and an optional style since 2026-12-17 (docs/DESIGN-NODES-2.md, the user: vector tiles are a
+// format, "它并不等于 Victor-Tiles 本身"). Until then the node took a MapLibre style only, and with none
+// connected drew nothing and said so only in an output nobody had wired - a user saw one blue window. Now,
+// as QGIS's vector tile connection (a Source URL and an optional Style URL) and as OpenLayers, ArcGIS and
+// Cesium for Unreal draw a source with no style: the tiles in plain colours (a VectorStyle), every source
+// layer; a MapLibre style is the full path, and the URL then replaces the style's own vector source.
+// What the subset cannot draw is left out and logged, not an error.
 
-/// <summary>A MapLibre style's vector tiles, drawn on the globe.</summary>
-/// <remarks>Put Output into Globe's or GlobeWindow's Layers. Fetches only while Enabled is on. Show the Attribution. The Style comes from MapLibreStyle (URL) or MapLibreStyle (File).</remarks>
+/// <summary>Vector tiles on the globe: OpenFreeMap's OpenStreetMap by default, or any other server's, plain or in a MapLibre style.</summary>
+/// <remarks>Switch Enabled on to fetch. URL takes a {z}/{x}/{y}.pbf template or a TileJSON address. Without a Style the tiles are drawn in the Vector Style's colours. Show the Attribution.</remarks>
 [ProcessNode(Name = "VectorTiles", Category = "Globe.Layers")]
 public sealed class GlobeVectorTilesNode : IDisposable
 {
     readonly GlobeLayer _layer = new();
+    readonly NodeWarning _warning;
+    readonly Microsoft.Extensions.Logging.ILogger? _logger;
     Engine.VectorTiles.VectorTileService? _service;
-    MapLibreStyle? _style;
-    string _cacheKey = "";
+    (string Url, MapLibreStyle? Style, GlobeVectorStyle? Plain, string Cache) _key = ("\0", null, null, "");
+    int _loggedVersion = -1;
 
-    /// <param name="attribution">The credit the style's tile sources require.</param>
-    /// <param name="status">What is drawn, what is skipped, and the tiles loading.</param>
-    /// <param name="style">A MapLibre style, from MapLibreStyle (URL) or MapLibreStyle (File).</param>
+    public GlobeVectorTilesNode(NodeContext nodeContext)
+    {
+        _warning = new NodeWarning(nodeContext);
+        _logger = nodeContext.GetLogger();
+    }
+
+    // tests: no editor to warn in, no log
+    internal GlobeVectorTilesNode() => _warning = new NodeWarning(null);
+
+    /// <param name="attribution">The credit the tiles' server requires.</param>
+    /// <param name="success">False when the style or the tiles failed to load.</param>
+    /// <param name="errorMessage">What failed; empty when nothing did.</param>
+    /// <param name="url">A {z}/{x}/{y}.pbf template or a TileJSON address. Empty: the Style's own tiles, or OpenFreeMap's.</param>
+    /// <param name="style">A MapLibre style from MapLibreStyle (URL) or (File). Unconnected: plain colours.</param>
+    /// <param name="vectorStyle">The colours without a Style. Unconnected: light land, grey lines.</param>
     /// <param name="name">The layer's name.</param>
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and draws while on.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(out string attribution, out string status,
-        MapLibreStyle? style = null, string name = "VectorTiles", GlobeTileCache? cache = null, bool enabled = false)
+    public GlobeLayer Update(out string attribution, out bool success, out string errorMessage,
+        [Pin(Name = "URL")] string url = "", MapLibreStyle? style = null, GlobeVectorStyle? vectorStyle = null,
+        string name = "VectorTiles", GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
         TileCacheJanitor.Tend(cache);
-        // a new style value - another one, or the same file read again - starts over; its tiles come
-        // from the disk cache
-        if (!ReferenceEquals(style, _style) || cache.Key != _cacheKey)
+        url = (url ?? "").Trim();
+        // another source, style, colours or cache starts over; the tiles come back from the disk cache
+        var key = (url, style, style is null ? vectorStyle : null, cache.Key);
+        if (!Equals(key, _key))
         {
-            _style = style;
-            _cacheKey = cache.Key;
+            _key = key;
             _service?.Dispose();
-            _service = style is null ? null : new Engine.VectorTiles.VectorTileService(style.Source, cache);
+            _loggedVersion = -1;
+            _service = style is null
+                ? new Engine.VectorTiles.VectorTileService("tiles:" + (url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource),
+                    Engine.VectorTiles.VectorTilesStyles.PlainStyle(url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource, vectorStyle ?? Engine.VectorTiles.VectorTilesStyles.Plain), cache)
+                : new Engine.VectorTiles.VectorTileService(style.Source, cache) { SourceOverride = url.Length > 0 ? url : null };
         }
-        if (enabled) _service?.Start();
-        _layer.Set(null, null, enabled && _service != null, name);
+        if (enabled) _service!.Start();
+        _layer.Set(null, null, enabled, name);
         _layer.Vector = _service;
-        attribution = _service?.Attribution ?? "";
-        status = _service is null ? "no Style"
-            : !enabled ? "off - switch Enabled on to fetch"
-            : _service.Status;
+        attribution = _service!.Attribution;
+        // what the style draws and skips, once it has come: for the log, not an output
+        if (_logger is not null && _service.Document is { } doc && _service.Version != _loggedVersion)
+        {
+            _loggedVersion = _service.Version;
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_logger!, "VectorTiles {Name}: {Layers} layers drawn, {Skipped} parts of the style skipped", name, doc.Layers.Count, doc.Skipped.Count);
+        }
+        Outcome.Set(_warning.Show(enabled ? _service.Error : ""), out success, out errorMessage);
         return _layer;
     }
 
-    public void Dispose() => _service?.Dispose();
+    public void Dispose() { _service?.Dispose(); _warning.Dispose(); }
 }

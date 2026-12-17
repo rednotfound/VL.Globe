@@ -3,6 +3,7 @@
   <NugetDependency Id="S26hsFO0sXOjdi4bsNLMbJ" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="Qp6s3ZWZ6g9x3wY193yyKA" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="HF6EEKF1qdgcq2eu2dcV8P" Location="VL.Globe" Version="0.0.0" />
+  <NugetDependency Id="IXtOs8dTZGKbDXi9YJjNEt" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
   <Patch Id="PXgNaZ2bq4AU0WujASJmSq">
     <Canvas Id="FLMYPWVvFrVLyx5U7Wr0SO" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--
@@ -83,7 +84,8 @@
             <Pin Id="DOGJwm2Ziq4lx5segLws0Q" Name="Enabled" Kind="InputPin" />
             <Pin Id="Lws2fRoBRDmo0IQTDKxdqR" Name="Output" Kind="OutputPin" />
             <Pin Id="ReKFqa5VXT6lQnedcMOrem" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="B9O3xdj106H5KjaXYkeb9E" Name="Status" Kind="OutputPin" />
+            <Pin Id="RdRbCctCwvA2Pv3jHb4S2l" Name="Success" Kind="OutputPin" />
+            <Pin Id="B9O3xdj106H5KjaXYkeb9E" Name="Error Message" Kind="OutputPin" />
           </Node>
           <Pad Id="GdHki84SUbQEhlRLXaqLA1" Comment="Hour" Bounds="642,175,33,15" ShowValueBox="true" isIOBox="true" Value="1">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -135,22 +137,40 @@
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
             </p:NodeReference>
             <Pin Id="LlKoEmInguYy6tH9rEIk24" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="UgK15pOXb2p17zFjUmhvbP" Name="Initial Longitude" Kind="InputPin" DefaultValue="139.7671" />
-            <Pin Id="J96OPi6T2mhXod9hRVf1s3" Name="Initial Latitude" Kind="InputPin" DefaultValue="35.6812" />
+            <Pin Id="UgK15pOXb2p17zFjUmhvbP" Name="Initial Center" Kind="InputPin" />
             <Pin Id="D0y2KBBy1O2QrLM9yPziCH" Name="Initial Height" Kind="InputPin" DefaultValue="1200" />
-            <Pin Id="DTYUD6vzvWFr4Lco9zyuAM" Name="Initial Heading" Kind="InputPin" DefaultValue="40" />
-            <Pin Id="DkkGiHmCl9gPwQPFj4ciwe" Name="Initial Tilt" Kind="InputPin" DefaultValue="60" />
+            <Pin Id="DTYUD6vzvWFr4Lco9zyuAM" Name="Initial Heading" Kind="InputPin" DefaultValue="0.1111" />
+            <Pin Id="DkkGiHmCl9gPwQPFj4ciwe" Name="Initial Tilt" Kind="InputPin" DefaultValue="0.1667" />
             <Pin Id="GFoCRW6xM41oXCK5LD8G03" Name="Output" Kind="OutputPin" />
             <Pin Id="KQrNcc2LyUUugD39UCoUSs" Name="View" Kind="OutputPin" />
             <Pin Id="Tsd7OYdF106M9se5a6c7rq" Name="Min Height" Kind="InputPin" />
             <Pin Id="BsgHGkTu0FJPgRiALFMkpu" Name="Max Height" Kind="InputPin" />
-            <Pin Id="Dj4OqyQedSqOo5zOvVoExT" Name="Field Of View" Kind="InputPin" />
+            <Pin Id="Dj4OqyQedSqOo5zOvVoExT" Name="Vertical Field Of View" Kind="InputPin" />
             <Pin Id="G9iAed4rAZ1NJAj6jL7lf6" Name="Max Tilt" Kind="InputPin" />
             <Pin Id="Fczzp80lVKvOVEhcR5DZPL" Name="Radius" Kind="InputPin" />
             <Pin Id="KdemUm6ldZLM4cDzZMabxC" Name="Mouse" Kind="InputPin" IsHidden="true" />
             <Pin Id="GJ1QtVXjFVrLKpxeAQhXdE" Name="Screen Height" Kind="InputPin" IsHidden="true" />
             <Pin Id="OYpZOWL1UPILitvNCOG8bp" Name="Reset" Kind="InputPin" />
             <Pin Id="ERjbvtUeNI6QYJ9qZl2P1H" Name="Enabled" Kind="InputPin" />
+          </Node>
+          <Node Bounds="200,300,80,19" Id="I73JZgn2r1HazCs2kXtOI3">
+            <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="Coordinate" />
+              <PinReference Kind="InputPin" Name="X" />
+              <PinReference Kind="InputPin" Name="Y" />
+            </p:NodeReference>
+            <Pin Id="BCWeTrAXg6bhXqN9gwDRqo" Name="X" Kind="InputPin" DefaultValue="139.7671">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="S3DVDpnrx7l31HqqiPIxCM" Name="Y" Kind="InputPin" DefaultValue="35.6812">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="AmFwwsFemRAA9gBoMURbte" Name="Result" Kind="OutputPin" />
           </Node>
           <Pad Id="TKpU9ktecmQyo8b2mkgjFn" Bounds="450,326,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; starts tilted over Tokyo Station">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -180,9 +200,10 @@
             <Pin Id="PgzmCTkozZskvfRFTkw0Q1" Name="View" Kind="OutputPin" />
             <Pin Id="OfdROnKXDb3FfNkfp0zCVY" Name="Cursor" Kind="OutputPin" />
             <Pin Id="GIcdKV2wc0568W5mzK1CcU" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="Mk3KK9l6K6SRNkxGUzU8bX" Name="Status" Kind="OutputPin" />
+            <Pin Id="Fs8totlqmNcYHg7aIsX5gJ" Name="Success" Kind="OutputPin" />
+            <Pin Id="Mk3KK9l6K6SRNkxGUzU8bX" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="HCURUWMCqrtcocbM3jzaua" Comment="Status" Bounds="577,450,260,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="HCURUWMCqrtcocbM3jzaua" Comment="Error Message" Bounds="577,450,260,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -218,6 +239,7 @@
         <Link Id="DlH0QwURlkJUrDTrGPyjGZ" Ids="GFoCRW6xM41oXCK5LD8G03,EwtL0J1TsDTR9oZFGJODgi" />
         <Link Id="UojkVQHNI1331WCp8V8Xsb" Ids="Mk3KK9l6K6SRNkxGUzU8bX,HCURUWMCqrtcocbM3jzaua" />
         <Link Id="FASsJR1asbDYINXl0A2MSD" Ids="GIcdKV2wc0568W5mzK1CcU,Fk2Xh5gxDuUblF6T7JBmQY" />
+        <Link Id="M4XTNoE7s542uWMl823ZU4" Ids="AmFwwsFemRAA9gBoMURbte,UgK15pOXb2p17zFjUmhvbP" />
       </Patch>
     </Node>
   </Patch>

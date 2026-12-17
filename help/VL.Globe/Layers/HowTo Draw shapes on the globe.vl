@@ -163,7 +163,8 @@
             <Pin Id="C5aQ02YadQBLqb0yzSLRiT" Name="View" Kind="OutputPin" />
             <Pin Id="R0cD8HabLsMO0xJu4WHQaS" Name="Cursor" Kind="OutputPin" />
             <Pin Id="LORXZMayWfcPKuTqcuqWB8" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="S6urMsRhtcrxucxhRiukoC" Name="Status" Kind="OutputPin" />
+            <Pin Id="LJmf074yApKnQDBx0RQ8YB" Name="Success" Kind="OutputPin" />
+            <Pin Id="S6urMsRhtcrxucxhRiukoC" Name="Error Message" Kind="OutputPin" />
             <Pin Id="MWz0aDzgTwLNXgvAToF0p2" Name="Background" Kind="InputPin" />
             <Pin Id="HJ675baH4jsMKHkogwLS5N" Name="Scene" Kind="InputPin" IsHidden="true" />
             <Pin Id="PYTzErdpA12r4YO24nuBei" Name="Enabled" Kind="InputPin" DefaultValue="True" />
@@ -174,15 +175,14 @@
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
             </p:NodeReference>
             <Pin Id="HueRjH611hcNVGttnxcWk5" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="TQOnZqzYBvpZEawg81CO0q" Name="Initial Longitude" Kind="InputPin" DefaultValue="139.7620" />
-            <Pin Id="PLrWbJ4py72cyIwQla72pb" Name="Initial Latitude" Kind="InputPin" DefaultValue="35.6830" />
+            <Pin Id="TQOnZqzYBvpZEawg81CO0q" Name="Initial Center" Kind="InputPin" />
             <Pin Id="McImI4JfAPXrSLU0FhEQBK" Name="Initial Height" Kind="InputPin" DefaultValue="3000" />
             <Pin Id="P9K2zzSxxnF1eKUpTXYgwM" Name="Output" Kind="OutputPin" />
             <Pin Id="TThQe4fOJRKLfdMAlTC1Ad" Name="Initial Heading" Kind="InputPin" />
             <Pin Id="N8NMCShqk0gMRVQVOsq3gj" Name="Initial Tilt" Kind="InputPin" />
             <Pin Id="HrjyLp50OShOtJ3iyA07xl" Name="Min Height" Kind="InputPin" />
             <Pin Id="MnSQmC0YZAhNht5zT27vzl" Name="Max Height" Kind="InputPin" />
-            <Pin Id="Te8TIl74wwRPhIALzFdwbY" Name="Field Of View" Kind="InputPin" />
+            <Pin Id="Te8TIl74wwRPhIALzFdwbY" Name="Vertical Field Of View" Kind="InputPin" />
             <Pin Id="NojSb7s3XGNL5HeGA6bgf2" Name="Max Tilt" Kind="InputPin" />
             <Pin Id="GmKLZSuwmT3ML8cGaJG2qy" Name="Radius" Kind="InputPin" />
             <Pin Id="QtrlOMSFdJvOkx9zXwZsHh" Name="Mouse" Kind="InputPin" IsHidden="true" />
@@ -190,6 +190,25 @@
             <Pin Id="SsFplgMqQUEPmMWoKTFgLW" Name="Reset" Kind="InputPin" />
             <Pin Id="TIu0AIoo92HMSR4aICGg9E" Name="Enabled" Kind="InputPin" />
             <Pin Id="I7x9m7Vs9wcNDQejHDXZkD" Name="View" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="118,560,80,19" Id="NNnAKHuoHWpI9PZ9SnGg4n">
+            <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="Coordinate" />
+              <PinReference Kind="InputPin" Name="X" />
+              <PinReference Kind="InputPin" Name="Y" />
+            </p:NodeReference>
+            <Pin Id="ItLqMTZ7I0SJGEaW30kDhb" Name="X" Kind="InputPin" DefaultValue="139.7620">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="Q3Vu15DHAKFuNgJYKZEIgp" Name="Y" Kind="InputPin" DefaultValue="35.6830">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="QgdSq9jT37nfrZ0DcySBKK" Name="Result" Kind="OutputPin" />
           </Node>
           <Pad Id="C9uJEfMlq5zJG4Ltvjk8fU" Bounds="454,516,320,20" ShowValueBox="true" isIOBox="true" Value="&lt; Group: leftmost at the bottom - the tiles, then the shapes">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -200,7 +219,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="GqzLvqKKqdmDEmUdysaXO0" Comment="Status" Bounds="337,641,138,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="GqzLvqKKqdmDEmUdysaXO0" Comment="Error Message" Bounds="337,641,138,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -301,6 +320,7 @@
         <Link Id="L4MeoiPAvlSEhxw79ZD2Zh" Ids="SRk0VU5EVKwCfLl3AXRzkg,V94E138EDabBE39n5O27uw" />
         <Link Id="BrZwaG7UOrQoFZdK96yrHl" Ids="MglBY9dqfVhQ9M1MvRxsOg,VqCPV1IBu7TRog8xWads4X" />
         <Link Id="JmEsbmoKAQ2MVTHlXO2YOi" Ids="OLZSUub5JYwLp7qTk19Eap,Gs8YtQw3eRn5LkP2vXz7Ha" />
+        <Link Id="MIYDXfgucCTsHDXoA2QbDO" Ids="QgdSq9jT37nfrZ0DcySBKK,TQOnZqzYBvpZEawg81CO0q" />
       </Patch>
     </Node>
   </Patch>

@@ -4,6 +4,7 @@ using BruTile.Cache;
 using BruTile.Predefined;
 using BruTile.Web;
 using System.Collections.Generic;
+using VL.Core;
 using VL.Core.Import;
 using VL.Globe.Engine.Terrain;
 
@@ -38,6 +39,9 @@ public sealed class GlobeTerrain
     }
 
     internal HttpTileSource Http { get; }
+
+    // the engine's last failure fetching or decoding a DEM tile, for the node's Error Message
+    internal readonly RecentError Errors = new();
     internal TerrainEncoding Encoding { get; }
     /// <summary>The server's tiles' size in pixels (Mapterhorn: 512).</summary>
     internal int TileSize { get; }
@@ -82,15 +86,24 @@ public sealed class GlobeTerrain
 /// <summary>Mapterhorn's open terrain: the ground's heights for the globe, 30 m worldwide and 1 m in many countries.</summary>
 /// <remarks>Connect to the Terrain pin of GlobeWindow or Globe. Fetching is off until Enabled is on. Show the credit.</remarks>
 [ProcessNode(Name = "Mapterhorn", Category = "Globe.Terrain")]
-public sealed class MapterhornNode
+public sealed class MapterhornNode : IDisposable
 {
     readonly Dictionary<string, GlobeTerrain> _sources = new(StringComparer.OrdinalIgnoreCase);
+    readonly NodeWarning _warning;
 
+    public MapterhornNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal MapterhornNode() => _warning = new NodeWarning(null);
+
+    public void Dispose() => _warning.Dispose();
+
+    /// <param name="success">False while terrain tiles fail to load.</param>
+    /// <param name="errorMessage">What failed in the last seconds; empty when nothing did.</param>
     /// <param name="exaggeration">Heights times this. 1: as they are.</param>
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and raises the ground while on.</param>
     [return: Pin(Name = "Output")]
-    public GlobeTerrain Update(float exaggeration = 1f, GlobeTileCache? cache = null, bool enabled = false)
+    public GlobeTerrain Update(out bool success, out string errorMessage, float exaggeration = 1f, GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
         TileCacheJanitor.Tend(cache);
@@ -98,6 +111,7 @@ public sealed class MapterhornNode
             _sources[cache.Key] = source = GlobeTerrain.Mapterhorn(cache);
         source.Exaggeration = Math.Max(0, exaggeration);
         source.Enabled = enabled;
+        Outcome.Set(_warning.Show(enabled ? source.Errors.Recent : ""), out success, out errorMessage);
         return source;
     }
 }
@@ -105,10 +119,19 @@ public sealed class MapterhornNode
 /// <summary>Any XYZ server of elevation images as the globe's terrain.</summary>
 /// <remarks>Url has {z}, {x} and {y}. Encoding is how the images store metres. Attribution is what the server requires you to show.</remarks>
 [ProcessNode(Name = "XyzTerrain", Category = "Globe.Terrain")]
-public sealed class XyzTerrainNode
+public sealed class XyzTerrainNode : IDisposable
 {
     readonly Dictionary<string, GlobeTerrain> _sources = new(StringComparer.Ordinal);
+    readonly NodeWarning _warning;
 
+    public XyzTerrainNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal XyzTerrainNode() => _warning = new NodeWarning(null);
+
+    public void Dispose() => _warning.Dispose();
+
+    /// <param name="success">False for a URL without {z}, {x} and {y}, or while terrain tiles fail to load.</param>
+    /// <param name="errorMessage">What failed; empty when nothing did.</param>
     /// <param name="url">A tile URL template with {z}, {x} and {y}.</param>
     /// <param name="encoding">How the images encode metres.</param>
     /// <param name="attribution">The credit the server requires.</param>
@@ -118,13 +141,19 @@ public sealed class XyzTerrainNode
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and raises the ground while on.</param>
     [return: Pin(Name = "Output")]
-    public GlobeTerrain? Update(string url = "", TerrainEncoding encoding = TerrainEncoding.Terrarium, string attribution = "",
+    public GlobeTerrain? Update(out bool success, out string errorMessage, string url = "", TerrainEncoding encoding = TerrainEncoding.Terrarium, string attribution = "",
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] int tileSize = 256, [Pin(Visibility = VL.Model.PinVisibility.Optional)] int maxZoom = 15,
         float exaggeration = 1f, GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
         TileCacheJanitor.Tend(cache);
-        if (string.IsNullOrWhiteSpace(url) || !url.Contains("{z}") || !url.Contains("{x}") || !url.Contains("{y}")) return null;
+        url = (url ?? "").Trim();
+        if (url.Length == 0) { Outcome.Set(_warning.Show(""), out success, out errorMessage); return null; }
+        if (!url.Contains("{z}") || !url.Contains("{x}") || !url.Contains("{y}"))
+        {
+            Outcome.Set(_warning.Show("URL without {z}, {x} and {y}"), out success, out errorMessage);
+            return null;
+        }
         int size = tileSize >= 512 ? 512 : 256;
         int zoom = Math.Clamp(maxZoom, 0, 22);
         var key = $"{url}\n{encoding}\n{attribution}\n{size}\n{zoom}\n{cache.Key}";
@@ -132,6 +161,7 @@ public sealed class XyzTerrainNode
             _sources[key] = source = GlobeTerrain.Create(url, encoding, size, zoom, attribution, cache);
         source.Exaggeration = Math.Max(0, exaggeration);
         source.Enabled = enabled;
+        Outcome.Set(_warning.Show(enabled ? source.Errors.Recent : ""), out success, out errorMessage);
         return source;
     }
 }

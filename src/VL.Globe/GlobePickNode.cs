@@ -32,21 +32,22 @@ public sealed class GlobePickNode
     /// <param name="tolerance">Pixels round the cursor that still hit a line or a point.</param>
     /// <param name="hit">True when a feature is under the cursor.</param>
     /// <param name="layer">The name of the layer it is in; for vector tiles the style layer's id.</param>
-    /// <param name="longitude">Degrees east under the cursor.</param>
-    /// <param name="latitude">Degrees north under the cursor.</param>
+    /// <param name="coordinate">Longitude (X) and latitude (Y) under the cursor, in degrees.</param>
     // Feature, not IFeature (2026-11-25): VL never downcasts, so an IFeature output did not link to
     // VL.NetTopologySuite's GetAttribute/Split; the family outputs Feature everywhere, as VL.Mapsui's Pick
     // (the survey: the vvvv-node-design skill, references/shared-data-types.md)
     [return: Pin(Name = "Output")]
-    public Feature? Update(out bool hit, out string layer, out double longitude, out double latitude,
+    public Feature? Update(out bool hit, out string layer, out NetTopologySuite.Geometries.Coordinate coordinate,
         GlobeView? view = null, GlobeLayer? input = null, Vector2 position = default, float tolerance = 4f)
     {
-        hit = false; layer = ""; longitude = 0; latitude = 0;
+        hit = false; layer = ""; coordinate = new NetTopologySuite.Geometries.Coordinate(0, 0);
+        double longitude, latitude;
         if (view is null || input is null) return null;
         if (Engine.Camera.Picking.Pick(view, input, position.X, position.Y, tolerance, _vectors) is not { } p) return null;
         hit = true;
         layer = p.Layer;
         longitude = p.Longitude; latitude = p.Latitude;
+        coordinate = new NetTopologySuite.Geometries.Coordinate(longitude, latitude);
         // what is under the cursor, into the log once per change (2026-11-29, the user: a way to tell which building)
         var a = p.Feature.Attributes;
         string Get(string name) => a?.Exists(name) == true ? a[name]?.ToString() ?? "" : "";

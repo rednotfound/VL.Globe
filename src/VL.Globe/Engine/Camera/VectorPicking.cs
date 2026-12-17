@@ -50,27 +50,32 @@ internal sealed class VectorPicker
         var (wx, wy) = World(q.Longitude, q.Latitude);
         double worldPerMetre = 1 / (2 * Math.PI * EarthRadius * Math.Max(1e-6, Math.Cos(q.Latitude * Math.PI / 180)));
         double worldPerPixel = q.MetresPerPixel * worldPerMetre;
-        if (TileAt(style, source, wx, wy, q.Zoom) is not { } tile || Features(style, source, tile, layer) is not { } features) return null;
-        var paint = layer.Paint;
-        StyleFeature? found = null;
-        foreach (var f in features)
+        if (TileAt(style, source, wx, wy, q.Zoom) is not { } tile) return null;
+        Hit? last = null;
+        foreach (var (features, sourceLayer) in Features(style, source, tile, layer))
         {
-            ctx.Zoom = tile.Zoom;   // GL JS filters at the tile's zoom
-            ctx.Use(f);
-            if (layer.Filter is { } filter && !Expression.FilterFeature(filter, ctx, layer.Id)) continue;
-            ctx.Zoom = q.Zoom;      // paint at the camera's
-            bool hit = layer.Type switch
+            var paint = layer.Paint;
+            StyleFeature? found = null;
+            foreach (var f in features)
             {
-                "fill" => f.Kind == StyleFeature.Shape.Polygon && Contains(f, wx, wy),
-                "line" => f.Kind != StyleFeature.Shape.Point
-                    && Near(f, wx, wy, (Expression.Number(Get(paint, "line-width"), ctx, 1) / 2 + q.TolerancePx) * worldPerPixel, rings: f.Kind == StyleFeature.Shape.Polygon),
-                "circle" => f.Kind == StyleFeature.Shape.Point
-                    && NearPoint(f, wx, wy, (Expression.Number(Get(paint, "circle-radius"), ctx, 5) + Expression.Number(Get(paint, "circle-stroke-width"), ctx, 0) + q.TolerancePx) * worldPerPixel),
-                _ => false,
-            };
-            if (hit) found = f.Index >= 0 ? features.Get(f.Index) : f;   // the last drawn is on top: keep looking
+                ctx.Zoom = tile.Zoom;   // GL JS filters at the tile's zoom
+                ctx.Use(f);
+                if (layer.Filter is { } filter && !Expression.FilterFeature(filter, ctx, layer.Id)) continue;
+                ctx.Zoom = q.Zoom;      // paint at the camera's
+                bool hit = layer.Type switch
+                {
+                    "fill" => f.Kind == StyleFeature.Shape.Polygon && Contains(f, wx, wy),
+                    "line" => f.Kind != StyleFeature.Shape.Point
+                        && Near(f, wx, wy, (Expression.Number(Get(paint, "line-width"), ctx, 1) / 2 + q.TolerancePx) * worldPerPixel, rings: f.Kind == StyleFeature.Shape.Polygon),
+                    "circle" => f.Kind == StyleFeature.Shape.Point
+                        && NearPoint(f, wx, wy, (Expression.Number(Get(paint, "circle-radius"), ctx, 5) + Expression.Number(Get(paint, "circle-stroke-width"), ctx, 0) + q.TolerancePx) * worldPerPixel),
+                    _ => false,
+                };
+                if (hit) found = f.Index >= 0 ? features.Get(f.Index) : f;   // the last drawn is on top: keep looking
+            }
+            if (found is not null) last = new Hit(found, layer.Id, sourceLayer, tile);
         }
-        return found is null ? null : new Hit(found, layer.Id, layer.SourceLayer, tile);
+        return last;
     }
 
     // fill-extrusion: along the cursor's ray. Near the point the ground is a plane: the ray at the height h meets it
@@ -92,7 +97,7 @@ internal sealed class VectorPicker
         var paint = layer.Paint;
         foreach (var tile in tiles)
         {
-            if (Features(style, source, tile, layer) is not { } features) continue;
+            foreach (var (features, sourceLayer) in Features(style, source, tile, layer))
             foreach (var f in features)
             {
                 if (f.Kind != StyleFeature.Shape.Polygon) continue;
@@ -106,7 +111,7 @@ internal sealed class VectorPicker
                 var a = P(h); var c = P(b);
                 if (Entry(f, a, c) is not { } t) continue;   // 0 at the roof's height, 1 at the base's
                 double entry = h - t * (h - b);
-                if (entry > bestEntry) { bestEntry = entry; best = new Hit(f.Index >= 0 ? features.Get(f.Index) : f, layer.Id, layer.SourceLayer, tile); }
+                if (entry > bestEntry) { bestEntry = entry; best = new Hit(f.Index >= 0 ? features.Get(f.Index) : f, layer.Id, sourceLayer, tile); }
             }
         }
         return best;
@@ -139,14 +144,18 @@ internal sealed class VectorPicker
         return new TileKey(z, Math.Clamp((int)Math.Floor(wx * n), 0, n - 1), Math.Clamp((int)Math.Floor(wy * n), 0, n - 1));
     }
 
-    FeatureTable? Features(MapStyleDocument style, StyleSource source, TileKey tile, MapStyleDocument.Layer layer)
+    // the layer's features in the tile, with the source layer each came from; "*" is every one (VectorTiles with no style)
+    IEnumerable<(FeatureTable Table, string? SourceLayer)> Features(MapStyleDocument style, StyleSource source, TileKey tile, MapStyleDocument.Layer layer)
     {
         if (source is GeoJsonSource geo)
         {
             bool complete = true;
-            return style.Features(geo, ref complete);
+            if (style.Features(geo, ref complete) is { } all) yield return (all, layer.SourceLayer);
+            yield break;
         }
-        return Tables(style, source, tile) is { } tables && layer.SourceLayer is { } sl && tables.TryGetValue(sl, out var t) ? t : null;
+        if (Tables(style, source, tile) is not { } tables || layer.SourceLayer is not { } sl) yield break;
+        if (sl == "*") { foreach (var kv in tables) yield return (kv.Value, kv.Key); yield break; }
+        if (tables.TryGetValue(sl, out var t)) yield return (t, sl);
     }
 
     // decoded tiles, the last few

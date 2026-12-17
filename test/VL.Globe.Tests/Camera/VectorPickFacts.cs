@@ -107,12 +107,12 @@ public class VectorPickFacts
         Assert.Equal(typeof(Feature), typeof(GlobePickNode).GetMethod("Update")!.ReturnType);
         var box = new NetTopologySuite.Geometries.GeometryFactory().ToGeometry(new NetTopologySuite.Geometries.Envelope(Lon - 0.001, Lon + 0.001, Lat - 0.001, Lat + 0.001));
         var given = new OtherFeature { Geometry = box, Attributes = new AttributesTable { { "name", "x" } } };
-        var layer = new GlobeFeatureLayerNode().Update(new IFeature[] { given });
+        var layer = new GlobeFeatureLayerNode().Update(out _, out _, new IFeature[] { given });
         var hit = PickCentre(View(16), layer);
         Assert.IsType<Feature>(hit!.Feature);
         Assert.Equal("x", hit.Feature.Attributes["name"]);
         var same = new Feature(box, new AttributesTable());
-        Assert.Same(same, PickCentre(View(16), new GlobeFeatureLayerNode().Update(new IFeature[] { same }))!.Feature);
+        Assert.Same(same, PickCentre(View(16), new GlobeFeatureLayerNode().Update(out _, out _, new IFeature[] { same }))!.Feature);
     }
 
     // Tilted at street level: a tall building between the eye and the ground point under the cursor is hit by its

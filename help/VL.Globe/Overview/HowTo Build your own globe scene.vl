@@ -3,6 +3,7 @@
   <NugetDependency Id="JgBLbWqLOG0LNgyqlSmigS" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="LEqcDoHU8g0j4IeQvqf5Fi" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="AJxF62RjBzpN5iK7QjNIWE" Location="VL.Globe" Version="0.0.0" />
+  <NugetDependency Id="ODnfbD0LTUVL1L5cXn83pS" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
   <Patch Id="SJOSI5kHcyQESwXf6utx4u">
     <Canvas Id="CIT3ajvmkSR0JXGgZiUQSd" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--
@@ -100,7 +101,7 @@
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="HRBkbSGr4JGI6vQtUn6Bsp" Comment="Status" Bounds="355,391,380,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="HRBkbSGr4JGI6vQtUn6Bsp" Comment="Error Message" Bounds="355,391,380,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -136,14 +137,13 @@
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
             <Pin Id="OcxDp3kqhcsP0Ty278Y9Jo" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="DNjxtWVjb6GlLrB30E0AXA" Name="Initial Longitude" Kind="InputPin" DefaultValue="10.6" />
-            <Pin Id="FX70o2XBrLvcbvCSsXROsp" Name="Initial Latitude" Kind="InputPin" DefaultValue="-1.6" />
+            <Pin Id="DNjxtWVjb6GlLrB30E0AXA" Name="Initial Center" Kind="InputPin" />
             <Pin Id="SqjixlQJ1c0R1wMIincnAo" Name="Initial Height" Kind="InputPin" DefaultValue="12000000" />
             <Pin Id="UKru94EbLzVLqleouNrxxE" Name="Initial Heading" Kind="InputPin" />
             <Pin Id="AjomFzhTbvcMjrdNqEmoxe" Name="Initial Tilt" Kind="InputPin" />
             <Pin Id="Neu2PRUbEgmkO5ZtoG0JGq" Name="Min Height" Kind="InputPin" DefaultValue="20" />
             <Pin Id="EG9BooPuOZDPDi88J4xeJY" Name="Max Height" Kind="InputPin" />
-            <Pin Id="I0u7JuaVTg9OWU35Prg0OY" Name="Field Of View" Kind="InputPin" />
+            <Pin Id="I0u7JuaVTg9OWU35Prg0OY" Name="Vertical Field Of View" Kind="InputPin" />
             <Pin Id="MgqFkMBG673MBKaW1CK5lq" Name="Max Tilt" Kind="InputPin" />
             <Pin Id="Dt5i8YU6HgANT5QUsG0e3N" Name="Radius" Kind="InputPin" />
             <Pin Id="AOAVGWbyLxdyBj7EfcnSo9" Name="Mouse" Kind="InputPin" DefaultValue="False" />
@@ -152,6 +152,25 @@
             <Pin Id="Q6BAjlznSkrP2HAEGCJ1PX" Name="Enabled" Kind="InputPin" />
             <Pin Id="KZ4MbYDrBKufVj5MpLu9XY" Name="View" Kind="OutputPin" />
           </Node>
+          <Node Bounds="169,170,80,19" Id="Q97DOZuwsRYbvg0qnoohfB">
+            <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="Coordinate" />
+              <PinReference Kind="InputPin" Name="X" />
+              <PinReference Kind="InputPin" Name="Y" />
+            </p:NodeReference>
+            <Pin Id="MHVB6BWOfxHGktEXqmdjlJ" Name="X" Kind="InputPin" DefaultValue="10.6">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="BxuRhnb5tE7xQzcMQsuI8N" Name="Y" Kind="InputPin" DefaultValue="-1.6">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Float64" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="TcGY9PzpatJbUNTTdh5dRt" Name="Result" Kind="OutputPin" />
+          </Node>
           <Node Bounds="453,260,125,19" Id="L9BkUZm4dBcBDo5TDZGd5p">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
@@ -159,8 +178,7 @@
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
             <Pin Id="JKyKRQbiSHwnjqPUQgVNEB" Name="View" Kind="InputPin" />
-            <Pin Id="VxbORf5BqoEPxVN5mT0jJ8" Name="Center Longitude" Kind="OutputPin" />
-            <Pin Id="LlChrJm7woqMZznkoDp5Ui" Name="Center Latitude" Kind="OutputPin" />
+            <Pin Id="VxbORf5BqoEPxVN5mT0jJ8" Name="Center" Kind="OutputPin" />
             <Pin Id="E3nDegqsUjtJLEcOtkZREU" Name="Height" Kind="OutputPin" />
             <Pin Id="DDcgBNkJoMjMuf0UTVrPvf" Name="Heading" Kind="OutputPin" />
             <Pin Id="MSdnaeBkP5NPxRKG5UYoEV" Name="Tilt" Kind="OutputPin" />
@@ -230,7 +248,7 @@
             <Pin Id="Lo6eX6n3UhGu7JBnzyBkW4" Name="Position" Kind="InputPin" />
             <Pin Id="BEmshGzzJzTNRTk8MVkXB3" Name="Dragging" Kind="InputPin" />
             <Pin Id="ENVlwkQPXAFZX5XlQBBwuo" Name="Result" Kind="OutputPin" />
-            <Pin Id="FE5xQoIzXrXPlCDOKrHPx4" Name="Degrees Per Screen" Kind="InputPin" />
+            <Pin Id="FE5xQoIzXrXPlCDOKrHPx4" Name="Turn Per Screen" Kind="InputPin" />
           </Node>
           <Node Bounds="98,340,260,19" Id="L7c7uBVvCRrYGUh3EOYlm2">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
@@ -249,7 +267,8 @@
             <Pin Id="MWcWhkC3mno23x3JsmiHH0" Name="Requests Sent" Kind="OutputPin" />
             <Pin Id="FGRW7q6nZ5jlnZlw8jfQ0k" Name="Bytes Received" Kind="OutputPin" />
             <Pin Id="HhXI65RyTelsiobNuiMjGh" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="Kh1baNePuked6yIdPCcbm9" Name="Status" Kind="OutputPin" />
+            <Pin Id="R7bQV3G2lDyNBOkMHQ2jRn" Name="Success" Kind="OutputPin" />
+            <Pin Id="Kh1baNePuked6yIdPCcbm9" Name="Error Message" Kind="OutputPin" />
             <Pin Id="DHumAobITXAMg5yn3r4O9u" Name="Max Zoom" Kind="InputPin" />
             <Pin Id="BMbFleG5vtRPWIrst2q8HH" Name="Screen Space Error" Kind="InputPin" />
             <Pin Id="ULIfoGuJPf0O0VNOHSSXro" Name="Max Requests In Flight" Kind="InputPin" />
@@ -355,6 +374,7 @@
         <Link Id="HCcZZBlULZxOsXkONfxijf" Ids="SBuwNxsKgRyBTMtggeQUD5,PKlr2Ts4VTqR71xPErIbzY" />
         <Link Id="PrTphcTMIxP5JODwA4O7iL" Ids="Tr1X3pEUFnMVSRT2xfteft,BxEUhPrYQ4NIPRRFGWMHbv" />
         <Link Id="FQvIMDtNkv9hpsSIKEOPEO" Ids="KZ4MbYDrBKufVj5MpLu9XY,JKyKRQbiSHwnjqPUQgVNEB" />
+        <Link Id="DyE8Y75zoZM0CAc27G6X3N" Ids="TcGY9PzpatJbUNTTdh5dRt,DNjxtWVjb6GlLrB30E0AXA" />
       </Patch>
     </Node>
   </Patch>

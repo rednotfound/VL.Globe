@@ -111,7 +111,7 @@ public class NavigationFacts
             double most = 0;
             foreach (var c in g.Coordinates)
             {
-                GlobeViewNodes.GlobeToScreen(v, out var p, out var visible, c.X, c.Y);
+                GlobeViewNodes.GlobeToScreen(v, out var p, out var visible, c);
                 Assert.True(visible, $"{c} hidden");
                 most = Math.Max(most, Math.Max(Math.Abs(p.X), Math.Abs(p.Y)));
             }

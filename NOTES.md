@@ -1074,3 +1074,20 @@ enough to suspect the 260-character limit; it was not the cause, but a short `%T
   `vvvv_gamma_8.0-win-x64`): the terrain help settles on 3072 m then 3042 m as on 7.4, turn/drag/wheel driven with
   the same numbers; Hong Kong in 3D draws its buildings, shadows, labels and terrain, turned and wheeled; 0 ERROR
   lines in either log.
+
+## 2026-12-17 — "VectorTiles shows nothing": no style meant nothing, and every signal pointed elsewhere
+
+- The user connected VectorTiles to a GlobeWindow, switched Enabled on, and saw an empty globe. Their guess: the
+  window's Create pins (`Bounds`, `Bound to Document`), configured in every help patch. Measured in vvvv 8.0 with
+  three scratch variants: a bare GlobeWindow with no Create pins and no camera draws the whole globe; the help
+  as shipped draws; **VectorTiles with no Style drew nothing at all**. The Create pins are a habit of vvvv's own
+  help (80 of 99 SceneWindows), not a need.
+- What made it hard: VectorTiles' `Status` said "no Style" in an IOBox nobody had, and Globe's log said "nothing
+  to draw: connect OpenStreetMap" - counting raster layers only, so it pointed at the wrong node. vvvv's own
+  nodes warn ON the node (`NodeContext.AddPersistentMessage`); ours did not.
+- Fixed: VectorTiles draws alone (URL, empty = OpenFreeMap, in plain colours; `"source-layer": "*"`); every node
+  that can fail shows the error on itself and as Success / Error Message; Globe's message counts every layer.
+- Migration traps on the way: Git Bash `sed -i` turned ten CRLF help patches into LF again (known, CLAUDE.md) -
+  restored per line from HEAD, since some files mix both; a Python `glob` with `/` returns `\` on Windows, and
+  `git show HEAD:<path with \>` returned nothing, so the first restore silently skipped every file. And ILSpy
+  prints a fraction default as `1.0 / 6.0`, which `Test-PatchedDefinitions.ps1` counted as a passed value.

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using VL.Core;
 using VL.Core.Import;
 
 using VLPath = VL.Lib.IO.Path;
@@ -202,9 +203,15 @@ internal static class TileCacheJanitor
 /// <summary>Chooses where tile layers keep their tiles on disk, how much and for how long.</summary>
 /// <remarks>Hand the output to the Cache pin of OpenStreetMap, XyzTiles and VectorTiles. Reads and deletes on disk only, never fetches.</remarks>
 [ProcessNode(Name = "TileCache", Category = "Globe.Layers")]
-public sealed class GlobeTileCacheNode
+public sealed class GlobeTileCacheNode : IDisposable
 {
     const long ScanEveryMs = 30_000;
+    readonly NodeWarning _warning;
+
+    public GlobeTileCacheNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal GlobeTileCacheNode() => _warning = new NodeWarning(null);
+    public void Dispose() => _warning.Dispose();
 
     GlobeTileCache? _cache;
     string _folder = "";
@@ -222,14 +229,15 @@ public sealed class GlobeTileCacheNode
 
     /// <param name="tiles">How many files are in the cache.</param>
     /// <param name="sizeMB">How much disk they take, in megabytes.</param>
-    /// <param name="status">The folder in use, or why the cache is off.</param>
+    /// <param name="success">False when the folder cannot be used; the cache is then off.</param>
+    /// <param name="errorMessage">Why the folder cannot be used; empty when it can.</param>
     /// <param name="folder">Where tiles go. Unconnected: the default folders under %LOCALAPPDATA%. An empty Path IOBox is the patch's own folder.</param>
     /// <param name="maxSize">Megabytes to keep; over it the oldest tiles are deleted. 0: no limit.</param>
     /// <param name="maxAge">Days a tile is used before it is fetched again, and deleted. 0: for ever.</param>
     /// <param name="clear">Deletes every tile in the cache.</param>
     /// <param name="enabled">Keeps fetched tiles on disk. Off: every start fetches again.</param>
     [return: Pin(Name = "Output")]
-    public GlobeTileCache Update(out int tiles, out float sizeMB, out string status,
+    public GlobeTileCache Update(out int tiles, out float sizeMB, out bool success, out string errorMessage,
         VLPath? folder = null, int maxSize = GlobeTileCache.DefaultMaxSizeMB, int maxAge = GlobeTileCache.DefaultMaxAgeDays,
         bool clear = false, bool enabled = true)
     {
@@ -270,11 +278,8 @@ public sealed class GlobeTileCacheNode
 
         tiles = _tiles;
         sizeMB = (float)(Interlocked.Read(ref _bytes) / 1048576.0);
-        status = _cache.Problem is { } problem ? problem
-            : !_cache.IsOn ? "off - tiles are not kept, every start fetches again"
-            : !_scanned ? $"{_cache}: counting..."
-            : maxSize > 0 ? $"{_cache}: {tiles} tiles, {sizeMB:F0} of {maxSize} MB"
-            : $"{_cache}: {tiles} tiles, {sizeMB:F0} MB, no limit";
+        // off is not a failure; a folder that cannot be used is (it switches the cache off, never back to the default)
+        Outcome.Set(_warning.Show(_cache.Problem), out success, out errorMessage);
         return _cache;
     }
 

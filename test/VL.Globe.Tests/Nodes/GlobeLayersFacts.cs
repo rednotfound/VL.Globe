@@ -37,7 +37,7 @@ public class GlobeLayersFacts
     {
         var node = new GlobeFeatureLayerNode();
         var features = new IFeature[] { new Feature(Square(T), new AttributesTable()), new Feature(null, new AttributesTable()), new Feature(F.CreatePolygon(), new AttributesTable()) };
-        var layer = node.Update(features);
+        var layer = node.Update(out _, out _, features);
         Assert.Single(layer.Geometries);
     }
 
@@ -45,9 +45,9 @@ public class GlobeLayersFacts
     [Fact]
     public void AGroupIsItsLayersInOrderLeftmostFirst()
     {
-        var osm = new OpenStreetMapNode().Update(enabled: true);
-        var shapes = new GlobeGeometryLayerNode().Update(new[] { Square(T) });
-        var hidden = new GlobeGeometryLayerNode().Update(new[] { Square(T) }, enabled: false);
+        var osm = new OpenStreetMapNode().Update(out _, out _, enabled: true);
+        var shapes = new GlobeGeometryLayerNode().Update(out _, out _, new[] { Square(T) });
+        var hidden = new GlobeGeometryLayerNode().Update(out _, out _, new[] { Square(T) }, enabled: false);
         var inner = new GlobeGroupSpectralNode().Update(new[] { shapes, hidden });
         var pins = global::VL.Lib.Collections.Spread<GlobeLayer>.Empty.ToBuilder(); pins.Add(osm); pins.Add(inner);   // the Group's two inputs
         var group = new GlobeGroupNode().Update(pins.ToSpread());
@@ -60,10 +60,10 @@ public class GlobeLayersFacts
     [Fact]
     public void AGroupSwitchedOffHidesAllOfIt()
     {
-        var osm = new OpenStreetMapNode().Update(enabled: true);
+        var osm = new OpenStreetMapNode().Update(out _, out _, enabled: true);
         var group = new GlobeGroupSpectralNode().Update(new[] { osm }, enabled: false);
         Assert.Empty(group.Leaves());
-        Assert.Empty(new OpenStreetMapNode().Update(enabled: false).Leaves());
+        Assert.Empty(new OpenStreetMapNode().Update(out _, out _, enabled: false).Leaves());
     }
 
     [Fact]

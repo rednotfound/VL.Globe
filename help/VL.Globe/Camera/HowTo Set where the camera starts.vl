@@ -3,6 +3,7 @@
   <NugetDependency Id="QOvGfyVeOjpzc1jzlSCohx" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="TgKhbdQBx5bkohvJXRhC26" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="E3pBPTtYSPMX64Xaevl2no" Location="VL.Globe" Version="0.0.0" />
+  <NugetDependency Id="QQKLpn4MjPpkdcLIQGzUuS" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
   <Patch Id="SaQ9auh1JELMDwmHl0Q4j8">
     <Canvas Id="IsIWi53xhCLgfWbVTaCyNJ" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--
@@ -62,14 +63,13 @@
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
             <Pin Id="QSkH26291pX7i9cBaPQpuS" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="DIXDJ8sdT2hx2VzPdPFrbY" Name="Initial Longitude" Kind="InputPin" />
-            <Pin Id="GvJrxC0V5Cr0MEjkb621uU" Name="Initial Latitude" Kind="InputPin" />
+            <Pin Id="DIXDJ8sdT2hx2VzPdPFrbY" Name="Initial Center" Kind="InputPin" />
             <Pin Id="R3JdHExfcoATOedYcLWWe1" Name="Initial Height" Kind="InputPin" />
             <Pin Id="D5iUMASm0VtRg0q9fSLuk9" Name="Initial Heading" Kind="InputPin" />
             <Pin Id="BwWyTDnlbqeMsrigaZMnHF" Name="Initial Tilt" Kind="InputPin" />
             <Pin Id="JXJ3eTAywuzrVPxBp70G6p" Name="Min Height" Kind="InputPin" />
             <Pin Id="TlFkH9bdLTIfbMsaQPLYxo" Name="Max Height" Kind="InputPin" />
-            <Pin Id="BWUH8VX57459pEKgqbfqtt" Name="Field Of View" Kind="InputPin" />
+            <Pin Id="BWUH8VX57459pEKgqbfqtt" Name="Vertical Field Of View" Kind="InputPin" />
             <Pin Id="Ph6DPBllW0VBPQxJ71xrUf" Name="Max Tilt" Kind="InputPin" />
             <Pin Id="TuwpDsEUl8499gBEApRV7g" Name="Radius" Kind="InputPin" />
             <Pin Id="ItRUiRPHT1QLDKKBIuk4Ji" Name="Mouse" Kind="InputPin" IsHidden="true" />
@@ -78,6 +78,17 @@
             <Pin Id="LqaQokLIR5mJgQo4gZzOPU" Name="Enabled" Kind="InputPin" />
             <Pin Id="E2TQQ0OwoME0VT43JzCXP2" Name="Output" Kind="OutputPin" />
             <Pin Id="JpdV0lgKw1gXnkr57T2EZZ" Name="View" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="300,270,80,19" Id="RVf0fqLpepmcSbJ1H6GSNz">
+            <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="Coordinate" />
+              <PinReference Kind="InputPin" Name="X" />
+              <PinReference Kind="InputPin" Name="Y" />
+            </p:NodeReference>
+            <Pin Id="MtxAbLWMCKsYXdvdJ6rKvo" Name="X" Kind="InputPin" />
+            <Pin Id="MwA7Y9F2bc5bKmR8mng5dJ" Name="Y" Kind="InputPin" />
+            <Pin Id="AjS5BH3gJVjA1HkFZKCfZr" Name="Result" Kind="OutputPin" />
           </Node>
           <Pad Id="FQVinKmqOFy417RRlNtt1Z" Comment="Initial Longitude" Bounds="300,180,60,15" ShowValueBox="true" isIOBox="true" Value="135.7681">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -94,12 +105,12 @@
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="UBnKfwHtsi0A0bEm6V9LcJ" Comment="Initial Heading" Bounds="510,180,60,15" ShowValueBox="true" isIOBox="true" Value="30">
+          <Pad Id="UBnKfwHtsi0A0bEm6V9LcJ" Comment="Initial Heading" Bounds="510,180,60,15" ShowValueBox="true" isIOBox="true" Value="0.0833">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="SjZDofILWtJM2qhwnQhiWU" Comment="Initial Tilt" Bounds="580,215,60,15" ShowValueBox="true" isIOBox="true" Value="45">
+          <Pad Id="SjZDofILWtJM2qhwnQhiWU" Comment="Initial Tilt" Bounds="580,215,60,15" ShowValueBox="true" isIOBox="true" Value="0.125">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
@@ -114,7 +125,7 @@
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="PxUmR2VJ7WHFtvVvwa1lPo" Comment="Max Tilt" Bounds="860,250,60,15" ShowValueBox="true" isIOBox="true" Value="60">
+          <Pad Id="PxUmR2VJ7WHFtvVvwa1lPo" Comment="Max Tilt" Bounds="860,250,60,15" ShowValueBox="true" isIOBox="true" Value="0.1667">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
@@ -173,7 +184,8 @@
             <Pin Id="Ffi22NFdcsb4JPzsCzcqnr" Name="View" Kind="OutputPin" />
             <Pin Id="HQPkpjv96yK4x59gSOKdOL" Name="Cursor" Kind="OutputPin" />
             <Pin Id="FKcJmBOD07HYKZ22h52Qkz" Name="Attribution" Kind="OutputPin" />
-            <Pin Id="Ois7JzIncKrhFHzKxRvUl4" Name="Status" Kind="OutputPin" />
+            <Pin Id="QQSmnWsny9A6pWjpz0LeSn" Name="Success" Kind="OutputPin" />
+            <Pin Id="Ois7JzIncKrhFHzKxRvUl4" Name="Error Message" Kind="OutputPin" />
           </Node>
           <Node Bounds="150,530,300,19" Id="N8NrU2WOHzqbIOkvQ3EOVv">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
@@ -182,8 +194,7 @@
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
             <Pin Id="Bx32b56F9xvWUoUaZXMkLk" Name="View" Kind="InputPin" />
-            <Pin Id="IskJR0dSXeKCUNycrON9KL" Name="Center Longitude" Kind="OutputPin" />
-            <Pin Id="KWkKinEEFCLYKN3qvfGGgm" Name="Center Latitude" Kind="OutputPin" />
+            <Pin Id="IskJR0dSXeKCUNycrON9KL" Name="Center" Kind="OutputPin" />
             <Pin Id="He9qLWEAQkWikQWlO4WfFU" Name="Height" Kind="OutputPin" />
             <Pin Id="Kgx2TSowWuuKOPAv6m3G6j" Name="Heading" Kind="OutputPin" />
             <Pin Id="T3QMZMPi2HHiZivFE4bJgC" Name="Tilt" Kind="OutputPin" />
@@ -205,7 +216,7 @@
               <Choice Kind="TypeFlag" Name="Float64" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="PfhqeNhoRkomRlZDkgZ5qx" Bounds="640,586,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; the view as it is now: metres, degrees, degrees">
+          <Pad Id="PfhqeNhoRkomRlZDkgZ5qx" Bounds="640,586,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; the view now: metres, cycles, cycles">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -222,8 +233,8 @@
           <Fragment Id="EzLobaEJzVRmiJYzXc8RFO" Patch="UeVEWwnaqO50NeQU1LGvzh" Enabled="true" />
         </ProcessDefinition>
         <Link Id="HieYLnRpBfWXSjyZVYarnE" Ids="QwUgOY2nI9El9YZaW7jKlf,NBGqY9RWkxuHC8skbuWBZN" />
-        <Link Id="NimPflqbTCWwixnLfdnRdC" Ids="FQVinKmqOFy417RRlNtt1Z,DIXDJ8sdT2hx2VzPdPFrbY" />
-        <Link Id="ADAIXb0f8BvXu7hiTtDuw6" Ids="DOpbWX2tYedIV24fAooXQI,GvJrxC0V5Cr0MEjkb621uU" />
+        <Link Id="NimPflqbTCWwixnLfdnRdC" Ids="FQVinKmqOFy417RRlNtt1Z,MtxAbLWMCKsYXdvdJ6rKvo" />
+        <Link Id="ADAIXb0f8BvXu7hiTtDuw6" Ids="DOpbWX2tYedIV24fAooXQI,MwA7Y9F2bc5bKmR8mng5dJ" />
         <Link Id="FoRw9pxWf8ICXBTUQf2mLo" Ids="BTK92FED3y6pDJg7snfCe9,R3JdHExfcoATOedYcLWWe1" />
         <Link Id="OVYg182sDleShdozfj6BSL" Ids="UBnKfwHtsi0A0bEm6V9LcJ,D5iUMASm0VtRg0q9fSLuk9" />
         <Link Id="Jv5FozyWgoScNRIMrzSW5l" Ids="SjZDofILWtJM2qhwnQhiWU,BwWyTDnlbqeMsrigaZMnHF" />
@@ -237,6 +248,7 @@
         <Link Id="DbtsR5joWZnnhHC2cNiDY4" Ids="PvCissGIQ0asBll3KSkvfq,Ker8K2LAZRIjLIjvLzH1Pd" />
         <Link Id="JFZi9APOmDiNfcEhf8DpIY" Ids="E2TQQ0OwoME0VT43JzCXP2,ILi6yej85G3a4ChWmvuNXI" />
         <Link Id="BxqaMtifq5Prxo629MOpjC" Ids="Ffi22NFdcsb4JPzsCzcqnr,Bx32b56F9xvWUoUaZXMkLk" />
+        <Link Id="QRbM1owTWNrBgZIYbcWmC2" Ids="AjS5BH3gJVjA1HkFZKCfZr,DIXDJ8sdT2hx2VzPdPFrbY" />
       </Patch>
     </Node>
   </Patch>

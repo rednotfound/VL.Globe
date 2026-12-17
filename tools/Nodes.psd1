@@ -6,7 +6,6 @@
     Nodes = @{
         # Globe
         'ToGlobe'                = 'GlobeCoordinates\.ToGlobe\('
-        'ToGlobe (Coordinate)'   = 'GlobeCoordinates\.ToGlobeCoordinate\('
         'FromGlobe'              = 'GlobeCoordinates\.FromGlobe\('
         'Globe'                  = 'new\s+[\w\.]*GlobeNode\('
         'GlobeWindow'            = 'GlobeWindow_P\.Create\('     # patched in VL.Globe.vl, not C#

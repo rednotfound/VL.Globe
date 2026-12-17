@@ -602,22 +602,7 @@
               <Choice Kind="OperationCallFlag" Name="ToGlobe" />
             </p:NodeReference>
           </Node>
-          <Pad Id="TMssi8kJpYHb6j9rYwuQQa" Bounds="925,1073,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Longitude, latitude, height to a position on the sphere.">
-            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-              <Choice Kind="TypeFlag" Name="String" />
-            </p:TypeAnnotation>
-            <p:ValueBoxSettings>
-              <p:fontsize p:Type="Int32">9</p:fontsize>
-              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
-            </p:ValueBoxSettings>
-          </Pad>
-          <Node Bounds="680,1124,120,19" Id="IouBqhnmOT7zcH3KnqhWJb">
-            <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
-              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
-              <Choice Kind="OperationCallFlag" Name="ToGlobe (Coordinate)" />
-            </p:NodeReference>
-          </Node>
-          <Pad Id="H6UccnvsFYhdNwa9dAO7YX" Bounds="925,1117,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; The same from NetTopologySuite's Coordinate.">
+          <Pad Id="TMssi8kJpYHb6j9rYwuQQa" Bounds="925,1073,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A coordinate (X longitude, Y latitude) and a height to a position on the sphere.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -632,7 +617,7 @@
               <Choice Kind="OperationCallFlag" Name="FromGlobe" />
             </p:NodeReference>
           </Node>
-          <Pad Id="OWcZ9idJ3h1Zv2xC3q17oF" Bounds="925,1161,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A position on the sphere back to longitude, latitude, height.">
+          <Pad Id="OWcZ9idJ3h1Zv2xC3q17oF" Bounds="925,1161,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A position on the sphere back to a coordinate and a height.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

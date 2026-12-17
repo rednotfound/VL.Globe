@@ -104,17 +104,17 @@ public class VectorTilesFacts
             var reader = new MapLibreStyleFileNode();
             using var node = new GlobeVectorTilesNode();
             var style = reader.Update(path, read: false);
-            var layer = node.Update(out _, out _, style, enabled: true);
+            var layer = node.Update(out _, out _, out _, style: style, enabled: true);
             Assert.Equal("#ff0000", Colour(layer.Vector!));
 
             File.WriteAllText(file, Style("#00ff00"));
             Assert.Same(style, reader.Update(path, read: false));   // the same value: not read again unasked
-            layer = node.Update(out _, out _, style, enabled: true);
+            layer = node.Update(out _, out _, out _, style: style, enabled: true);
             Assert.Equal("#ff0000", Colour(layer.Vector!));
             var again = reader.Update(path, read: true);
             Assert.NotSame(style, again);
             Assert.Same(again, reader.Update(path, read: true));    // a held Read reads once
-            layer = node.Update(out _, out _, again, enabled: true);
+            layer = node.Update(out _, out _, out _, style: again, enabled: true);
             Assert.Equal("#00ff00", Colour(layer.Vector!));
         }
         finally { File.Delete(file); }

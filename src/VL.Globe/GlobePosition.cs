@@ -54,19 +54,19 @@ public sealed class GlobePositionComponentNode
 {
     readonly GlobePosition _component = new();
 
-    /// <param name="longitude">Degrees east.</param>
-    /// <param name="latitude">Degrees north.</param>
+    /// <param name="coordinate">Longitude (X) and latitude (Y) in degrees. Unconnected: 0, 0.</param>
     /// <param name="height">Metres above sea level, or above the ground with Height Reference Ground.</param>
     /// <param name="heightReference">What Height is measured from: sea level, or the ground of the Terrain input.</param>
     /// <param name="radius">The globe's radius in scene units - the same as Globe's.</param>
     // Height Reference was added after Height (2026-12-13); pins link by id, saved patches keep theirs and SeaLevel
     // is what they had
     [return: Pin(Name = "Output")]
-    public GlobePosition Update(double longitude = 0, double latitude = 0, double height = 0,
+    // one Coordinate since 2026-12-17 (docs/DESIGN-NODES-2.md), as VL.Mapsui
+    public GlobePosition Update(NetTopologySuite.Geometries.Coordinate? coordinate = null, double height = 0,
         GlobeHeightReference heightReference = GlobeHeightReference.SeaLevel, float radius = 1f)
     {
-        _component.Longitude = longitude;
-        _component.Latitude = latitude;
+        _component.Longitude = coordinate?.X ?? 0;
+        _component.Latitude = coordinate?.Y ?? 0;
         _component.Height = height;
         _component.HeightReference = heightReference;
         _component.Radius = radius > 0 ? radius : 1f;

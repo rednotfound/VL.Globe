@@ -48,7 +48,8 @@
               <Pin Id="MS2sctTBhw5rCAsILTAMAR" Name="Background" Kind="InputPin" />
               <Pin Id="LPZklW1vpTnweVxfbqNlHo" Name="Entity" Kind="OutputPin" />
               <Pin Id="DMoen1SFJD8KTbd0mYms3w" Name="Attribution" Kind="OutputPin" />
-              <Pin Id="OmGugU4cmf5gN3PPZrPw6B" Name="Status" Kind="OutputPin" />
+              <Pin Id="OmGugU4cmf5gN3PPZrPw6B" Name="Success" Kind="OutputPin" />
+              <Pin Id="V4ZmBM1d8cFzhs20TBtPkk" Name="Error Message" Kind="OutputPin" />
             </Node>
             <Node Bounds="420,220,125,19" Id="KwqU4hStJmfOdqPbktmp01">
               <p:NodeReference LastCategoryFullName="Stride.Input" LastDependency="VL.Stride.Engine.vl">
@@ -132,7 +133,12 @@
                 <Choice Kind="TypeFlag" Name="String" />
               </p:TypeAnnotation>
             </Pin>
-            <Pin Id="VPSiiTNpgkx92QakAhcqf3" Name="Status" Kind="OutputPin">
+            <Pin Id="VPSiiTNpgkx92QakAhcqf3" Name="Success" Kind="OutputPin">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="Boolean" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="GIrGYpTUhZzCaq6pmlwKQ7" Name="Error Message" Kind="OutputPin">
               <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
                 <Choice Kind="TypeFlag" Name="String" />
               </p:TypeAnnotation>
@@ -154,6 +160,7 @@
           <Link Id="U2WzEfP2reh5WzImC6mz6S" Ids="NUCzDhTCjoACmMCdN674VP,DwWGxdb5qxU2W2evXCMAS6" IsHidden="true" />
           <Link Id="InFe5s5Xb3Ujm7Sng6lF1b" Ids="DMoen1SFJD8KTbd0mYms3w,SguVb9y0uMle14s2oHpS7d" IsHidden="true" />
           <Link Id="HnDfjFzNN0Plr9U7RGVQfG" Ids="OmGugU4cmf5gN3PPZrPw6B,VPSiiTNpgkx92QakAhcqf3" IsHidden="true" />
+          <Link Id="OgJpcgCSOp1WIIfRt5zaFf" Ids="V4ZmBM1d8cFzhs20TBtPkk,GIrGYpTUhZzCaq6pmlwKQ7" IsHidden="true" />
           <Link Id="L8Cgmku9u0nwlAoLq6116j" Ids="B1i6tQbOBzhwq3VZf4kvJc,KWXe3p1IucPBVcA7mPJfXa" />
           <Link Id="MDXAV74rarVeBz8lvATXdr" Ids="B1i6tQbOBzhwq3VZf4kvJc,KIjo7bI0f7hHD2l1jjmmEs" />
           <Link Id="JN6pV5FcW1mv5zs1W49KKE" Ids="B1i6tQbOBzhwq3VZf4kvJc,VG0twrLFa8qshP5OU3XJAZ" />

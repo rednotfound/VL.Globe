@@ -4,6 +4,7 @@ using System.IO;
 using BruTile.Cache;
 using BruTile.Predefined;
 using BruTile.Web;
+using VL.Core;
 using VL.Core.Import;
 
 namespace VL.Globe;
@@ -31,6 +32,9 @@ public sealed class GlobeTileSource
     }
 
     internal HttpTileSource Http { get; }
+
+    // the engine's last failure fetching or decoding a tile of this source, for the layer's Error Message
+    internal readonly RecentError Errors = new();
 
     /// <summary>The credit the tile server requires wherever its tiles are shown.</summary>
     public string Attribution { get; }
@@ -79,17 +83,26 @@ internal static class TileSourceFactory
 /// <summary>OpenStreetMap's standard tiles, as a layer of the globe.</summary>
 /// <remarks>Fetching is the Globe node's, and off until its Enabled is on. Show the credit.</remarks>
 [ProcessNode(Name = "OpenStreetMap", Category = "Globe.Layers")]
-public sealed class OpenStreetMapNode
+public sealed class OpenStreetMapNode : IDisposable
 {
     // one source per cache it was asked for, kept: an HttpTileSource's HttpClient cannot be released
     readonly Dictionary<string, GlobeTileSource> _sources = new(StringComparer.OrdinalIgnoreCase);
     readonly GlobeLayer _layer = new() { Name = "OpenStreetMap" };
+    readonly NodeWarning _warning;
 
+    public OpenStreetMapNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal OpenStreetMapNode() => _warning = new NodeWarning(null);
+
+    /// <param name="success">False while tiles fail to load.</param>
+    /// <param name="errorMessage">What failed in the last seconds; empty when nothing did.</param>
     /// <param name="opacity">0 to 1. Below it: the layers under it, or the globe's Background for the bottom one.</param>
+    /// <param name="name">The layer's name.</param>
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and draws while on.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(float opacity = 1f, GlobeTileCache? cache = null, bool enabled = false)
+    public GlobeLayer Update(out bool success, out string errorMessage,
+        float opacity = 1f, string name = "OpenStreetMap", GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
         TileCacheJanitor.Tend(cache);
@@ -99,35 +112,59 @@ public sealed class OpenStreetMapNode
         _layer.Raster = source;
         _layer.Opacity = Math.Clamp(opacity, 0f, 1f);
         _layer.Enabled = enabled;
+        _layer.Name = name ?? "";
+        Outcome.Set(_warning.Show(enabled ? source.Errors.Recent : ""), out success, out errorMessage);
         return _layer;
     }
+
+    public void Dispose() => _warning.Dispose();
 }
 
 /// <summary>Any XYZ tile server, as a layer of the globe.</summary>
 /// <remarks>Url has {z}, {x} and {y}. Attribution is what the server requires you to show.</remarks>
 [ProcessNode(Name = "XyzTiles", Category = "Globe.Layers")]
-public sealed class XyzTilesNode
+public sealed class XyzTilesNode : IDisposable
 {
     readonly Dictionary<string, GlobeTileSource> _sources = new(StringComparer.Ordinal);
     readonly GlobeLayer _layer = new() { Name = "XyzTiles" };
+    readonly NodeWarning _warning;
 
+    public XyzTilesNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
+    // tests: no editor to warn in
+    internal XyzTilesNode() => _warning = new NodeWarning(null);
+
+    /// <param name="success">False for a URL without {z}, {x} and {y}, or while tiles fail to load.</param>
+    /// <param name="errorMessage">What failed; empty when nothing did.</param>
     /// <param name="url">A tile URL template with {z}, {x} and {y}.</param>
     /// <param name="attribution">The credit the server requires.</param>
     /// <param name="opacity">0 to 1. Below it: the layers under it, or the globe's Background for the bottom one.</param>
+    /// <param name="name">The layer's name.</param>
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and draws while on.</param>
     [return: Pin(Name = "Output")]
-    public GlobeLayer Update(string url = "", string attribution = "", float opacity = 1f, GlobeTileCache? cache = null, bool enabled = false)
+    public GlobeLayer Update(out bool success, out string errorMessage,
+        string url = "", string attribution = "", float opacity = 1f, string name = "XyzTiles", GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
         TileCacheJanitor.Tend(cache);
         _layer.Opacity = Math.Clamp(opacity, 0f, 1f);
         _layer.Enabled = enabled;
-        if (string.IsNullOrWhiteSpace(url) || !url.Contains("{z}") || !url.Contains("{x}") || !url.Contains("{y}")) { _layer.Raster = null; return _layer; }
+        _layer.Name = name ?? "";
+        url = (url ?? "").Trim();
+        if (url.Length == 0) { _layer.Raster = null; Outcome.Set(_warning.Show(""), out success, out errorMessage); return _layer; }
+        if (!url.Contains("{z}") || !url.Contains("{x}") || !url.Contains("{y}"))
+        {
+            _layer.Raster = null;
+            Outcome.Set(_warning.Show("URL without {z}, {x} and {y}"), out success, out errorMessage);
+            return _layer;
+        }
         var key = url + "\n" + attribution + "\n" + cache.Key;
         if (!_sources.TryGetValue(key, out var s))
             _sources[key] = s = TileSourceFactory.Create(url, attribution, url, cache);
         _layer.Raster = s;
+        Outcome.Set(_warning.Show(enabled ? s.Errors.Recent : ""), out success, out errorMessage);
         return _layer;
     }
+
+    public void Dispose() => _warning.Dispose();
 }

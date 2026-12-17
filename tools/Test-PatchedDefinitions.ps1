@@ -44,8 +44,9 @@ else {
 }
 $csharp = $csharp -replace "`r", ''
 
-# A constant: what an unlinked pin reads. `__v_<id>` is a pin's stored default value.
-$literal = '^(?:-?\d[\w\.]*|true|false|null|"(?:[^"\\]|\\.)*"|default(?:\(.*\))?|__v_\w+)$'
+# A constant: what an unlinked pin reads. `__v_<id>` is a pin's stored default value. ILSpy prints a double
+# that is a simple fraction as one (GlobeCamera's Max Tilt, 60/360 since 2026-12-17: `1.0 / 6.0`).
+$literal = '^(?:-?\d[\w\.]*(?:\s*/\s*\d[\w\.]*)?|true|false|null|"(?:[^"\\]|\\.)*"|default(?:\(.*\))?|__v_\w+)$'
 # Made by the compiler, not by a link: node contexts, channels of unlinked pins, default collections.
 $generated = 'CreateSubContext|CompilationHelper\.|CreateDefault|GetBuilder\(|\.Commit\(\)'
 

@@ -61,26 +61,27 @@ public sealed class GlobeCameraNode : IDisposable
 
     public void Dispose() => _inputManager.Dispose();
 
-    /// <param name="initialLongitude">Degrees east to look at, on open and on Reset.</param>
-    /// <param name="initialLatitude">Degrees north to look at, on open and on Reset.</param>
+    /// <param name="initialCenter">Longitude (X) and latitude (Y) to look at, on open and on Reset. Unconnected: 0 E, 20 N.</param>
     /// <param name="initialHeight">Metres above the surface, on open and on Reset.</param>
-    /// <param name="initialHeading">Degrees clockwise from north the top of the view points to, on open and on Reset.</param>
-    /// <param name="initialTilt">Degrees from looking straight down, on open and on Reset.</param>
+    /// <param name="initialHeading">Where the top of the view points, in cycles clockwise from north (0.25 = east), on open and on Reset.</param>
+    /// <param name="initialTilt">How far from looking straight down, in cycles (0.125 = 45 degrees), on open and on Reset.</param>
     /// <param name="minHeight">The camera never comes lower, in metres.</param>
     /// <param name="maxHeight">The camera never goes higher, in metres.</param>
-    /// <param name="fieldOfView">Vertical field of view in degrees.</param>
-    /// <param name="maxTilt">The most the view can be tilted, in degrees.</param>
+    /// <param name="verticalFieldOfView">In cycles, as OrbitCamera's: 0.125 = 45 degrees.</param>
+    /// <param name="maxTilt">The most the view can be tilted, in cycles (at most 85 degrees).</param>
     /// <param name="radius">The globe's radius in scene units - the same as Globe's.</param>
     /// <param name="mouse">Moves with the mouse of the window it is shown in. Off: only Drag, ZoomByWheel and the navigation nodes move it.</param>
     /// <param name="screenHeight">The height of the view in pixels; 0 takes it from the window it is shown in.</param>
     /// <param name="reset">Goes back to the Initial values.</param>
     /// <param name="enabled">Off: the mouse does not move it.</param>
     /// <param name="view">The camera's state, for the navigation nodes, ScreenToGlobe and GlobeViewInfo.</param>
+    // Node round 2 (2026-12-17, docs/DESIGN-NODES-2.md): the place one Coordinate (VL.Mapsui's Initial Center),
+    // the angles in cycles as vvvv's own - OrbitCamera's Initial Vertical Field Of View is 0.14.
     [return: Pin(Name = "Output")]
     public Entity Update(
         out GlobeView view,
-        double initialLongitude = 0, double initialLatitude = 20, double initialHeight = 1.5e7, double initialHeading = 0, double initialTilt = 0,
-        double minHeight = 20, double maxHeight = 2.5e7, float fieldOfView = 45f, double maxTilt = 60, float radius = 1f,
+        NetTopologySuite.Geometries.Coordinate? initialCenter = null, double initialHeight = 1.5e7, double initialHeading = 0, double initialTilt = 0,
+        double minHeight = 20, double maxHeight = 2.5e7, float verticalFieldOfView = 0.125f, double maxTilt = 60.0 / 360, float radius = 1f,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] bool mouse = true,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] float screenHeight = 0f,
         bool reset = false, bool enabled = true)
@@ -88,8 +89,8 @@ public sealed class GlobeCameraNode : IDisposable
         _view.MinHeight = Math.Max(1, minHeight);
         _view.MaxHeight = Math.Max(_view.MinHeight, maxHeight);
         _view.Radius = radius > 0 ? radius : 1f;
-        _view.FovY = MathUtil.DegreesToRadians(Math.Clamp(fieldOfView, 1f, 170f));
-        _view.MaxTilt = Math.Clamp(maxTilt, 0, 85);
+        _view.FovY = MathUtil.DegreesToRadians(Math.Clamp(verticalFieldOfView * 360f, 1f, 170f));
+        _view.MaxTilt = Math.Clamp(maxTilt * 360, 0, 85);
 
         // the window this camera is shown in: its mouse, and its size (Stride's SplitMouseDevice reads them so)
         var device = _input.InputSource is { } source ? FirstMouse(source) : null;
@@ -101,11 +102,11 @@ public sealed class GlobeCameraNode : IDisposable
         _wasReset = reset;
         if (!_initialised || resetNow)
         {
-            _view.Longitude = initialLongitude;
-            _view.Latitude = Math.Clamp(initialLatitude, -89.9, 89.9);
+            _view.Longitude = initialCenter?.X ?? 0;
+            _view.Latitude = Math.Clamp(initialCenter?.Y ?? 20, -89.9, 89.9);
             _view.CenterElevation = _view.GroundUnderCentre();
-            _view.Heading = Engine.Camera.Navigation.WrapHeading(initialHeading);
-            _view.Tilt = Math.Clamp(initialTilt, 0, _view.MaxTilt);
+            _view.Heading = Engine.Camera.Navigation.WrapHeading(initialHeading * 360);
+            _view.Tilt = Math.Clamp(initialTilt * 360, 0, _view.MaxTilt);
             _initialised = true;
             _view.SetHeight(initialHeight);
             if (resetNow) GlobeViewLog.Write(_logger, _view);
@@ -138,7 +139,7 @@ public sealed class GlobeCameraNode : IDisposable
         var (near, far) = _view.ClipPlanes();
         _camera.NearClipPlane = near;
         _camera.FarClipPlane = far;
-        _camera.VerticalFieldOfView = fieldOfView;
+        _camera.VerticalFieldOfView = Math.Clamp(verticalFieldOfView * 360f, 1f, 170f);   // Stride's CameraComponent takes degrees
 
         view = _view;
         return _entity;
@@ -216,9 +217,9 @@ public sealed class GlobeDragRotateNode
     /// <param name="view">From GlobeCamera, or through Drag and ZoomByWheel.</param>
     /// <param name="position">The cursor in projection space, -1..1 - Mouse's Position in Projection.</param>
     /// <param name="dragging">True while the button is held - Mouse's Right Pressed.</param>
-    /// <param name="degreesPerScreen">Degrees the view turns for a drag across the whole width; tilting moves half as fast.</param>
+    /// <param name="turnPerScreen">Cycles the view turns for a drag across the whole width (0.5 = half a turn); tilting moves half as fast.</param>
     [return: Pin(Name = "Result")]
-    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float degreesPerScreen = 180f)
+    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float turnPerScreen = 0.5f)
     {
         if (view is null) return view;
         if (!dragging)
@@ -237,7 +238,7 @@ public sealed class GlobeDragRotateNode
             _last = position;
             return view;
         }
-        var (dh, dt) = Turn(position - last, degreesPerScreen);
+        var (dh, dt) = Turn(position - last, turnPerScreen * 360f);   // in cycles since 2026-12-17, as vvvv's angles
         _last = position;
         view.RotateBy(dh, dt);
         return view;

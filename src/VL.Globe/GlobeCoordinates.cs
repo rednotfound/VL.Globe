@@ -26,13 +26,20 @@ public static class GlobeCoordinates
     /// <summary>The sphere Web Mercator assumes: WGS84's equatorial radius, in metres.</summary>
     internal const double EarthRadius = 6378137.0;
 
-    /// <summary>A longitude and latitude, in degrees, as a position on the globe.</summary>
-    /// <param name="longitude">Degrees east.</param>
-    /// <param name="latitude">Degrees north.</param>
+    // Node round 2 (2026-12-17, docs/DESIGN-NODES-2.md): a place is ONE Coordinate in and out, as in VL.Mapsui;
+    // ToGlobe (Coordinate), the variant that differed only in that, went with it. Height is its own pin - a
+    // Coordinate's Z is not read, so a 2D and a 3D point land alike.
+
+    /// <summary>A longitude and latitude as a position on the globe.</summary>
+    /// <param name="coordinate">Longitude (X) and latitude (Y) in degrees. Unconnected: 0, 0.</param>
     /// <param name="height">Metres above the surface.</param>
     /// <param name="radius">The globe's radius in scene units.</param>
     [return: Pin(Name = "Position")]
-    public static Vector3 ToGlobe(double longitude, double latitude, double height = 0, float radius = 1f)
+    public static Vector3 ToGlobe(Coordinate? coordinate = null, double height = 0, float radius = 1f)
+        => ToGlobe(coordinate?.X ?? 0, coordinate?.Y ?? 0, height, radius);
+
+    // the same in two numbers: the engine's and the tests'
+    internal static Vector3 ToGlobe(double longitude, double latitude, double height = 0, float radius = 1f)
     {
         var lon = longitude * Math.PI / 180.0;
         var lat = latitude * Math.PI / 180.0;
@@ -47,9 +54,8 @@ public static class GlobeCoordinates
     /// <summary>A Coordinate (X longitude, Y latitude, Z metres) as a position on the globe.</summary>
     /// <param name="coordinate">X is longitude, Y latitude, Z height in metres (none is 0).</param>
     /// <param name="radius">The globe's radius in scene units.</param>
-    [Name("ToGlobe (Coordinate)")]
-    [return: Pin(Name = "Position")]
-    public static Vector3 ToGlobeCoordinate(Coordinate coordinate, float radius = 1f)
+    // not a node since 2026-12-17 (ToGlobe takes a Coordinate); kept for the tests of a Z read as height
+    internal static Vector3 ToGlobeCoordinate(Coordinate coordinate, float radius = 1f)
     {
         if (coordinate is null) return Vector3.Zero;
         var z = coordinate.Z;
@@ -82,10 +88,15 @@ public static class GlobeCoordinates
     /// <summary>A position on the globe as longitude, latitude and height.</summary>
     /// <param name="position">A position in scene units.</param>
     /// <param name="radius">The globe's radius in scene units.</param>
-    /// <param name="longitude">Degrees east, -180 to 180.</param>
-    /// <param name="latitude">Degrees north, -90 to 90.</param>
+    /// <param name="coordinate">Longitude (X, -180 to 180) and latitude (Y, -90 to 90) in degrees.</param>
     /// <param name="height">Metres above the surface; negative inside.</param>
-    public static void FromGlobe(Vector3 position, out double longitude, out double latitude, out double height, float radius = 1f)
+    public static void FromGlobe(Vector3 position, out Coordinate coordinate, out double height, float radius = 1f)
+    {
+        FromGlobe(position, out double longitude, out double latitude, out height, radius);
+        coordinate = new Coordinate(longitude, latitude);
+    }
+
+    internal static void FromGlobe(Vector3 position, out double longitude, out double latitude, out double height, float radius = 1f)
     {
         double x = position.X, y = position.Y, z = position.Z;
         var r = Math.Sqrt(x * x + y * y + z * z);

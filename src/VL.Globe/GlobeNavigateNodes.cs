@@ -26,17 +26,17 @@ public sealed class GlobeCenterOnNode
     public GlobeCenterOnNode(NodeContext nodeContext) => _logger = nodeContext.GetLogger();
 
     /// <param name="view">From GlobeCamera.</param>
-    /// <param name="longitude">Degrees east.</param>
-    /// <param name="latitude">Degrees north.</param>
+    /// <param name="center">Longitude (X) and latitude (Y) in degrees. Unconnected: Trigger does nothing.</param>
     /// <param name="trigger">Moves once when this turns on.</param>
+    // One Coordinate since 2026-12-17 (docs/DESIGN-NODES-2.md), as VL.Mapsui's CenterOn.
     [return: Pin(Name = "Output")]
-    public GlobeView? Update(GlobeView? view, double longitude = 0, double latitude = 0, bool trigger = false)
+    public GlobeView? Update(GlobeView? view, Coordinate? center = null, bool trigger = false)
     {
         bool rising = trigger && !_was;
         _was = trigger;
-        if (view is null || !rising) return view;
+        if (view is null || !rising || center is null) return view;
         var s = ViewState.Of(view);
-        (s with { Longitude = longitude, Latitude = latitude }).ApplyTo(view);
+        (s with { Longitude = center.X, Latitude = center.Y }).ApplyTo(view);
         GlobeViewLog.Write(_logger, view);
         return view;
     }
@@ -138,26 +138,36 @@ public sealed class GlobeFlyToNode
     public GlobeFlyToNode(NodeContext nodeContext) => _logger = nodeContext.GetLogger();
 
     /// <param name="view">From GlobeCamera.</param>
-    /// <param name="longitude">Degrees east to arrive at.</param>
-    /// <param name="latitude">Degrees north to arrive at.</param>
+    /// <param name="center">Longitude (X) and latitude (Y) in degrees to arrive at. Unconnected: Trigger does nothing.</param>
     /// <param name="zoomLevel">The zoom level to arrive at, as ZoomToLevel's.</param>
-    /// <param name="heading">Degrees clockwise from north the top of the view points to at the end.</param>
-    /// <param name="tilt">Degrees from looking straight down at the end.</param>
-    /// <param name="duration">Seconds the flight takes; 0 chooses by the distance, as MapLibre.</param>
+    /// <param name="heading">Where the top of the view points at the end, in cycles clockwise from north (0.25 = east).</param>
+    /// <param name="tilt">How far from looking straight down at the end, in cycles (0.125 = 45 degrees).</param>
+    /// <param name="duration">Seconds the flight takes. 0 jumps there.</param>
     /// <param name="trigger">Starts a flight when this turns on.</param>
     /// <param name="flying">True while on the way.</param>
+    // 2026-12-17 (docs/DESIGN-NODES-2.md): one Coordinate, angles in cycles, and Duration 0 a jump - until then 0
+    // chose a time by the distance "as MapLibre", which was wrong: MapLibre does that only when no duration is
+    // given at all, and jumps on 0, as Cesium and OpenLayers do (VL.Mapsui found and fixed the same claim 12-14).
     [return: Pin(Name = "Output")]
-    public GlobeView? Update(GlobeView? view, out bool flying, double longitude = 0, double latitude = 0, double zoomLevel = 12,
-        double heading = 0, double tilt = 0, double duration = 0, bool trigger = false)
+    public GlobeView? Update(GlobeView? view, out bool flying, Coordinate? center = null, double zoomLevel = 12,
+        double heading = 0, double tilt = 0, double duration = 3, bool trigger = false)
     {
         bool rising = trigger && !_was;
         _was = trigger;
         flying = false;
         if (view is null) return view;
-        if (rising)
+        if (rising && center is not null)
         {
-            var to = new ViewState(longitude, Math.Clamp(latitude, -89.9, 89.9),
-                Navigation.HeightForZoom(view, Math.Clamp(zoomLevel, 0, 22), latitude), heading, Math.Clamp(tilt, 0, view.MaxTilt));
+            double latitude = Math.Clamp(center.Y, -89.9, 89.9);
+            var to = new ViewState(center.X, latitude,
+                Navigation.HeightForZoom(view, Math.Clamp(zoomLevel, 0, 22), latitude), heading * 360, Math.Clamp(tilt * 360, 0, view.MaxTilt));
+            if (duration <= 0)
+            {
+                _flight = null;
+                to.ApplyTo(view);
+                GlobeViewLog.Write(_logger, view);
+                return view;
+            }
             _flight = new Flight(ViewState.Of(view), to, view.FovY, duration);
             _clock.Restart();
         }

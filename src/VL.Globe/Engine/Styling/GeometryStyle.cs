@@ -44,7 +44,7 @@ internal static class GeometryStyle
     }
 
     // the draped path's colours (GlobeNode.ToSk): the channels as they are, 0..255
-    static string Rgba(Color4 c) => string.Format(C, "rgba({0},{1},{2},{3})",
+    internal static string Rgba(Color4 c) => string.Format(C, "rgba({0},{1},{2},{3})",
         (int)Math.Clamp(c.R * 255, 0, 255), (int)Math.Clamp(c.G * 255, 0, 255), (int)Math.Clamp(c.B * 255, 0, 255), Math.Clamp(c.A, 0, 1));
 
     static void Write(StringBuilder sb, Geometry g)

@@ -139,20 +139,21 @@ public class TileCacheFacts : IDisposable
     {
         var node = new GlobeTileCacheNode();
         var folder = new VL.Lib.IO.Path(_root);
-        var first = node.Update(out _, out _, out _, folder, 0);
-        var second = node.Update(out _, out _, out _, folder, 0);
+        var first = node.Update(out _, out _, out _, out _, folder, 0);
+        var second = node.Update(out _, out _, out _, out _, folder, 0);
         Assert.Same(first, second);
         Assert.Equal(1, node.CachesBuilt);
         Assert.True(first.IsOn);
         Assert.True(Directory.Exists(first.RasterFolder) && Directory.Exists(first.VectorFolder));
 
-        var off = node.Update(out _, out _, out var status, folder, 0, enabled: false);
-        var aged = node.Update(out _, out _, out _, folder, 0, maxAge: 30);
+        var off = node.Update(out _, out _, out var offSuccess, out var offError, folder, 0, enabled: false);
+        var aged = node.Update(out _, out _, out _, out _, folder, 0, maxAge: 30);
         Assert.Equal(30, aged.MaxAgeDays);
         Assert.NotEqual(first.Key, aged.Key);   // a layer rebuilds its source for another age
         Assert.NotSame(first, off);
         Assert.False(off.IsOn);
-        Assert.StartsWith("off", status);
+        Assert.True(offSuccess);   // off is not a failure
+        Assert.Equal("", offError);
         Assert.Equal("off", off.Key);
     }
 
@@ -161,10 +162,11 @@ public class TileCacheFacts : IDisposable
     {
         var file = Write("occupied", 1);   // a file where the folder should be
         var node = new GlobeTileCacheNode();
-        var cache = node.Update(out _, out _, out var status, new VL.Lib.IO.Path(file), 0);
+        var cache = node.Update(out _, out _, out var success, out var errorMessage, new VL.Lib.IO.Path(file), 0);
         Assert.False(cache.IsOn);
         Assert.NotNull(cache.Problem);
-        Assert.StartsWith("off", status);
+        Assert.False(success);
+        Assert.False(string.IsNullOrEmpty(errorMessage));
         Assert.NotEqual(GlobeTileCache.Default.RasterFolder, cache.RasterFolder);
     }
 
@@ -176,12 +178,12 @@ public class TileCacheFacts : IDisposable
         Write(@"vector-tiles\host\a.pbf", 700_000, now);
         var node = new GlobeTileCacheNode();
         var folder = new VL.Lib.IO.Path(_root);
-        int tiles = 0; float mb = 0; string status = "";
-        for (int i = 0; i < 200 && tiles != 1; i++) { node.Update(out tiles, out mb, out status, folder, 1); await Task.Delay(10); }
+        int tiles = 0; float mb = 0; bool success = false;
+        for (int i = 0; i < 200 && tiles != 1; i++) { node.Update(out tiles, out mb, out success, out _, folder, 1); await Task.Delay(10); }
         // 1.4 MB over a limit of 1 MB: the older file is gone
         Assert.Equal(1, tiles);
         Assert.InRange(mb, 0.6f, 0.7f);
-        Assert.Contains("of 1 MB", status);
+        Assert.True(success);
         Assert.False(File.Exists(Path.Combine(_root, @"tiles\osm\1\0\0.png")));
     }
 
@@ -219,9 +221,9 @@ public class TileCacheFacts : IDisposable
     public void The_layers_take_a_cache_before_Enabled_and_TileCaches_pins_are_in_vvvvs_order()
     {
         static string[] Pins(Type node) => node.GetMethod("Update")!.GetParameters().Select(p => p.Name!).ToArray();
-        Assert.Equal(new[] { "opacity", "cache", "enabled" }, Pins(typeof(OpenStreetMapNode)));
-        Assert.Equal(new[] { "url", "attribution", "opacity", "cache", "enabled" }, Pins(typeof(XyzTilesNode)));
-        Assert.Equal(new[] { "attribution", "status", "style", "name", "cache", "enabled" }, Pins(typeof(GlobeVectorTilesNode)));
-        Assert.Equal(new[] { "tiles", "sizeMB", "status", "folder", "maxSize", "maxAge", "clear", "enabled" }, Pins(typeof(GlobeTileCacheNode)));
+        Assert.Equal(new[] { "success", "errorMessage", "opacity", "name", "cache", "enabled" }, Pins(typeof(OpenStreetMapNode)));
+        Assert.Equal(new[] { "success", "errorMessage", "url", "attribution", "opacity", "name", "cache", "enabled" }, Pins(typeof(XyzTilesNode)));
+        Assert.Equal(new[] { "attribution", "success", "errorMessage", "url", "style", "vectorStyle", "name", "cache", "enabled" }, Pins(typeof(GlobeVectorTilesNode)));
+        Assert.Equal(new[] { "tiles", "sizeMB", "success", "errorMessage", "folder", "maxSize", "maxAge", "clear", "enabled" }, Pins(typeof(GlobeTileCacheNode)));
     }
 }
