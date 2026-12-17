@@ -8,7 +8,7 @@ camera-relative session. **Re-planned 2026-11-21 around releases**, from the res
 
 **Waiting on the user (2026-12-17):** a look in vvvv at Ctrl+Shift+M (the Style Editor), the help patches
 `Layers\HowTo Draw vector tiles`, `HowTo Change a style's layers`, `HowTo Edit a style in the Style Editor` and the 18
-migrated in node round 2; the push of `main` (ahead of origin by node round 2, the default style, the style editor).
+migrated in node round 2; `main` pushed 12-17 (de77218).
 Next candidates for the style editor (docs/DESIGN-STYLE-EDITOR.md): a node per data-driven feature (one building
 red), text size and halo, reordering layers - none asked yet. VectorTiles Opacity and the plain style's look were
 left open in DESIGN-NODES-2.
