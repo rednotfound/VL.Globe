@@ -193,6 +193,12 @@ internal sealed class MapStyleDocument
     /// <summary>Vector tiles decoded so far, by zoom level: what drawing the globe has asked for.</summary>
     public IReadOnlyDictionary<int, int> DecodedByZoom { get { lock (_decoded) return new SortedDictionary<int, int>(_decoded); } }
     readonly Dictionary<int, int> _decoded = new();
+
+    /// <summary>The names of the layers the decoded vector tiles held, and how many tiles had any.</summary>
+    // read by VectorTiles to tell a style's schema from the tiles' (its default style falls back to plain colours)
+    public (IReadOnlyCollection<string> Names, int Tiles) SourceLayersSeen { get { lock (_seen) return (_seen.ToList(), _tilesWithLayers); } }
+    readonly HashSet<string> _seen = new();
+    int _tilesWithLayers;
     readonly HashSet<string> _dropped = new();   // layers that threw while drawing
 
     /// <summary>Fetches a resource (a vector tile, GeoJSON data) by URL; null when it does not exist or is not here yet. Set by the host.</summary>
@@ -247,7 +253,12 @@ internal sealed class MapStyleDocument
         if (bytes != null)
         {
             lock (_decoded) _decoded[key.Zoom] = _decoded.GetValueOrDefault(key.Zoom) + 1;
-            try { layers = VectorTile.Decode(bytes, key); }
+            try
+            {
+                layers = VectorTile.Decode(bytes, key);
+                if (layers is { Count: > 0 })
+                    lock (_seen) { _tilesWithLayers++; foreach (var n in layers.Keys) _seen.Add(n); }
+            }
             catch (Exception e) when (e is System.IO.InvalidDataException or ArgumentException or IndexOutOfRangeException)
             {
                 Skip($"tile {url}: {e.Message}");

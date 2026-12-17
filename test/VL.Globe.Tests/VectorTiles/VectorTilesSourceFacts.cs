@@ -66,4 +66,38 @@ public class VectorTilesSourceFacts
         Assert.Equal("raster-dem", sources.GetProperty("dem").GetProperty("type").GetString());
         Assert.Equal("water", json.RootElement.GetProperty("layers")[0].GetProperty("source-layer").GetString());
     }
+
+    // The default style (2026-12-17): Liberty, in the assembly, for a VectorTiles with neither Style nor Vector Style
+    [Fact]
+    public void The_default_style_is_in_the_assembly_and_reads_OpenMapTiles()
+    {
+        // its source is a TileJSON on the net; the tests read the fixture tiles instead
+        var doc = Parse(VectorTilesStyles.ReplaceVectorSources(VectorTilesStyles.DefaultStyle(), Path.Combine(Tiles(), "{z}-{x}-{y}.mvt")));
+        Assert.True(doc.Layers.Count > 50, $"{doc.Layers.Count} layers; skipped: {string.Join(" | ", doc.Skipped.Take(8))}");
+        Assert.IsType<VectorSource>(doc.Sources["openmaptiles"]);
+        var read = doc.Layers.Select(l => l.SourceLayer).OfType<string>().ToHashSet();
+        Assert.Contains("transportation", read);
+        Assert.Contains("water", read);
+    }
+
+    static bool OtherSchemaAfterBerlin(byte[] style)
+    {
+        var doc = Parse(VectorTilesStyles.ReplaceVectorSources(style, Path.Combine(Tiles(), "{z}-{x}-{y}.mvt")));
+        Assert.False(VectorTilesStyles.OtherSchema(doc, out _));   // no tile yet: nothing to tell
+        var complete = true;
+        Assert.NotNull(doc.Tile(doc.Sources.Values.OfType<VectorSource>().First(), new TileKey(14, 8802, 5374), ref complete));
+        return VectorTilesStyles.OtherSchema(doc, out _);
+    }
+
+    [Fact]
+    public void Tiles_with_none_of_the_styles_layers_are_another_schema()
+    {
+        // MapLibre's fixture tiles are Mapbox Streets v6: "water", "road", "landuse" ... - Liberty shares "water"
+        Assert.False(OtherSchemaAfterBerlin(VectorTilesStyles.DefaultStyle()));
+        var onlyOpenMapTiles = Encoding.UTF8.GetBytes("""
+            {"version":8,"sources":{"openmaptiles":{"type":"vector","url":"https://tiles.example.org/planet"}},
+             "layers":[{"id":"roads","type":"line","source":"openmaptiles","source-layer":"transportation"}]}
+            """);
+        Assert.True(OtherSchemaAfterBerlin(onlyOpenMapTiles));
+    }
 }

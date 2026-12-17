@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using VL.Globe.Engine.Styling;
@@ -28,6 +30,31 @@ internal static class VectorTilesStyles
 
     /// <summary>True for a tile address with {z}, {x} and {y}; otherwise the address of a TileJSON.</summary>
     internal static bool IsTemplate(string url) => url.Contains("{z}", StringComparison.Ordinal);
+
+    // The default style (2026-12-17, the user: "一份默认的 style...给所有的 Vector Tiles 来通用", OpenStreetMap's look).
+    // OSM's own website map (OpenStreetMap Carto) is raster only; its vector counterpart in the OSM look is OSM
+    // Liberty, here as OpenFreeMap's Liberty - the style the help used. It reads OpenMapTiles' schema.
+    internal const string DefaultStyleName = "default:liberty";
+
+    /// <summary>True once decoded tiles have shown layers and none is one the style reads.</summary>
+    internal static bool OtherSchema(MapStyleDocument style, out IReadOnlyCollection<string> seen)
+    {
+        var (names, tiles) = style.SourceLayersSeen;
+        seen = names;
+        if (tiles == 0) return false;
+        var read = new HashSet<string>(style.Layers.Select(l => l.SourceLayer).OfType<string>());
+        return !names.Any(read.Contains);
+    }
+
+    /// <summary>OpenFreeMap's Liberty style, embedded in the assembly.</summary>
+    internal static byte[] DefaultStyle()
+    {
+        using var s = typeof(VectorTilesStyles).Assembly.GetManifestResourceStream("VL.Globe.Styles.liberty.json")
+            ?? throw new InvalidOperationException("the default style is missing from VL.Globe.dll");
+        using var m = new System.IO.MemoryStream();
+        s.CopyTo(m);
+        return m.ToArray();
+    }
 
     /// <summary>A MapLibre vector source for <paramref name="url"/>: a TileJSON's address, or a template.</summary>
     internal static JsonObject Source(string url)

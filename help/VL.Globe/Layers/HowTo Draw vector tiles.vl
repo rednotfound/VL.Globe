@@ -27,7 +27,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="OzUbPpRalgrCVjVGdcCp5R" Bounds="60,90,640,58" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. VectorTiles alone draws the tiles at URL (empty: OpenFreeMap) in plain colours. A MapLibre style on Style draws them as the style says - here OpenFreeMap's Liberty: roads, water, land use, 3D buildings, labels and icons.">
+          <Pad Id="OzUbPpRalgrCVjVGdcCp5R" Bounds="60,90,640,58" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. VectorTiles alone draws OpenFreeMap's tiles, or the ones at URL, in the OpenStreetMap look (OpenFreeMap's Liberty style). A MapLibre style on Style draws them as it says - here Liberty again, from its URL; a Vector Style instead draws them in plain colours.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

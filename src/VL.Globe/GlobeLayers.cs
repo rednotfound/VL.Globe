@@ -276,6 +276,8 @@ public sealed class GlobeVectorTilesNode : IDisposable
     Engine.VectorTiles.VectorTileService? _service;
     (string Url, MapLibreStyle? Style, GlobeVectorStyle? Plain, string Cache) _key = ("\0", null, null, "");
     int _loggedVersion = -1;
+    // the default style is checked against the first tiles: none of its source layers in them = another schema
+    bool _checkSchema, _fellBack;
 
     public GlobeVectorTilesNode(NodeContext nodeContext)
     {
@@ -290,8 +292,8 @@ public sealed class GlobeVectorTilesNode : IDisposable
     /// <param name="success">False when the style or the tiles failed to load.</param>
     /// <param name="errorMessage">What failed; empty when nothing did.</param>
     /// <param name="url">A {z}/{x}/{y}.pbf template or a TileJSON address. Empty: the Style's own tiles, or OpenFreeMap's.</param>
-    /// <param name="style">A MapLibre style from MapLibreStyle (URL) or (File). Unconnected: plain colours.</param>
-    /// <param name="vectorStyle">The colours without a Style. Unconnected: light land, grey lines.</param>
+    /// <param name="style">A MapLibre style from MapLibreStyle (URL) or (File). Unconnected: OpenFreeMap's Liberty, the OpenStreetMap look.</param>
+    /// <param name="vectorStyle">Plain colours instead of a style, when Style is unconnected.</param>
     /// <param name="name">The layer's name.</param>
     /// <param name="cache">Where its tiles are kept, from TileCache. Unconnected: the default folder.</param>
     /// <param name="enabled">Fetches and draws while on.</param>
@@ -308,12 +310,22 @@ public sealed class GlobeVectorTilesNode : IDisposable
         if (!Equals(key, _key))
         {
             _key = key;
-            _service?.Dispose();
-            _loggedVersion = -1;
-            _service = style is null
-                ? new Engine.VectorTiles.VectorTileService("tiles:" + (url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource),
-                    Engine.VectorTiles.VectorTilesStyles.PlainStyle(url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource, vectorStyle ?? Engine.VectorTiles.VectorTilesStyles.Plain), cache)
-                : new Engine.VectorTiles.VectorTileService(style.Source, cache) { SourceOverride = url.Length > 0 ? url : null };
+            _fellBack = false;
+            // three looks, in order (2026-12-17): the Style wired; plain colours when a Vector Style is wired instead;
+            // else the default style, Liberty - on the user's URL too, as long as its tiles are OpenMapTiles'
+            _checkSchema = style is null && vectorStyle is null;
+            Rebuild(url, style, _checkSchema ? null : vectorStyle, cache);
+        }
+        else if (_checkSchema && !_fellBack && _service?.Document is { } shown
+                 && Engine.VectorTiles.VectorTilesStyles.OtherSchema(shown, out var seen))
+        {
+            // the tiles have none of the layers Liberty reads: draw them plain rather than not at all
+            _fellBack = true;
+            _checkSchema = false;
+            if (_logger is not null)
+                Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_logger, "VectorTiles {Name}: the tiles at {Url} are not OpenMapTiles' schema (layers {Layers}) - drawn in plain colours; connect a Style for them",
+                    name, url, string.Join(", ", seen));
+            Rebuild(url, null, Engine.VectorTiles.VectorTilesStyles.Plain, cache);
         }
         if (enabled) _service!.Start();
         _layer.Set(null, null, enabled, name);
@@ -328,6 +340,22 @@ public sealed class GlobeVectorTilesNode : IDisposable
         Outcome.Set(_warning.Show(enabled ? _service.Error : ""), out success, out errorMessage);
         return _layer;
     }
+
+    void Rebuild(string url, MapLibreStyle? style, GlobeVectorStyle? plain, GlobeTileCache cache)
+    {
+        _service?.Dispose();
+        _loggedVersion = -1;
+        var source = url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource;
+        _service = style is not null
+            ? new Engine.VectorTiles.VectorTileService(style.Source, cache) { SourceOverride = url.Length > 0 ? url : null }
+            : plain is not null
+                ? new Engine.VectorTiles.VectorTileService("tiles:" + source, Engine.VectorTiles.VectorTilesStyles.PlainStyle(source, plain), cache)
+                : new Engine.VectorTiles.VectorTileService(Engine.VectorTiles.VectorTilesStyles.DefaultStyleName, Engine.VectorTiles.VectorTilesStyles.DefaultStyle(), cache)
+                    { SourceOverride = url.Length > 0 ? url : null };
+    }
+
+    // tests: whether the node fell back from the default style to plain colours
+    internal bool FellBack => _fellBack;
 
     public void Dispose() { _service?.Dispose(); _warning.Dispose(); }
 }

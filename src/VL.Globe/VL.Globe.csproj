@@ -32,4 +32,9 @@
          unifies to one BruTile. Move them together or not at all. -->
     <PackageReference Include="BruTile" Version="5.0.6" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- VectorTiles' default style: OpenFreeMap's Liberty (MIT, from OSM Liberty), the copy help\Assets
+         holds; in the assembly so no path and no fetch stand between a bare VectorTiles and a map -->
+    <EmbeddedResource Include="Engine\VectorTiles\Styles\liberty.json" LogicalName="VL.Globe.Styles.liberty.json" />
+  </ItemGroup>
 </Project>

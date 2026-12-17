@@ -107,6 +107,12 @@ The log's view hash stays MapLibre's (degrees): it is pasted into MapLibre pages
 - **Not done: Opacity on VectorTiles.** Every pass of the GPU vector path (fills, lines, extrusions, symbols, the
   raster passes) reads its colours from the style; a layer-wide factor needs a constant in each shader path.
   Its own step, with a test per pass.
-- **Not decided:** the plain style's look. Water is a polygon in OpenMapTiles, so with no background the sea is
+- **Decided the same day (the user): one default style for every VectorTiles, the OpenStreetMap look.** OSM's own
+  website map (OpenStreetMap Carto) is raster; its vector counterpart in that look is OSM Liberty, so the default
+  is OpenFreeMap's Liberty, embedded in `VL.Globe.dll` (`Engine\VectorTiles\Styles\liberty.json`, the help's copy).
+  Order: a wired Style; else plain colours when a Vector Style is wired; else Liberty - on the URL's tiles too,
+  until the first decoded tiles hold none of the layers Liberty reads (another schema, e.g. Shortbread), when it
+  falls back to plain colours and says so in the log.
+- **Superseded:** the plain style's look. Water is a polygon in OpenMapTiles, so with no background the sea is
   paper-coloured and the land shows the globe's Background colour (as QGIS draws a vector tile layer with no
   style: one colour per kind, no background). A background layer would hide every layer under VectorTiles.

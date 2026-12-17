@@ -187,7 +187,7 @@ SOFTWARE.
 
 ## OSM Liberty, through OpenFreeMap's styles
 
-`help\Assets\liberty-3d.json` is OpenFreeMap's Liberty style - https://github.com/hyperknot/openfreemap-styles
+`help\Assets\liberty-3d.json`, and the same file in `VL.Globe.dll` (VectorTiles' default style since 2026-12-17), is OpenFreeMap's Liberty style - https://github.com/hyperknot/openfreemap-styles
 (MIT), a fork of OSM Liberty, https://github.com/maputnik/osm-liberty - with some label, shield and icon
 layers removed (`metadata.derived-from` in the file) and its buildings opaque (`fill-extrusion-opacity` 1, was 0.8). OSM Liberty's licence, code and design:
 
