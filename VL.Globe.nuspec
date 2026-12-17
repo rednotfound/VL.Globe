@@ -48,6 +48,8 @@
   </metadata>
   <files>
     <file src="VL.Globe.vl" target="" />
+    <!-- editor only: the Style Editor window (Ctrl+Shift+M); needs VL.HDE, which every vvvv carries -->
+    <file src="VL.Globe.HDE.vl" target="" />
     <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.dll" target="lib\net10.0\" />
     <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.xml" target="lib\net10.0\" />
     <file src="help\VL.Globe\**\*.vl" target="help\" />

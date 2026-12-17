@@ -18,7 +18,7 @@ from a UI. The answer given, and agreed by the user the same day:
 | step | what | state |
 |---|---|---|
 | 1 | Nodes that change a style's layers by id: `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity`, plus `MapLibreStyle (Default)` to start from the built-in style | built 2026-12-17 |
-| 2 | A window in the editor that lists the style's layers, with show/hide, colour and width. What it changes is written back to these nodes or to the style file | next |
+| 2 | The Style Editor window (Ctrl+Shift+M): the layers of the selected `MapLibreStyle (File)`'s file, with show/hide, colour, width and opacity, written to the file | built 2026-12-17 |
 | 3 | Everything else (expressions, text, icons, filters) stays in Maputnik, then `Read` | exists |
 
 ## Step 1: the Set... nodes
@@ -83,3 +83,58 @@ made into values.
 - With a wrong id: `no layer 'nosuch' in the style` on the node, which is outlined as a warning.
 
 Tests: `test\VL.Globe.Tests\VectorTiles\StyleEditFacts.cs`.
+
+## Step 2: the Style Editor window
+
+**Where the changes are kept: the style file, not the patch.** The plan at first said the window would write
+its changes "to these nodes or to the style file". The user asked whether all those nodes were still needed
+once there was an editor, and they are not. A window that adds a Set... node per change would leave the patch
+a long chain of them. So the decisions are:
+
+- **The window writes the `.json` file.** `MapLibreStyle (File)` reads it, and the patch keeps two nodes
+  however much is changed.
+- **The file is the one Maputnik opens.** It can go back and forth between the two editors, and onto a
+  MapLibre web page.
+- **The Set... nodes stay** for what a file cannot do: changes while the patch runs (a button, an
+  animation, data). The help patch "Change a style's layers" now says so.
+
+**The shape.** It is VL.NetTopologySuite's GeometryEditor again:
+
+- **`VL.Globe.HDE.vl`**, the editor-only document beside the package document, holds an `Application`.
+  `Command` ("Style Editor", Ctrl+Shift+M) feeds `WindowFactory`, which opens a `SkiaWindow` whose input is
+  the hidden node `StyleEditorWindow`. Ctrl+Shift+M is free in the Gray Book's shortcut list.
+  `build.ps1` stages the document, evicts its `VL.Globe_HDE_Plugin` cache, and the nuspec ships it.
+- **Which node the window edits.** It edits the `MapLibreStyle (File)` selected in the patch. The node knows
+  its `UniqueId` from its `NodeContext`, and a static list pairs the two, as with GeometryEditor. With none
+  selected, the window keeps the node it showed last, else takes the one made last.
+- **`StyleFileSession`** is the model, with no Skia. It reads the file and applies the same edits as the
+  Set... nodes (`StyleEdits.ApplyTo`). It writes indented JSON with non-ASCII left readable, through a
+  temporary file. It keeps undo and redo as whole documents, and takes a file saved elsewhere as it is,
+  starting the history again.
+- **After every write the node is asked to read the file again** (`RequestRead`, the Read pin pressed by
+  the window).
+- **No blank frames.** VectorTiles now keeps the old style on screen until the new one has loaded, for any
+  change of style. Each reload took about 0.5 s in vvvv.
+- **A file that does not exist yet** can be made from the default style (Liberty), with a button in the
+  window. That is how the built-in style is edited.
+- **The window, `StyleEditorLayer`:**
+  - the layers on the left, with a visible box, a colour swatch, the id and the type; typing filters them;
+  - the selected layer on the right, with Visible, Colour (a saturation/value square, a hue bar and an
+    alpha bar), Width and Opacity;
+  - a drag is written when the mouse is released, so one release is one undo step;
+  - a value the style sets by zoom or by data shows as "by zoom", and a pick replaces it.
+
+**Seen in vvvv** (2026-12-17, a scratch patch, Tokyo at 2500 m, clicks posted to the window, the mouse not
+used):
+
+- **No file yet:** the window showed "the file does not exist" and its button. Pressing it wrote the file,
+  99 layers.
+- **Filter:** typing "water" left 6 of 99 layers.
+- **Recolour:** selecting `water` and dragging hue, then saturation and value, made `#ef2318`. The globe
+  drew red water.
+- **Undo:** two Undo clicks gave blue water again.
+- **The extension:** the log said `Starting VL.Globe.HDE` with no error.
+- **Not tried:** the Ctrl+Shift+M shortcut itself needs a real keyboard, and is the user's to try.
+
+Tests: `test\VL.Globe.Tests\VectorTiles\StyleEditorFacts.cs`. The window is drawn offscreen there to
+`%TEMP%\vlglobe-style-editor.png`.

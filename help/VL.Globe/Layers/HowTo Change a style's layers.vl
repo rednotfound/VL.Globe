@@ -27,7 +27,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="QIrGYpTUhZzCaq6pmlwKQ7" Bounds="60,90,640,72" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. A style is a list of layers, each with an id (water, road_minor, building ...). SetLayerVisible, SetLayerColor, SetLayerWidth and SetLayerOpacity change the layers with an id, or every id starting so when it ends in *. Chain them; a wrong id shows on the node. The ids are in the style's .json, or in Maputnik.">
+          <Pad Id="QIrGYpTUhZzCaq6pmlwKQ7" Bounds="60,90,640,72" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. For changes while the patch runs (a button, an animation, data): SetLayerVisible, SetLayerColor, SetLayerWidth and SetLayerOpacity change the layers with an id (water, road_minor ...), or every id starting so when it ends in *. A wrong id shows on the node. A look to keep belongs in the style file: see HowTo Edit a style in the Style Editor.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

@@ -131,6 +131,9 @@ foreach ($pkg in $Packages) {
     $stale = @(
         Join-Path $env:USERPROFILE ".nuget\packages\$($meta.id.ToLowerInvariant())\$($meta.version)"
         Join-Path (Split-Path (& (Join-Path $RepoRoot 'tools\Find-Vvvv.ps1')) -Parent) "package-cache\$($meta.id).$($meta.version)"
+        # the editor-only companion (VL.Globe.HDE.vl, the Style Editor window, 2026-12-17) compiles to its own
+        # folder and is recompiled only when the .HDE.vl changes, not the dll it calls (VL.NetTopologySuite, 2026-11-08)
+        Join-Path (Split-Path (& (Join-Path $RepoRoot 'tools\Find-Vvvv.ps1')) -Parent) "package-cache\$($meta.id)_HDE_Plugin.$($meta.version)"
     )
     foreach ($dir in $stale) {
         # Named targets only, and each must look like the package it claims to be.
@@ -152,6 +155,10 @@ foreach ($pkg in $Packages) {
     New-Item -ItemType Directory -Force -Path $pkg.PkgDir | Out-Null
 
     Copy-Item $pkg.VlFile -Destination $pkg.PkgDir
+    # <Package>.HDE.vl beside the package document: the editor-only companion, picked up by vvvv from the
+    # package folder without the user referencing it (VL.Globe: the Style Editor window)
+    $hde = [IO.Path]::ChangeExtension($pkg.VlFile, '.HDE.vl')
+    if (Test-Path $hde) { Copy-Item $hde -Destination $pkg.PkgDir; Write-Host "      $(Split-Path $hde -Leaf)  (editor only)" }
     Copy-Item $pkg.Nuspec -Destination $pkg.PkgDir
 
     [xml]$vl = Get-Content $pkg.VlFile -Raw

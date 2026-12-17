@@ -6,7 +6,7 @@ camera-relative session. **Re-planned 2026-11-21 around releases**, from the res
 
 **Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
 
-**Style editor, step 1, 2026-12-17** (branch `feature/style-layer`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 (a window listing the layers) next. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
+**Style editor, step 1, 2026-12-17** (branch `feature/style-layer`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 built the same day: the Style Editor window (Ctrl+Shift+M) edits the style file of the selected `MapLibreStyle (File)`; the Set... nodes stay for changes while a patch runs. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
 
 **Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3
 done and merged into `main`, step 4 open; the working version `0.1.1-alpha` moved to **vvvv gamma 8.0** the same

@@ -352,10 +352,11 @@ public sealed class GlobeVectorTilesNode : IDisposable
     void Rebuild(string url, MapLibreStyle? style, GlobeVectorStyle? plain, GlobeTileCache cache)
     {
         var old = _service;
-        // the same style changed by a Set... node: draw the old one meanwhile, and take its JSON instead of a fetch
+        // any change of style or source: the old one is drawn until the new one has loaded (a Set... node, a
+        // Read, the Style Editor's save); the same style changed by Set... nodes also takes its JSON, no fetch
         var sameSource = style is not null && old is { Document: not null } && ReferenceEquals(_loadedRead, style.Read);
-        if (sameSource) { _previous?.Dispose(); _previous = old; }
-        else { old?.Dispose(); _previous?.Dispose(); _previous = null; }
+        if (old is { Document: not null }) { _previous?.Dispose(); _previous = old; }
+        else old?.Dispose();   // not loaded yet (changes in quick succession): the one drawn stays
         _loggedVersion = -1;
         var source = url.Length > 0 ? url : Engine.VectorTiles.VectorTilesStyles.DefaultSource;
         _service = style is not null

@@ -70,12 +70,59 @@ public sealed class MapLibreStyleDefaultNode
 }
 
 /// <summary>A MapLibre style in a .json file, for VectorTiles.</summary>
-/// <remarks>To edit a style, open the file in Maputnik (maplibre.org/maputnik), save it there, then press Read.</remarks>
+/// <remarks>Select it and press Ctrl+Shift+M for the Style Editor; for the rest open the file in Maputnik (maplibre.org/maputnik), save, press Read.</remarks>
+// Since 2026-12-17 the Style Editor window edits the file of the node selected in the patch: live instances
+// are listed by their UniqueId, as GeometryEditor's (VL.NetTopologySuite), and the window asks for a read
+// after it wrote the file (RequestRead) - the Read pin, pressed by the window.
 [ProcessNode(Name = "MapLibreStyle (File)", Category = "Globe.Styles")]
-public sealed class MapLibreStyleFileNode
+public sealed class MapLibreStyleFileNode : IDisposable
 {
+    static readonly object Gate = new();
+    static readonly System.Collections.Generic.List<MapLibreStyleFileNode> Live = new();
+
     MapLibreStyle? _style;
     bool _lastRead;
+    volatile bool _readRequested;
+
+    /// <summary>Makes the node.</summary>
+    public MapLibreStyleFileNode(VL.Core.NodeContext nodeContext)
+    {
+        Id = nodeContext.Path.Stack.IsEmpty ? default : nodeContext.Path.Stack.Peek();
+        DocumentName = DocumentNameOf(Id);
+        lock (Gate) Live.Add(this);
+    }
+
+    // tests: a node in no document
+    internal MapLibreStyleFileNode() { lock (Gate) Live.Add(this); }
+
+    internal VL.Core.UniqueId Id { get; }
+
+    /// <summary>The document the node sits in, without its extension; null when unknown.</summary>
+    internal string? DocumentName { get; }
+
+    /// <summary>The full path of the file on Path, whether it exists or not; null when none is set.</summary>
+    internal string? FilePath { get; private set; }
+
+    /// <summary>Reads the file again at the next frame, as a press of Read.</summary>
+    internal void RequestRead() => _readRequested = true;
+
+    internal static MapLibreStyleFileNode? Find(VL.Core.UniqueId id) { lock (Gate) return Live.LastOrDefault(n => n.Id == id); }
+    internal static MapLibreStyleFileNode? Latest { get { lock (Gate) return Live.LastOrDefault(); } }
+    internal bool IsAlive { get { lock (Gate) return Live.Contains(this); } }
+
+    static string? DocumentNameOf(VL.Core.UniqueId id)
+    {
+        if (id.IsDefault) return null;
+        try
+        {
+            var path = VL.Core.AppHost.CurrentOrGlobal.GetDocumentPath(id);
+            return string.IsNullOrWhiteSpace(path) ? null : System.IO.Path.GetFileNameWithoutExtension(path);
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Removes the node.</summary>
+    public void Dispose() { lock (Gate) Live.Remove(this); }
 
     // Read as vvvv's FileReader and VL.OpenStreetMap's ReadOSM name it, on its rising edge only
     /// <param name="path">A style .json file.</param>
@@ -84,8 +131,10 @@ public sealed class MapLibreStyleFileNode
     public MapLibreStyle? Update(VLPath? path = null, bool read = false)
     {
         var p = path?.Value ?? "";
-        bool pressed = read && !_lastRead;
+        bool pressed = read && !_lastRead || _readRequested;
         _lastRead = read;
+        _readRequested = false;
+        FilePath = p.Length == 0 || Directory.Exists(p) ? null : Path.GetFullPath(p);
         // an empty Path IOBox gives the document's folder: no file, no style
         if (p.Length == 0 || (pressed || _style?.Source != p) && !File.Exists(p)) return _style = null;
         if (pressed || _style?.Source != p) _style = new MapLibreStyle(p);

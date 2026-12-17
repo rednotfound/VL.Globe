@@ -60,31 +60,42 @@ internal static class StyleEdits
         if (edits.Count == 0) return styleJson;
         var root = JsonNode.Parse(styleJson)!.AsObject();
         var layers = root["layers"] as JsonArray ?? new JsonArray();
-        foreach (var edit in edits)
-        {
-            int matched = 0;
-            var refused = new List<string>();
-            foreach (var layer in layers.OfType<JsonObject>())
-            {
-                var id = (string?)layer["id"] ?? "";
-                if (!edit.Matches(id)) continue;
-                matched++;
-                var type = (string?)layer["type"] ?? "";
-                if (edit.Kind == StyleEditKind.Visible)
-                {
-                    Section(layer, "layout")["visibility"] = edit.Value.DeepClone();
-                    continue;
-                }
-                var table = edit.Kind switch { StyleEditKind.Color => Colors, StyleEditKind.Opacity => Opacities, _ => Widths };
-                if (!table.TryGetValue(type, out var properties)) { refused.Add($"{id} ({type})"); continue; }
-                var paint = Section(layer, "paint");
-                foreach (var p in properties) paint[p] = edit.Value.DeepClone();
-            }
-            edit.Problem = matched == 0 ? $"no layer '{edit.Layer}' in the style"
-                : refused.Count == matched ? $"no {What(edit.Kind)} on {string.Join(", ", refused.Take(3))}{(refused.Count > 3 ? " ..." : "")}"
-                : "";
-        }
+        foreach (var edit in edits) edit.Problem = ApplyTo(layers, edit);
         return System.Text.Encoding.UTF8.GetBytes(root.ToJsonString());
+    }
+
+    /// <summary>Applies one edit to a style's layers in place; returns what it could not do, empty when nothing.</summary>
+    // shared by the Set... nodes and the Style Editor window, so both change a style the same way
+    internal static string ApplyTo(JsonArray layers, StyleEdit edit)
+    {
+        int matched = 0;
+        var refused = new List<string>();
+        foreach (var layer in layers.OfType<JsonObject>())
+        {
+            var id = (string?)layer["id"] ?? "";
+            if (!edit.Matches(id)) continue;
+            matched++;
+            var type = (string?)layer["type"] ?? "";
+            if (edit.Kind == StyleEditKind.Visible)
+            {
+                Section(layer, "layout")["visibility"] = edit.Value.DeepClone();
+                continue;
+            }
+            if (PropertiesOf(edit.Kind, type) is not { } properties) { refused.Add($"{id} ({type})"); continue; }
+            var paint = Section(layer, "paint");
+            foreach (var p in properties) paint[p] = edit.Value.DeepClone();
+        }
+        return matched == 0 ? $"no layer '{edit.Layer}' in the style"
+            : refused.Count == matched ? $"no {What(edit.Kind)} on {string.Join(", ", refused.Take(3))}{(refused.Count > 3 ? " ..." : "")}"
+            : "";
+    }
+
+    /// <summary>The paint properties an edit of this kind sets on a layer of this type; null for none.</summary>
+    internal static string[]? PropertiesOf(StyleEditKind kind, string layerType)
+    {
+        if (kind == StyleEditKind.Visible) return null;
+        var table = kind switch { StyleEditKind.Color => Colors, StyleEditKind.Opacity => Opacities, _ => Widths };
+        return table.TryGetValue(layerType, out var properties) ? properties : null;
     }
 
     /// <summary>The ids and types of a style's layers, in drawing order.</summary>

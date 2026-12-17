@@ -8,6 +8,7 @@
 	</Topic>
 	<Topic title="Layers">
 		<VLDocument link="Layers\HowTo Draw vector tiles.vl" tags="vectorTiles,mapLibreStyle,maplibre,style,json,maputnik,openfreemap,liberty,url,file,read,labels,icons,buildings,mvt" />
+		<VLDocument link="Layers\HowTo Edit a style in the Style Editor.vl" tags="style,editor,styleEditor,mapLibreStyle,file,json,maputnik,layer,colour,color,width,opacity,visible,hide,ctrl+shift+m,default,liberty,read" />
 		<VLDocument link="Layers\HowTo Change a style's layers.vl" tags="setLayerVisible,setLayerColor,setLayerWidth,setLayerOpacity,mapLibreStyle,default,style,layer,id,edit,editor,colour,color,width,opacity,visible,hide,maputnik" />
 		<VLDocument link="Layers\HowTo Choose a vector tile style.vl" tags="vectorTiles,mapLibreStyle,style,openfreemap,versatiles,carto,positron,dark,voyager,liberty,bright,geometry,shapes,over,group,url" />
 		<VLDocument link="Layers\HowTo Stack tile layers.vl" tags="xyzTiles,openStreetMap,group,layers,opacity,tiles,stack,blend,xyz,url,opentopomap,raster,imagery,basemap,attribution" />
