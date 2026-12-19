@@ -90,7 +90,7 @@ internal sealed class TerrainTiles : IDisposable
             }
         }
         // the source tiles under the wanted DEM tiles, coarse first
-        var keys = wanted.Select(g => SourceKey(Want(g))).Distinct().ToList();
+        var keys = wanted.Select(g => Available(SourceKey(Want(g)), _failed)).Distinct().ToList();
         _keepTiles = CacheSize.For(keys.Count << (2 * _inside), 100, 266_000, 256L << 20);
         foreach (var k in DrawSet.Requests(keys, Asked))
         {
@@ -108,6 +108,21 @@ internal sealed class TerrainTiles : IDisposable
     TileKey FirstInside(TileKey sourceKey) => new(sourceKey.Zoom + _inside, sourceKey.X << _inside, sourceKey.Y << _inside);
 
     bool Asked(TileKey sourceKey) => _jobs.ContainsKey(sourceKey) || _failed.Contains(sourceKey) || _pyramid.Contains(FirstInside(sourceKey));
+
+    // The source tile to ask for in place of a wanted one: itself, or - when it or an ancestor answered 404 - the
+    // parent of the coarsest that did. "The ancestor serves" needs the ancestor asked for: until 2026-12-20 only the
+    // wanted tiles and FallbackZoom were, so where Mapterhorn stops at z12 (Hong Kong) a view whose tiles all wanted
+    // z13+ stood on zoom 2's heights. One level a round trip: each 404 moves the ask one level up.
+    internal static TileKey Available(TileKey key, IReadOnlySet<TileKey> failed)
+    {
+        var ask = key;
+        for (var a = key; ; a = a.Parent)
+        {
+            if (failed.Contains(a)) ask = a.Parent;
+            if (a.Zoom == 0) break;
+        }
+        return ask;
+    }
 
     // a source tile under one that failed does not exist either
     bool Gone(TileKey k)

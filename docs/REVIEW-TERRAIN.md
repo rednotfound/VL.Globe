@@ -62,6 +62,9 @@ build; none merged before the decision.
 **E0 — the tool first.** `Probe-View.ps1` puts the eye at the hash's height above sea level: at the Peak (ground
 ~400 m) the eye was inside the hill and view 1 drew black. Lift the eye by the ground under it, as the camera nodes do
 (`GlobeView.SettleOnGround`), so every reported view can be drawn offscreen.
+*Done 2026-12-20:* the probe already lifted the eye; what failed was the DEM - a 404 never led to its parent being
+asked, so the Peak stood on zoom 2's heights (NOTES 2026-12-20). Fixed in the engine (`TerrainTiles.Available`), which
+vvvv shares: a street-level view looking down in Hong Kong had the same fault.
 
 **E1 — geometry, cut along the ground.** Cut fills and lines where the ground mesh's cells are cut, at the shown globe
 tile's level (MapLibre's subdivision: read `subdivision.ts` first and quote it), walls too (D3). Measure vertices,

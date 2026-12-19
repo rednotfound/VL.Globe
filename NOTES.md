@@ -1241,3 +1241,24 @@ different cost; the user's reason (pixels cached, widths baked) does not carry o
 which of our differences Stride forces (docs/REVIEW-TERRAIN.md section 3). **Rule:** a user's decision is cited with
 what it was ABOUT (which implementation, which reason); before using it to close another option, check the reason
 applies to that option.
+
+## 2026-12-20 — the Peak drew inside the hill offscreen: a 404 was never followed by its parent
+
+**Seen** in E0 (docs/REVIEW-TERRAIN.md section 4): `Probe-View.ps1 -View '#18.72/22.26837/114.16993/157.1/27.1'`
+with terrain put the eye 230 m up (vvvv logged 399 m) and drew the ground dark, the ground at the centre 85 m (vvvv
+settled it at 261 m). The probe already re-applied the hash on the ground; the ground itself was wrong.
+
+**Cause.** Mapterhorn answers 404 above z12 in Hong Kong (curl: 12/3347/1788 200, 13/6694/3576 and finer 404).
+`TerrainTiles` asked only for the wanted source tiles and for `FallbackZoom`; a 404 marked the tile failed and its
+descendants gone, but nothing ever asked its ancestors - "the ancestor serves" (its own comment) held only if some
+other, coarser globe tile happened to want z12. In vvvv a pitched view's far tiles did; the probe's view (and any view
+looking straight down at street level there) stood on zoom 2's heights: 85 m for the whole Peak.
+
+**Fix.** `TerrainTiles.Available`: a wanted tile that failed, or under one that failed, is replaced by the parent of
+the coarsest failed one - the ask climbs one level a round trip until a tile answers. Test `TerrainRequestFacts`
+(two of its three fail on the old code: it returned the wanted tile always). After it the probe: eye 405 m, ground
+260 m at the centre, the view drawn (Peak Road, Wan Chai Gap).
+
+**Left:** the camera logs its hash before Globe settles the centre the same frame, so the hash's point is the held one
+and the probe's eye lands ~6 m off the user's (405 vs 399 m here). One full test run had one failure that four reruns
+did not repeat; its name was not captured.
