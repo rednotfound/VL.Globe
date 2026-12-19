@@ -78,7 +78,8 @@ internal sealed class GpuVectorTiles : IDisposable
     bool _builtOnTerrain;
     // a vector tile's edges under terrain at most 1/64 of it: half the ground's cells where a 512-px tile is drawn
     // on squares one level finer (64 cells each), Mapbox's EXTENT/64 for its elevated lines
-    internal const int TerrainCells = 64;
+    // E1 (docs/REVIEW-TERRAIN.md section 4): VLGLOBE_TERRAIN_CELLS overrides it, for the experiment only
+    internal static readonly int TerrainCells = int.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_TERRAIN_CELLS"), out var cells) && cells > 0 ? cells : 64;
     // the ground grids under terrain: 64 cells, a cell a DEM pixel (TileGeometry.TerrainSegments)
     readonly Dictionary<TileKey, (Built built, int lastUsed)> _terrainGrids = new();
     /// <summary>Requests a raster layer has running at once (the Globe's Max Requests In Flight).</summary>

@@ -204,6 +204,48 @@ public class ViewProbe(ITestOutputHelper output)
             Time("no labels, MSAA4, sun + shadows", i => i.Pass is not (VectorRenderer.Pass.Text or VectorRenderer.Pass.Circle), X4, sun);
             Time("buildings only, MSAA4, sun + shadows", i => i.Pass is VectorRenderer.Pass.ExtrusionColor or VectorRenderer.Pass.ExtrusionDepth, X4, sun);
         }
+        // VLGLOBE_HEIGHTS=1: how far fills and lines lie from the ground mesh, read from the GPU (GpuFixtureRenderer.MeasureHeights,
+        // docs/REVIEW-TERRAIN.md section 4): pixels buried / floating by more than 0.5, 2 and 10 m
+        if (Environment.GetEnvironmentVariable("VLGLOBE_HEIGHTS") == "1")
+        {
+            var metres = new[] { 0.5, 2, 10 };
+            foreach (var (name, pick) in new (string, Func<VectorRenderer.Item, bool>)[]
+            {
+                ("fills", i => i.Pass == VectorRenderer.Pass.Triangles && !i.IsLine && i.Raster is null && i.Hillshade is null && i.Halo == 0),
+                ("lines", i => i.Pass == VectorRenderer.Pass.Triangles && i.IsLine),
+                ("outlines", i => i.Pass == VectorRenderer.Pass.LineList),
+            })
+            {
+                var (covered, buried, floating) = GpuFixtureRenderer.MeasureHeights(gpu.Frame!, pick, viewRotation, projection, (int)W, (int)H, tiles, terrain, metres, Path.Combine(Path.GetTempPath(), $"vlglobe-heights-{name}.bmp"));
+                if (GpuFixtureRenderer.MaskWritten is { } m) { Bmp(m.file, m.rgba, (int)W, (int)H); GpuFixtureRenderer.MaskWritten = null; }
+                string Share(int n) => covered == 0 ? "-" : $"{n} ({100.0 * n / covered:F1}%)";
+                output.WriteLine($"HEIGHTS {name,-8} {gpu.Frame!.Items.Count(pick),5} items {covered,8} px; buried >0.5/2/10 m: {string.Join(" ", buried.Select(Share))}; floating: {string.Join(" ", floating.Select(Share))}");
+            }
+        }
+        // VLGLOBE_HEIGHTS=2: the same from straight above (GpuFixtureRenderer.MeasureHeightsFromAbove) - no ridge hides a road
+        // there; a square round the view's centre on the ground, VLGLOBE_HEIGHTS_SIDE metres wide (default twice the distance
+        // from the eye to it, at least 500 m), the frame built for the user's view
+        if (Environment.GetEnvironmentVariable("VLGLOBE_HEIGHTS") == "2")
+        {
+            var metres = new[] { 0.5, 2, 10 };
+            double side = double.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_HEIGHTS_SIDE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sd) ? sd : Math.Max(500, 2 * v.Height);
+            float metresPerUnit = (float)(R0 / gpu.Frame!.Radius);
+            var radial = GlobeView.Unit(v.Longitude, v.Latitude);
+            var point = radial * (gpu.Frame.Radius * (1 + v.CenterElevation / R0)) - gpu.Frame.Eye!.Value;
+            output.WriteLine($"HEIGHTS from above: {side:F0} m round {v.Latitude:F5}, {v.Longitude:F5} ({v.CenterElevation:F0} m)");
+            foreach (var (name, pick) in new (string, Func<VectorRenderer.Item, bool>)[]
+            {
+                ("fills", i => i.Pass == VectorRenderer.Pass.Triangles && !i.IsLine && i.Raster is null && i.Hillshade is null && i.Halo == 0),
+                ("lines", i => i.Pass == VectorRenderer.Pass.Triangles && i.IsLine),
+            })
+            {
+                var (covered, buried, floating) = GpuFixtureRenderer.MeasureHeightsFromAbove(gpu.Frame!, pick, point.ToVector3(), radial.ToVector3(),
+                    (float)(side / metresPerUnit), metresPerUnit, Above, tiles, terrain, metres, Path.Combine(Path.GetTempPath(), $"vlglobe-above-{name}.bmp"));
+                if (GpuFixtureRenderer.MaskWritten is { } m) { Bmp(m.file, m.rgba, Above, Above); GpuFixtureRenderer.MaskWritten = null; }
+                string Share(int n) => covered == 0 ? "-" : $"{n} ({100.0 * n / covered:F1}%)";
+                output.WriteLine($"HEIGHTS above {name,-6} {covered,8} px; buried >0.5/2/10 m: {string.Join(" ", buried.Select(Share))}; floating: {string.Join(" ", floating.Select(Share))}");
+            }
+        }
         foreach (bool fog in new[] { false, true })
         {
             var px = GpuFixtureRenderer.RenderGlobe(gpu.Frame!, viewRotation, projection, (int)W, (int)H, fog, Environment.GetEnvironmentVariable("VLGLOBE_NODEPTH") == "1" ? null : tiles,
@@ -219,6 +261,9 @@ public class ViewProbe(ITestOutputHelper output)
         Environment.GetEnvironmentVariable("VLGLOBE_SUN") is { Length: > 0 } s
             ? new VectorRenderer.SceneLight(SunPosition.Direction(DateTime.Parse(s, null, System.Globalization.DateTimeStyles.AdjustToUniversal)), Vector3.One, 0.5f, Shadows: true)
             : null;
+
+    // the top-down measure's square, pixels: the ground pass's pull grows with a pixel's size
+    const int Above = 4096;
 
     static void Bmp(string file, byte[] rgba, int w, int h)
     {

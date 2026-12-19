@@ -95,7 +95,7 @@ internal static class GpuFixtureRenderer
         };
         """;
 
-    static void DrawGlobeTileDepth(Gpu gpu, CommandList cl, IEnumerable<TileKey> tiles, D3 eye, float radius, Matrix view, Matrix projection, TerrainTiles? terrain = null)
+    static void DrawGlobeTileDepth(Gpu gpu, CommandList cl, IEnumerable<TileKey> tiles, D3 eye, float radius, Matrix view, Matrix projection, TerrainTiles? terrain = null, float offsetMetres = 0)
     {
         var effect = gpu.DepthEffect;
         ParameterKey? key = null;
@@ -119,6 +119,7 @@ internal static class GpuFixtureRenderer
         {
             // under terrain as GlobeNode builds them: the same heights the GPU's layers are raised by
             var height = terrain is null ? null : terrain.HeightOf(tile, terrain.For(tile));
+            if (offsetMetres != 0) { var under = height; height = (u, v) => (under?.Invoke(u, v) ?? 0) + offsetMetres; }
             var (centre, offsets, _, _) = TileGeometry.RelativeVertices(tile, height, GpuVectorTiles.SkirtMetres(tile));
             var positions = offsets.Select(o => o * radius).ToArray();
             var indices = TileGeometry.IndicesFor(tile, terrain is not null);
@@ -168,6 +169,149 @@ internal static class GpuFixtureRenderer
             using var resolved = Texture.New2D(gpu.Device, width, height, format, TextureFlags.ShaderResource);
             cl.CopyMultisample(target, 0, resolved, 0);
             return resolved.GetData<byte>(cl);
+        }
+    }
+
+    // The terrain review's measure (docs/REVIEW-TERRAIN.md section 4, 2026-12-20): how far the ground layers lie from the
+    // ground mesh, read from the GPU - each layer's height is its own vertex shader's (Elevation), never a CPU copy. The
+    // mesh's depth is drawn moved up or down by d metres, then the chosen items with no lift and the depth test on: what
+    // still draws in front of the mesh lowered by d is not buried by more than d; what draws in front of it raised by d
+    // floats by more than d. Measured along each pixel's ray; the ground pass's own pull towards the eye (0.75 of a
+    // pixel's depth span, GlobeVector.sdsl) stays, so a grazing view counts slightly too few buried - and too many floating:
+    // the floating counts are an upper bound, the buried ones a lower bound.
+    public static (string file, byte[] rgba)? MaskWritten;
+    public static (int covered, int[] buried, int[] floating) MeasureHeights(VectorRenderer.Frame frame, Func<VectorRenderer.Item, bool> pick,
+        Matrix view, Matrix projection, int width, int height, IReadOnlyList<TileKey> globeTiles, TerrainTiles? terrain, double[] metres, string? maskFile = null)
+    {
+        lock (Lock)
+        {
+            var gpu = Shared.Value;
+            var all = frame.Items.ToList();
+            frame.Items.Clear(); frame.Items.AddRange(all.Where(pick));
+            try
+            {
+                byte[]? last = null;
+                int Count(float? offset)
+                {
+                    using var target = Texture.New2D(gpu.Device, width, height, PixelFormat.R8G8B8A8_UNorm, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
+                    using var depth = Texture.New2D(gpu.Device, width, height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil);
+                    var cl = gpu.Context.CommandList;
+                    cl.SetRenderTargetAndViewport(depth, target);
+                    cl.Clear(target, new Color4(0, 0, 0, 0));
+                    cl.Clear(depth, DepthStencilClearOptions.DepthBuffer | DepthStencilClearOptions.Stencil, 1, 0);
+                    if (offset is { } o) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection, terrain, o);
+                    var renderer = new VectorRenderer { FadeDuration = 0 };
+                    renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, height, frame, 0f, linearize: false, flat: false);
+                    var px = target.GetData<byte>(cl);
+                    last = px;
+                    int n = 0;
+                    for (int i = 3; i < px.Length; i += 4) if (px[i] > 0) n++;
+                    return n;
+                }
+                // a pixel counts only where the items lie within 50 m of the ground the eye sees there: one behind a ridge
+                // is hidden by the hill, not buried (2026-12-20: the roads behind Victoria Peak counted as buried at first)
+                int covered = Count(-50f);
+                var cover = last!;
+                var buried = metres.Select(d => covered - Count(-(float)d)).ToArray();
+                // the mask: grey where the items draw, red where they are buried by more than the second threshold
+                if (maskFile is not null && metres.Length > 1)
+                {
+                    Count(-(float)metres[1]);
+                    var above = last!;
+                    var mask = new byte[cover.Length];
+                    for (int i = 0; i < mask.Length; i += 4)
+                    {
+                        bool on = cover[i + 3] > 0, red = on && above[i + 3] == 0;
+                        mask[i] = (byte)(red ? 255 : on ? 90 : 0); mask[i + 1] = (byte)(red ? 0 : on ? 90 : 0); mask[i + 2] = (byte)(red ? 0 : on ? 90 : 0); mask[i + 3] = 255;
+                    }
+                    MaskWritten = (maskFile, mask);
+                }
+                return (covered, buried, metres.Select(d => Count((float)d)).ToArray());
+            }
+            finally { frame.Items.Clear(); frame.Items.AddRange(all); }
+        }
+    }
+
+    // The same measure looking straight down (2026-12-20): along a slanted ray a road behind a ridge and a road under the
+    // ground fail the same depth test, so the perspective counts mix them. Seen from above with an orthographic camera a
+    // height field hides nothing: the ground layers' own depth (VectorRenderer.WriteGroundDepth: their vertex shader's
+    // heights, nothing copied to the CPU) against the ground mesh's, per pixel, is the height between them. The frame is
+    // the one built for the user's view - the same tiles, levels and DEMs - only the camera differs. `target` is a point on
+    // the ground relative to the frame's eye, `up` the frame's radial unit there; `side` the square's width, scene units.
+    // Lift 0; the ground pass's pull towards the eye (0.75 of a pixel's depth span) stays: a slope reads up to 0.75 of a
+    // pixel's height change too high.
+    public static (int covered, int[] buried, int[] floating) MeasureHeightsFromAbove(VectorRenderer.Frame frame, Func<VectorRenderer.Item, bool> pick,
+        Vector3 target, Vector3 up, float side, float metresPerUnit, int size, IReadOnlyList<TileKey> globeTiles, TerrainTiles? terrain, double[] metres, string? maskFile = null)
+    {
+        lock (Lock)
+        {
+            var gpu = Shared.Value;
+            float above = 3000 / metresPerUnit, depthRange = 6000 / metresPerUnit;
+            var camera = target + up * above;
+            var north = Vector3.Cross(up, Vector3.Cross(Vector3.UnitY, up));
+            if (north.LengthSquared() < 1e-12f) north = Vector3.UnitZ;
+            north.Normalize();
+            var view = Matrix.LookAtRH(camera, target, north);
+            var projection = Matrix.OrthoRH(side, side, 0, depthRange);
+            var all = frame.Items.ToList();
+            float[] Depth(bool mesh, bool farthest = false)
+            {
+                using var target2 = Texture.New2D(gpu.Device, size, size, PixelFormat.R8G8B8A8_UNorm, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
+                using var depth = Texture.New2D(gpu.Device, size, size, PixelFormat.D32_Float, TextureFlags.DepthStencil | TextureFlags.ShaderResource);
+                var cl = gpu.Context.CommandList;
+                cl.SetRenderTargetAndViewport(depth, target2);
+                cl.Clear(target2, new Color4(0, 0, 0, 0));
+                cl.Clear(depth, DepthStencilClearOptions.DepthBuffer, farthest ? 0 : 1, 0);
+                if (mesh) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection, terrain);
+                else
+                {
+                    frame.Items.Clear(); frame.Items.AddRange(all.Where(pick));
+                    try
+                    {
+                        var renderer = new VectorRenderer { FadeDuration = 0, GroundDepth = farthest ? CompareFunction.Greater : CompareFunction.Less };
+                        renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, size, frame, 0f, linearize: false, flat: false);
+                    }
+                    finally { frame.Items.Clear(); frame.Items.AddRange(all); }
+                }
+                return depth.GetData<float>(cl);
+            }
+            var ground = Depth(true);
+            var nearest = Depth(false);
+            var farthest = Depth(false, farthest: true);
+            double toMetres = depthRange * metresPerUnit;
+            // the ground pass's pull towards the eye, undone: 0.75 of the depth the pixel spans (GlobeVector.sdsl), the
+            // spans estimated from the neighbours' depths (ddx/ddy are taken per 2x2 quad; this is the same to a pixel)
+            double Pulled(float[] d, int i)
+            {
+                int x = i % size, y = i / size;
+                double Span(int a, int b) => d[a] >= 1 || d[a] <= 0 || d[b] >= 1 || d[b] <= 0 ? 0 : Math.Abs(d[a] - d[b]);
+                double dx = x + 1 < size ? Span(i, i + 1) : Span(i, i - 1), dy = y + 1 < size ? Span(i, i + size) : Span(i, i - size);
+                return d[i] + 0.75 * (dx + dy);
+            }
+            int covered = 0;
+            var buried = new int[metres.Length];
+            var floating = new int[metres.Length];
+            var mask = maskFile is null ? null : new byte[size * size * 4];
+            for (int i = 0; i < nearest.Length; i++)
+            {
+                if (nearest[i] >= 1 || ground[i] >= 1 || farthest[i] <= 0) continue;
+                covered++;
+                // orthographic depth is linear: metres above the ground = how much nearer the camera the layer is. Floating
+                // from the nearest layer at the pixel, buried from the farthest: overlapping layers hide neither
+                double high = (ground[i] - Pulled(nearest, i)) * toMetres, low = (ground[i] - Pulled(farthest, i)) * toMetres;
+                for (int k = 0; k < metres.Length; k++)
+                {
+                    if (low < -metres[k]) buried[k]++;
+                    if (high > metres[k]) floating[k]++;
+                }
+                if (mask is not null)
+                {
+                    bool red = metres.Length > 1 && low < -metres[1], blue = metres.Length > 1 && high > metres[1];
+                    mask[i * 4] = (byte)(red ? 255 : blue ? 0 : 90); mask[i * 4 + 1] = (byte)(red || blue ? 0 : 90); mask[i * 4 + 2] = (byte)(blue ? 255 : red ? 0 : 90);
+                }
+            }
+            if (mask is not null) { for (int i = 3; i < mask.Length; i += 4) mask[i] = 255; MaskWritten = (maskFile!, mask); }
+            return (covered, buried, floating);
         }
     }
 

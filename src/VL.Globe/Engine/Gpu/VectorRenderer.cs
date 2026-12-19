@@ -743,6 +743,10 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     internal DrawTiming Last;
 
+    // For the terrain review's measure only (GpuFixtureRenderer.MeasureHeightsFromAbove): ground layers write their depth,
+    // so their height can be read back from the GPU, the nearest (Less) or the farthest (Greater). Never set in the engine.
+    internal CompareFunction? GroundDepth;
+
     void EnsurePipelines(GraphicsDevice device)
     {
         if (_pipeline is not null) return;
@@ -757,7 +761,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         };
         s.InputElements = VectorVertex.Layout.CreateInputElements().Append(drawElement).ToArray();
         s.BlendState = BlendStates.AlphaBlend;   // premultiplied
-        s.DepthStencilState = DepthStencilStates.DepthRead;
+        s.DepthStencilState = GroundDepth.HasValue ? new DepthStencilStateDescription(true, true) { DepthBufferFunction = GroundDepth.Value } : DepthStencilStates.DepthRead;
         s.RasterizerState = RasterizerStates.CullNone;
         s.PrimitiveType = PrimitiveType.TriangleList;
         _linePipeline = new MutablePipelineState(device);
@@ -770,7 +774,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         // lines blend straight (SrcAlpha, InvSrcAlpha) and the shader writes straight colour
         // for them: the coverage then weighs the colour as it should.
         l.BlendState = GlOutlines ? BlendStates.AlphaBlend : BlendStates.NonPremultiplied;
-        l.DepthStencilState = DepthStencilStates.DepthRead;
+        l.DepthStencilState = GroundDepth.HasValue ? new DepthStencilStateDescription(true, true) { DepthBufferFunction = GroundDepth.Value } : DepthStencilStates.DepthRead;
         l.RasterizerState = RasterizerStates.CullNone;
         l.RasterizerState.MultisampleAntiAliasLine = !GlOutlines;
         l.PrimitiveType = PrimitiveType.LineList;

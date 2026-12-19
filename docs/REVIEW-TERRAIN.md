@@ -89,3 +89,58 @@ building's halves (D6: read Mapbox v3's border handling before claiming it); the
 
 **Decision** with the user from the table of numbers; **then the refactor**, in safe steps (the user's rule: one
 architecture over special cases), each step with its test.
+
+## 5. What the references were found to do (read 2026-12-20, maplibre-gl-js main)
+
+- **MapLibre never cuts geometry for terrain.** `src/render/subdivision.ts`: "Only globe uses subdivision
+  (`granularity >= 2`), so mercator is never affected" - it cuts for the sphere's curvature. Its granularity
+  (`vertical_perspective_projection.ts`): fill `SubdivisionGranularityExpression(128, 2)`, line `(512, 0)`, halved
+  each zoom: at z14 a fill is cut in halves and a line not at all. E1's premise ("MapLibre's subdivision, along the
+  ground") was wrong: E1 has no reference; it is our own path, measured against the drape.
+- **On terrain MapLibre drapes** (`src/webgl/render_to_texture.ts`): `LAYERS_TO_TEXTURES` = background, fill, line,
+  raster, hillshade, color-relief, drawn into a texture per terrain tile and mipmapped (`obj.texture.generateMipmap()`),
+  re-rendered when a source tile or the zoom under it changes - "one tile per frame once it has stopped, nearest to
+  the camera first". Size: `rttSize = terrain.tileManager.tileSize * qualityFactor`; terrain tiles are
+  `source.tileSize * 2 ** deltaZoom` (512 x 2 = 1024, `terrain_tile_manager.ts`) and `qualityFactor = 2`
+  (`terrain.ts`) - 2048 px a terrain tile.
+- **MapLibre's buildings on terrain** (`src/shaders/glsl/fill_extrusion.vertex.glsl`): `height_terrain3d_offset =
+  get_elevation(a_centroid)`; `base_terrain3d_offset = height_terrain3d_offset - (base > 0.0 ? 0.0 : 10.0)` -
+  foot and roof both on the centroid's ground, the foot 10 m into it ("a basement"); `a_centroid` a vertex
+  attribute of its own. Walls are not cut. (Mapbox, read 12-19: `h_base = ele + (base == 0.0 ? -5.0 : base)`, the
+  foot on each corner's own ground; ours is Mapbox's with 2 m.)
+
+## 6. E1, measured (2026-12-20): a finer cut is not the lever
+
+**The measure** (`Probe-View.ps1 -Set @{VLGLOBE_TERRAIN='1'; VLGLOBE_HEIGHTS='2'}`, `GpuFixtureRenderer.MeasureHeightsFromAbove`):
+the frame built for the user's view, drawn again by an orthographic camera straight above the view's centre (a square
+`VLGLOBE_HEIGHTS_SIDE` metres wide, 4096 px); the ground layers write their own depth (`VectorRenderer.GroundDepth`, test
+only), the ground mesh its depth, and the difference per pixel is the height between them - the GPU's heights, no CPU
+copy. Floating is read on the nearest layer at a pixel, buried on the farthest (overlapping layers hide neither); the
+ground pass's pull towards the eye (0.75 of a pixel's depth span) is undone per pixel. Each version of the measure was
+checked against a coarse cut (`VLGLOBE_TERRAIN_CELLS=16`), which it must count as worse: at the Peak fills buried > 2 m
+0.2 % -> 21.6 %.
+
+Two earlier versions were wrong and are kept only as switches: along the view's own rays (`VLGLOBE_HEIGHTS=1`) a road
+behind a ridge fails the same depth test as a buried one - the first table counted the roads behind Victoria Peak as
+"buried > 10 m"; bounding it to 50 m of the visible ground did not help near the horizon.
+
+**Today's cut (64 a vector tile), straight above, share of pixels off the ground mesh by more than 2 m (buried / floating):**
+
+| view | square | fills | lines |
+|---|---|---|---|
+| the Peak `#18.72/22.26837/114.16993/157.1/27.1` | 0.5 km | 0.2 / 0.0 % | 0.0 / 0.0 % |
+| Repulse Bay (the user, 12-19) `#17.59/22.25824/114.19134/-74.8/60.0` | 4 km | 0.1 / 0.0 % | 0.0 / 0.0 % |
+| Kowloon side (the user, 12-19) `#16.31/22.30407/114.18322/-2.7/60.0` | 4 km | 0.0 / 0.0 % | 0.0 / 0.0 % |
+| Peak Tram `#15.70/22.27110/114.15455/-21.4/59.4` | 5 km | 0.1 / 0.0 % | 0.3 / 0.0 % |
+| Matterhorn `#14.50/45.98000/7.66000/-30.0/60.0` | 16 km | 1.2 / 1.1 % | 3.0 / 7.3 % |
+| Chongqing `#16.00/29.56000/106.57000/0.0/60.0` | 4 km | 0.0 / 0.0 % | 0.1 / 0.0 % |
+| Twin Peaks `#16.50/37.75440/-122.44770/0.0/60.0` | 4 km | 0.2 / 0.1 % | 0.1 / 0.0 % |
+
+More than 10 m: at most 0.1 % anywhere. A finer cut changes little and costs much: at the Matterhorn 64 -> 256 cells
+took lines from 3.0 / 7.3 % to 1.8 / 5.9 % and the GPU vectors from 108 to 505 MB; in Hong Kong (Repulse Bay, along the
+view's rays) 181 -> 491 MB for no change. **E1 as a cut density is set aside.** Where the error is left - the Alps, where
+Mapterhorn has metre data - the lines' heights come from the vector tile's DEM table (D8), which a cut does not change:
+a candidate of its own, not measured yet. What the user saw in Hong Kong (the Peak Tram band, roads "under ridges") is
+not explained by heights off the ground: within 2 m for 99.7 % of road pixels there - look at it in the picture next.
+
+A transient: one batch run of the Peak built no vector tiles in 293 s (0 px); two reruns gave identical numbers.
