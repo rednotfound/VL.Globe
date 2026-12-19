@@ -4,7 +4,7 @@ Written 2026-11-09 at the end of the session that built the package. Revised 202
 camera-relative session. **Re-planned 2026-11-21 around releases**, from the research in
 [RESEARCH-0.1.md](RESEARCH-0.1.md) and two decisions by the user (below).
 
-**Terrain review, 2026-12-19** (uncommitted at the time of writing): labels on terrain fixed (fxc's asin, sRGB text,
+**Terrain review, 2026-12-19** (committed on `main` 53695e0, not pushed): labels on terrain fixed (fxc's asin, sRGB text,
 occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs as Mapbox); then the review
 **docs/REVIEW-TERRAIN.md** - next: its experiments E0-E3, tested one by one, a decision with the user, the refactor.
 

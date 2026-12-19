@@ -141,4 +141,4 @@ out of the repository since 2026-12-13).
   hill; the user asked why roofs followed the slope - fixed as Mapbox's flat roof.
 - **The review** (docs/REVIEW-TERRAIN.md): every place we differ from GL JS / Mapbox, which the host forces (one), a
   correction about the drape, and experiments before a refactor - the user: "我们下来还是严谨一些".
-  Not committed at the time of writing.
+  Committed on `main` (53695e0), not pushed.
