@@ -13,7 +13,7 @@ Next candidates for the style editor (docs/DESIGN-STYLE-EDITOR.md): a node per d
 red), text size and halo, reordering layers - none asked yet. VectorTiles Opacity and the plain style's look were
 left open in DESIGN-NODES-2.
 
-**Hillshade, 2026-12-17** (branch `design/hillshade`, docs/DESIGN-HILLSHADE.md; part of 0.2 step 4): the user found terrain
+**Hillshade, 2026-12-17** (merged into `main` 8b477e3, not pushed; docs/DESIGN-HILLSHADE.md; part of 0.2 step 4): the user found terrain
 under OpenStreetMap "特别平". A prototype of MapLibre's hillshade layer on terrain's DEM, drawn offscreen at the Matterhorn and
 in Hong Kong. The user chose B the same day: `Hillshade [Globe.Layers]` with a Terrain input of its own (the window's
 Mapterhorn shares its tiles; alone it shades a smooth globe), help `Terrain\HowTo Shade the relief`, seen in vvvv by me
