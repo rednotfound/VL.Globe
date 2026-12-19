@@ -230,6 +230,34 @@ public class GpuVectorFacts
     }
 
     [Fact]
+    public void EachBuildingOfAMultipolygonStandsOnItsOwnCentroid()
+    {
+        // OpenMapTiles merges buildings of one height into one multipolygon across its tile (2026-12-19: near Repulse
+        // Bay half of a tile's building vertices pointed at the feature's centroid, hundreds of metres up the hill,
+        // and their roofs stood on the hilltop). Each polygon is a building: its vertices point at its own centroid.
+        (double, double)[] Square(double x, double y) => new[] { (x, y), (x + 0.01, y), (x + 0.01, y + 0.01), (x, y + 0.01), (x, y) };
+        var f = new StyleFeature { Kind = StyleFeature.Shape.Polygon };
+        f.SetParts(new[] { new[] { Square(0.30, 0.30) }, new[] { Square(0.70, 0.70) } });
+        using var json = JsonDocument.Parse("""
+            { "version": 8, "sources": { "s": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } } },
+              "layers": [ { "id": "b", "type": "fill-extrusion", "source": "s", "paint": { "fill-extrusion-height": 10 } } ] }
+            """);
+        var doc = MapStyleDocument.Parse(json.RootElement.Clone(), lenient: true);
+        var b = VectorBucketBuilder.BuildFeatures(new TileKey(0, 0, 0), Layers(doc)[0], new FeatureTable(new[] { f }), new StyleContext { Zoom = 0 });
+        int count = 0;
+        var bad = new List<string>();
+        foreach (var v in b.VertexSpan)
+        {
+            var own = v.Uv.X < 0.5f ? new System.Numerics.Vector2(0.305f, 0.305f) : new System.Numerics.Vector2(0.705f, 0.705f);
+            var centroid = v.Uv + v.ToCentroid;
+            if (System.Numerics.Vector2.Distance(centroid, own) >= 0.002f) bad.Add($"{v.Uv} to {v.ToCentroid} ex {v.Extrude} w {v.Width}");
+            count++;
+        }
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
+        Assert.True(count >= 2 * (4 + 16), $"{count} vertices: roofs and walls of both");
+    }
+
+    [Fact]
     public void AVertexKeepsWhatTheShaderNeedsIn28Bytes()
     {
         Assert.Equal(VectorVertex.Size, System.Runtime.InteropServices.Marshal.SizeOf<VectorVertex>());

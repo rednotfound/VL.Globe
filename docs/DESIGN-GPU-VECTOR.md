@@ -96,6 +96,9 @@ then colour where equal, so a translucent layer of buildings is one even layer. 
 keep it: the harness renders with the drape. Cost: a street-level Liberty tile is ~22 MB now.
 The depth pass writes to a copy of the scene's depth: in vvvv's transparent stage the scene's depth
 is bound read-only, and the first build's buildings showed their far walls (the user).
+On terrain (since 2026-12-19, NOTES): a centroid per polygon, not per feature (OpenMapTiles' multipolygons span a
+tile); the foot on the ground under each corner, 2 m into it; everything above it on the ground at the centroid,
+at least 2 m above the ground under it - Mapbox's "flat" roof. Open questions in docs/REVIEW-TERRAIN.md (D3, D5-D7).
 
 **A 28-byte vertex** (from 40): only the position stays float; extrusion snorm16, uv unorm16 over
 -0.5..1.5, N and width half floats. Two Kyoto Station tiles 44 → 33 MB, the picture unchanged.

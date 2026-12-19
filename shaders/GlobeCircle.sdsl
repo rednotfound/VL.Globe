@@ -10,6 +10,7 @@ shader GlobeCircle : ShaderBase
         stage float4x4 GcWorldView;     // the tile's camera-relative translation (and scale), then the view
         stage float4x4 GcProjection;
         stage float3 GcCentre;          // the tile's centre on the unit sphere (its up)
+        stage float3 GcLonRef;          // its longitude's cos, sin and Mercator x (WorldOf)
         stage float4 GcDemTile;         // terrain: the DEM tile (x, y, tiles a side, slice); see GcElevation
         stage float GcDemOn;            // terrain: the exaggeration; 0 none
         stage float2 GcViewport;        // the target in pixels
@@ -66,12 +67,25 @@ shader GlobeCircle : ShaderBase
     // Terrain (ROADMAP 0.2 step 2.2): an anchor raised by the ground under it, as GL JS's symbol and circle shaders
     // add get_elevation(a_pos). GcDemTile: the DEM tile's x, y, tiles a side, its slice in GcDem; GcDemOn: the
     // exaggeration, 0 without terrain. Its place in the DEM from its direction (Web Mercator), then bilinear.
+    // A direction's place in Web Mercator. Not by asin/atan2 over the whole circle: fxc compiles those to
+    // polynomials some 1e-4 rad off, hundreds of metres on the ground - labels on a ridge were drawn 100 m under it
+    // (2026-12-19, the Peak). The latitude through atanh(sin lat), the longitude as a small angle from the tile's
+    // own (GcLonRef: its cos, sin and Mercator x, from the CPU in double), by atan's series.
+    float2 WorldOf(float3 d)
+    {
+        float a = d.x * GcLonRef.x - d.z * GcLonRef.y, b = d.z * GcLonRef.x + d.x * GcLonRef.y;
+        float t = a / b, dl;
+        if (b > 0 && abs(t) < 0.05) { float t2 = t * t; dl = t * (1 - t2 * (1.0 / 3 - t2 * (0.2 - t2 / 7))); }
+        else dl = atan2(a, b);
+        float y = clamp(d.y, -0.9999999, 0.9999999);
+        return float2(GcLonRef.z + dl / 6.283185307, 0.5 - 0.25 * log((1 + y) / (1 - y)) / 3.141592654);
+    }
+
     float GcElevation(float3 direction)
     {
         if (GcDemOn == 0) return 0;
         float3 d = normalize(direction);
-        float lon = atan2(d.x, d.z), lat = asin(clamp(d.y, -1, 1));
-        float2 world = float2(lon / 6.283185307 + 0.5, 0.5 - log(tan(0.785398163 + lat / 2)) / 6.283185307);
+        float2 world = WorldOf(d);
         float2 uv = world * GcDemTile.z - GcDemTile.xy;
         float2 f = clamp(uv * 256 + 0.5, 0, 257);
         int2 q = min(int2(floor(f)), 256);

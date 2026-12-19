@@ -142,8 +142,11 @@ internal static class GpuFixtureRenderer
         lock (Lock)
         {
             var gpu = Shared.Value;
-            // vvvv's SceneWindow draws multisampled: a discard at a clip edge behaves differently there
-            var targetDesc = TextureDescription.New2D(width, height, PixelFormat.R8G8B8A8_UNorm, TextureFlags.RenderTarget | TextureFlags.ShaderResource); targetDesc.MultisampleCount = samples;
+            // vvvv's SceneWindow draws multisampled: a discard at a clip edge behaves differently there. VLGLOBE_SRGB=1: an
+            // sRGB target and linear colours, as vvvv's linear pipeline blends (2026-12-19: thin text paler there)
+            bool srgb = Environment.GetEnvironmentVariable("VLGLOBE_SRGB") == "1";
+            var format = srgb ? PixelFormat.R8G8B8A8_UNorm_SRgb : PixelFormat.R8G8B8A8_UNorm;
+            var targetDesc = TextureDescription.New2D(width, height, format, TextureFlags.RenderTarget | TextureFlags.ShaderResource); targetDesc.MultisampleCount = samples;
             using var target = Texture.New(gpu.Device, targetDesc);
             var depthDesc = TextureDescription.New2D(width, height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil); depthDesc.MultisampleCount = samples;
             using var depth = Texture.New(gpu.Device, depthDesc);
@@ -154,7 +157,7 @@ internal static class GpuFixtureRenderer
             if (globeTiles != null) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection, terrain);
             // one frame: every label placed in it; with a light, its shadows as vvvv draws them
             var renderer = new VectorRenderer { FadeDuration = 0, Light = light };
-            renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, height, frame, renderer.Lift, linearize: false, flat: false,
+            renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, height, frame, renderer.Lift, linearize: srgb, flat: false,
                 shadowEffect: gpu.ShadowEffect, shadowEffectMS: gpu.ShadowEffectMS);
             if (fog && VectorRenderer.FogOf(frame) is { } f)
             {
@@ -162,7 +165,7 @@ internal static class GpuFixtureRenderer
                 pass.Draw(cl, gpu.Context, gpu.FogEffect, view, projection, (-frame.Eye!.Value).ToVector3(), frame.Radius, f);
             }
             if (samples == MultisampleCount.None) return target.GetData<byte>(cl);
-            using var resolved = Texture.New2D(gpu.Device, width, height, PixelFormat.R8G8B8A8_UNorm, TextureFlags.ShaderResource);
+            using var resolved = Texture.New2D(gpu.Device, width, height, format, TextureFlags.ShaderResource);
             cl.CopyMultisample(target, 0, resolved, 0);
             return resolved.GetData<byte>(cl);
         }

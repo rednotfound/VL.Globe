@@ -516,7 +516,8 @@ internal sealed class GpuVectorTiles : IDisposable
             result.Ground = d => pyramid.HeightAt(Math.Atan2(d.X, d.Z) * 180 / Math.PI, Math.Asin(Math.Clamp(d.Y / d.Length(), -1f, 1f)) * 180 / Math.PI, 22) * exaggeration;
             _dem ??= new DemAtlas(device);
             result.Dem = _dem;
-            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell);
+            _finestUnder = FinestUnder(shown);
+            RaiseOnTerrain(result.Items, terrain, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell, _finestUnder);
         }
         // the hillshades' own DEM tiles into the same atlas, after terrain's: grown on the way, every slice is given again
         if (result.Items.Exists(i => i.Hillshade is { Dem: not null }))
@@ -530,7 +531,7 @@ internal sealed class GpuVectorTiles : IDisposable
                     if (result.Items[i].Hillshade is { Dem: { } dem } h)
                         result.Items[i] = result.Items[i] with { Hillshade = h with { DemSlice = _dem.SlotOf(dem, _frame) } };
                 if (_dem.Capacity == capacity) break;
-                if (Terrain is { } again) RaiseOnTerrain(result.Items, again, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell);
+                if (Terrain is { } again) RaiseOnTerrain(result.Items, again, _dem, _frame, DemOf, GroundOf, result.DemTables, DemOfCell, _finestUnder);
             }
         }
         DropShadeTiles();
@@ -771,7 +772,8 @@ internal sealed class GpuVectorTiles : IDisposable
     // to - the one the globe's opaque tile there is built with (TerrainTiles.For) - and where its bucket's uv lie
     // in that DEM tile. Labels and circles are not raised yet (step 2).
     internal static void RaiseOnTerrain(List<VectorRenderer.Item> items, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, DemTile?>? demOf = null,
-        Func<TileKey, TileKey>? groundOf = null, List<VectorRenderer.DemCells>? tables = null, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOfCell = null)
+        Func<TileKey, TileKey>? groundOf = null, List<VectorRenderer.DemCells>? tables = null, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOfCell = null,
+        IReadOnlyDictionary<TileKey, int>? finestUnder = null)
     {
         tables?.Clear();
         var tableOf = new Dictionary<TileKey, int>();
@@ -796,7 +798,7 @@ internal sealed class GpuVectorTiles : IDisposable
             {
                 if (!tableOf.TryGetValue(it.Key, out int t))
                 {
-                    var cells = DemTableOf(it.Key, terrain, atlas, frame, demOfCell);
+                    var cells = DemTableOf(it.Key, terrain, atlas, frame, demOfCell, finestUnder);
                     t = cells is { } c ? tables.Count : -1;
                     if (cells is { } c2) tables.Add(c2);
                     tableOf[it.Key] = t;
@@ -821,18 +823,28 @@ internal sealed class GpuVectorTiles : IDisposable
             };
         }
         // the atlas grew on the way: its new texture holds only what is queued from here, so every item's slice once more
-        if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf, groundOf);
+        // (with the tables too: called without them, the items kept their table index into the tables built before the
+        // atlas grew, whose slices the new texture no longer holds)
+        if (atlas.Capacity != capacity) RaiseOnTerrain(items, terrain, atlas, frame, demOf, groundOf, tables, demOfCell, finestUnder);
     }
 
-    // A vector tile's cells, two levels finer than it (as finer as the DEM goes): each the DEM tile the globe's tile
-    // there stands on - a shown or stand-in tile the cell lies in (demOf), or for a cell holding finer globe tiles the
-    // finest DEM at the cell (their L - 2 when they are two levels finer). Null when no cell has a DEM yet.
+    // A vector tile's cells, at least two levels finer than it (as finer as the DEM goes) and as fine as the finest
+    // globe tile shown inside it (finestUnder), at most MaxTableLevels: each the DEM tile the globe's tile there
+    // stands on - a shown or stand-in tile the cell lies in (demOf), or for a cell still holding finer globe tiles
+    // the finest DEM at the cell. Null when no cell has a DEM yet.
     // Each cell also says how fine the ground mesh is across it - the opaque tile's 64 cells, scaled to the cell: the
     // shader puts every vertex on that mesh (GroundHeight), as the raster layers and the background lie on it.
-    static VectorRenderer.DemCells? DemTableOf(TileKey tile, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOf)
+    // As fine as the globe tiles (2026-12-19): a z14 tile overscaled at street level stands over z17-z18 globe tiles,
+    // each on the DEM two levels above it; a table of z16 cells gave each cell one DEM for several of them, and in
+    // Hong Kong the roads lay under the opaque mesh - hidden, their names over bare ground (the user).
+    internal const int MaxTableLevels = 6;
+    static VectorRenderer.DemCells? DemTableOf(TileKey tile, TerrainTiles terrain, DemAtlas atlas, int frame, Func<TileKey, (DemTile? Dem, int GroundZoom)>? demOf,
+        IReadOnlyDictionary<TileKey, int>? finestUnder = null)
     {
-        int levels = Math.Clamp(terrain.MaxKey - tile.Zoom, 0, 2), n = 1 << levels;
-        var table = new VectorRenderer.DemCells { Table = new Vector4(n, 0, 0, 0) };
+        int levels = Math.Clamp(terrain.MaxKey - tile.Zoom, 0, 2);
+        if (finestUnder is not null && finestUnder.TryGetValue(tile, out int finest)) levels = Math.Clamp(finest - tile.Zoom, levels, MaxTableLevels);
+        int n = 1 << levels;
+        var table = new VectorRenderer.DemCells(n);
         bool any = false;
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
@@ -851,9 +863,23 @@ internal sealed class GpuVectorTiles : IDisposable
                     sub = (cell.X - (dem.Key.X << k)) + 1024 * (cell.Y - (dem.Key.Y << k));
                     any = true;
                 }
-                table.Set(y * n + x, Math.Max(0, slot), sub);
+                table.Cells[y * n + x] = new Vector2(Math.Max(0, slot), sub);
             }
         return any ? table : null;
+    }
+
+    /// <summary>For every tile that holds a shown globe tile, the zoom of the finest one inside it (itself included).</summary>
+    internal static Dictionary<TileKey, int> FinestUnder(IEnumerable<TileKey> shown)
+    {
+        var finest = new Dictionary<TileKey, int>();
+        foreach (var k in shown)
+            for (var a = k; ; a = a.Parent)
+            {
+                if (finest.TryGetValue(a, out int z) && z >= k.Zoom) break;   // and so every tile above it
+                finest[a] = k.Zoom;
+                if (a.Zoom == 0) break;
+            }
+        return finest;
     }
 
     /// <summary>The globe square an item of bucket <paramref name="key"/> is clipped to (its Clip, widened a little).</summary>
@@ -932,6 +958,9 @@ internal sealed class GpuVectorTiles : IDisposable
             _shades.Remove(gone);
         }
     }
+
+    // the finest shown globe tile under each tile, this frame (DemTableOf)
+    Dictionary<TileKey, int>? _finestUnder;
 
     /// <summary>The hillshades' own DEM requests not yet answered (not the globe's terrain's).</summary>
     public int ShadeLoading => _shades.Values.Sum(e => e.tiles.Loading);

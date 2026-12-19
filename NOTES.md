@@ -1124,3 +1124,120 @@ Offscreen only (docs/DESIGN-HILLSHADE.md). Two failures before it looked right:
 - **Far too dark** (96 % of pixels darker, none lighter): GL JS's below-z15 boost is taken from its DEM
   tile's zoom, which matches the screen; ours is terrain's DEM two levels coarser, so the copied formula
   boosted 1.5x more, and far tiles by up to 8x. Use the globe tile's zoom.
+
+## 2026-12-19 — dotted grey streaks on slopes facing away, under terrain, multisampled only
+
+The user, at Fuji's crater (`#17.16/35.36647/138.72973/-14.2/41.4`, OpenStreetMap + Hillshade): "加深的纹理, 像某些材质的
+反光" on the slopes facing away, and OpenStreetMap "灰灰的" under the hillshade. Taken apart offscreen:
+- The probe drew none of it: it put the hash's centre at sea level under the summit (eye 3768 m, inside the mountain's
+  view), not on the ground as GlobeCamera does. `ViewProbe` now sets `GroundAt` and applies the hash again.
+- On the same view the probe still drew none of it - until `VLGLOBE_MSAA=4`: vvvv's window is multisampled. Then the
+  dotted streaks appeared WITHOUT the hillshade too: the raster layer itself lost to the grey ground mesh.
+- Cause: GlobeVector writes the pixel centre's depth (SV_Depth) to every sample; the ground mesh has its own depth per
+  sample. Seen at a slant a pixel spans metres of ground, its near samples are nearer than the centre by more than the
+  lift, and there the ground's grey won. Fixed for the flat globe on 2026-11-24 (a slope-scaled offset, 0.75 of the
+  depth the pixel spans); the terrain path never got it. Now it does (`depthSpan`, GlobeVector.sdsl).
+- Measured on that view (mean of the picture, 0-255): without hillshade brightness 207 -> 220, chroma 20.3 -> 21.9;
+  with it 175 -> 187, 13.8 -> 14.8. Much of "grey" was the ground showing through. What remains: OpenStreetMap colours
+  Fuji's upper slopes near white (bare rock), and a black shadow on near white is grey - the data's colour, not a bug.
+
+## 2026-12-19 — road names over bare ground in Hong Kong: the vector tile's DEM table was too coarse
+
+The user, VectorTiles on terrain at the Peak (`#15.70/22.27110/114.15455/-21.4/59.4`): the road names "没有跟着地表移动,
+尤其在转动camera的时候". Drawn offscreen: Plantation Road, Severn Road, Bluff Path had their names but no road under them.
+With `VLGLOBE_NODEPTH=1` the roads were there, under their names - so drawn, and hidden by the opaque ground mesh: lying
+below it. The names (LabelTerrain, the pyramid's finest height) were right; the roads were not.
+- Cause: a vector tile looks its heights up in a table of cells (2026-11-29, Nob Hill), at most 4 x 4 - two levels
+  finer than the tile. OpenFreeMap stops at z14; at street level the globe's tiles there are z17-z18, each on the DEM two
+  levels above it (z15, z16). A z16 cell holds several of them, took one DEM for all, and the roads sank under the mesh
+  of the others.
+- Fixed: the table is as fine as the finest shown globe tile inside the vector tile (`GpuVectorTiles.FinestUnder`), up
+  to 64 x 64 cells, in a buffer of its own (`GvDemCells`, one table a tile, found by GvDraw.DemTable's offset) instead of
+  16 cells in every draw's values.
+- Found on the way: when the DEM atlas grew, RaiseOnTerrain ran again WITHOUT the tables, and the vector items kept
+  table indices into tables whose slices the new texture no longer held. Now it passes them.
+- Still open: a thick black band along the Peak Tram's line on terrain (a thin grey line flat) - not looked into yet.
+
+## 2026-12-19 — the Peak's names "under the ground": pale text from linear blending, not a height
+
+- Seen by the user in vvvv (Shade the relief under the roads, the default view): THE PEAK, VICTORIA GAP, MOUNT KELLETT
+  looked as if under the terrain; road names were fine. The offscreen probe drew them dark and on the ground, so four
+  rounds went to heights (DEM levels, DemUnder, the shader's GsElevation) from pictures.
+- Settled from data, in vvvv: a log of every point label's raise against the DEM the mesh under it was built with -
+  1385 anchors, all raised, worst 23 m (far off, a z8 tile); fades 42 whole, none stuck half-way. Then the darkest
+  text pixel: #333 text drawn at rgb(132-142) in vvvv, rgb(52-57) offscreen.
+- Cause: vvvv's target is sRGB and the labels blend in linear light (GsLinearize). A small glyph's stroke is mostly
+  part-covered pixels, text over its white halo; mixed in linear light they come out pale grey and thin, and a pale
+  name over the ground reads as lying under it. GL JS mixes sRGB values. The probe drew `linearize: false` into a
+  UNorm target with colours made linear - neither vvvv's picture nor GL JS's - so it never showed it.
+- Fix: GlobeSymbol.sdsl `OverInSrgb` - text over halo mixed in sRGB values, then linear (VLGLOBE_SRGBOVER=0 for the
+  old). The probe draws as vvvv with VLGLOBE_SRGB=1 (sRGB target, linear): before 130, after 93 - the value #333 at
+  0.8 coverage over white mixed in sRGB. The halo's outer edge against the map is still mixed linearly.
+- Lesson: when vvvv and the probe disagree, first make the probe draw what vvvv draws (its target, its colour space),
+  and measure a pixel; a probe that cannot show the defect cannot clear a hypothesis either.
+- **Not the whole cause - see the next entry: the heights WERE wrong too.** The "settled from data" above checked the
+  CPU's copy of the GPU's arithmetic, not the GPU.
+
+## 2026-12-19 — labels on terrain 100 m under the ridge: fxc's asin, found by the occlusion test
+
+- Built (the user agreed: MapLibre's way plus names hidden by the ground fading): point and line labels fade where
+  the ground stands in front - the scene's depth copied once a frame (VectorRenderer.CopySceneDepth), tested in
+  GlobeSymbol's vertex shader a little above the anchor (VLGLOBE_OCCLUDE=0 for off). Behind the hill at x5 it hid
+  what it should, but at the default view it hid THE PEAK, VICTORIA GAP, Baleno on open ground: depth/point 0.90.
+- What did not find it: tolerances (0.4 %, 1 %, 10 %), lifts, a depth-step tolerance, the DEM slice read back from the
+  GPU (equal to the pyramid's), a CPU line of sight (clear) - all of them asked the CPU where the anchor is.
+- What found it: the shader writing its own numbers as colours (debug modes, now removed) - the sampled row, the
+  distances, then the elevation the GPU raised THE PEAK by: 255-330 m, where the DEM says 402. Then its lon/lat:
+  260 m from the CPU's anchor. GsElevation found the DEM pixel by asin/atan2, and fxc compiles those to polynomials
+  some 1e-4 rad off - hundreds of metres; on a ridge that is 100 m of height. The label WAS under the ground (what the
+  user saw first), and the occlusion test was right to hide it.
+- Fix: WorldOf in GlobeSymbol and GlobeCircle - latitude through atanh(sin lat) (one log), longitude as a small angle
+  from the tile's own (GsLonRef: cos, sin, Mercator x, from the CPU in double) by atan's series. THE PEAK 400-420 m.
+  Occlusion at the default view then changes 0.02 % (offscreen) / MID-LEVELS WEST only (vvvv); x5 hides the far side.
+  LabelElevationFacts: WorldOf in float within 1 m, and no asin/atan2 in the two lookups (fails on the old shaders).
+- The lift stays (30 m + 1 % of the distance): at 0 m labels on open slopes went out (Mount Davis Road, Queen Mary
+  Hospital) - the anchor is on the DEM, the depth the mesh, straight between its vertices.
+- Lesson: on the GPU, a trig intrinsic is an approximation; anything placed on the ground from angles (lon/lat from a
+  direction) must come from the CPU in double or from algebra (log, series), never asin/acos/atan2. And when the CPU's
+  check and the GPU's picture disagree, make the GPU print its own value - a CPU copy of a shader's maths shares its
+  author's assumptions, not the compiler's.
+
+## 2026-12-19 — buildings shooting up near Repulse Bay: a multipolygon's centroid, and roofs that followed the slope
+
+**Seen by the user** in `Terrain\Example Hong Kong in 3D` (three views, logged): thin columns of wall hundreds of
+metres high at one corner of a building, a whole small building a tower, a roof that bridged a notch, a dark wedge.
+The user also asked whether a roof should follow the ground at all: most roofs are flat.
+
+**Found offscreen, by switching the one value apart.** `Probe-View.ps1` with `VLGLOBE_TERRAIN=1` and the sun drew the
+columns; a temporary switch took the roof's ground from (1) under the vertex only, (2) the centroid only, (3) the
+DEM under the vertex: the columns came with (2) alone; saturating the centroid's uv did not help, shortening the way
+to it did. A probe over the bucket (`VectorVertex.ToCentroid`) then showed it: in tile 14/13389/7153, 6180 of 12351
+building vertices had the way to the centroid clamped at its byte's reach (±0.124 tile, ~300 m).
+
+**Cause.** The centroid was the FEATURE's, its outer rings' points averaged over every part. OpenMapTiles merges
+buildings of one height into one multipolygon across its tile, so the centroid lay hundreds of metres from most of
+them - here up Violet Hill - and their roofs stood on the ground there. Merge.cs's comment said "each polygon of the
+union is a building of its own (its centroid, its ground)"; the code did not. Probably also the 11-29 "rise between
+its corners and its centroid through its roof" in Chongqing, fixed then by two more samples along the (wrong) way.
+
+**Fix.**
+- `PartCentroid`: one centroid per polygon, its closing point not counted twice (GL JS's
+  getFillExtrusionPolygonCentroid skips it).
+- The roof as Mapbox GL JS's height alignment "flat" (`h_height = max(c_ele + height, ele + base + 2.0)`, read in
+  its fill_extrusion.vertex.glsl): everything above the foot on the ground at the centroid, at least 2 m above the
+  ground under it. Ours was `max(ground under, centroid) + height`: uphill corners rose with the slope, a tilted,
+  warped roof. The two extra samples went: they differed per vertex and warped the roof too.
+- Test `GpuVectorFacts.EachBuildingOfAMultipolygonStandsOnItsOwnCentroid` fails on the old builder.
+
+**Left:** a building cut by a tile edge has a centroid per tile, so its two halves may stand at different heights
+(GL JS's bucket also takes it from the tile's own geometry). A podium and the tower on it have two centroids; on a slope the wall the tower's covers (Walls.cs) can
+leave a gap. The probe's eye is not lifted over the terrain: view 1 (the Peak, eye 399 m up) drew inside the hill.
+
+## 2026-12-19 — a decision about one thing cited for another: "the drape was rejected"
+
+RESEARCH-TERRAIN (11-28) set the GPU drape (GL JS's terrain architecture) aside partly as "the drape the user judged
+不太行 on 11-24". That judgement was of a CPU SkiaSharp painter drawing into tile images - a different design with a
+different cost; the user's reason (pixels cached, widths baked) does not carry over. Found only when the user asked
+which of our differences Stride forces (docs/REVIEW-TERRAIN.md section 3). **Rule:** a user's decision is cited with
+what it was ABOUT (which implementation, which reason); before using it to close another option, check the reason
+applies to that option.

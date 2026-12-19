@@ -68,4 +68,21 @@ public class TerrainMeshFacts
         Assert.Equal(1500, GpuVectorTiles.SkirtMetres(new TileKey(5, 0, 0)));
         Assert.Equal(40075016.686 / (1 << 16) / 5, GpuVectorTiles.SkirtMetres(new TileKey(16, 0, 0)), 0.01);
     }
+
+    // A vector tile's DEM table is as fine as the finest globe tile shown inside it (2026-12-19, Hong Kong: a z14 tile
+    // over z17-z18 globe tiles, a table of z16 cells, the roads under the opaque mesh)
+    [Fact]
+    public void Finest_under_gives_every_ancestor_the_finest_shown_tile_inside_it()
+    {
+        var fine = new TileKey(18, (Tile.X << 4) + 3, (Tile.Y << 4) + 5);
+        var coarse = new TileKey(16, (Tile.X << 2) + 2, Tile.Y << 2);
+        var elsewhere = new TileKey(15, 0, 0);
+        var finest = GpuVectorTiles.FinestUnder(new[] { coarse, fine, elsewhere });
+        Assert.Equal(18, finest[Tile]);
+        Assert.Equal(16, finest[coarse]);
+        Assert.Equal(18, finest[new TileKey(0, 0, 0)]);
+        Assert.Equal(15, finest[new TileKey(1, 0, 0)]);
+        Assert.False(finest.ContainsKey(new TileKey(17, (Tile.X << 3), (Tile.Y << 3))));
+        Assert.True(18 - Tile.Zoom <= GpuVectorTiles.MaxTableLevels);
+    }
 }

@@ -4,6 +4,10 @@ Written 2026-11-09 at the end of the session that built the package. Revised 202
 camera-relative session. **Re-planned 2026-11-21 around releases**, from the research in
 [RESEARCH-0.1.md](RESEARCH-0.1.md) and two decisions by the user (below).
 
+**Terrain review, 2026-12-19** (uncommitted at the time of writing): labels on terrain fixed (fxc's asin, sRGB text,
+occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs as Mapbox); then the review
+**docs/REVIEW-TERRAIN.md** - next: its experiments E0-E3, tested one by one, a decision with the user, the refactor.
+
 **Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
 
 **Waiting on the user (2026-12-17):** a look in vvvv at Ctrl+Shift+M (the Style Editor), the help patches
@@ -871,6 +875,14 @@ Kong): turning, tilting, dragging and the wheel keep the ground seen in place; 0
 Left: `GlobeToScreen` hides a place behind the sphere only, not behind a mountain; the floor reads only the ground
 under the eye, so beside a steep wall the eye may come within ~50 m of it (left as is); no help patch shows
 `Height Reference` on terrain yet; the user's own look at the mouse in the mountains.
+
+### Review, 2026-12-19 — before any more terrain work
+A day of terrain bugs in Hong Kong (labels under the ridge, buildings shooting up, tilted roofs; NOTES 12-19) ended
+with the user's call to be rigorous: **docs/REVIEW-TERRAIN.md** records what was fixed, every place we differ from
+GL JS / Mapbox (D1-D12, and which the host forces: only D4), a correction (the drape the user rejected on 11-24 was
+the CPU Skia one, not GL JS's GPU drape), and the plan: E0 the probe's eye on the ground, E1 a finer cut along the
+ground mesh, E2 a GPU drape, E3 buildings; each tested on its own (heights read back from the GPU), then a decision
+with the user, then the refactor. Open from the user's views: the Peak Tram's black band.
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

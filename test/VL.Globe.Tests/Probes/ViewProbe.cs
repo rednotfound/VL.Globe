@@ -53,6 +53,10 @@ public class ViewProbe(ITestOutputHelper output)
                 Thread.Sleep(10);
             }
             double At(D3 d) => terrain.Pyramid.HeightAt(Math.Atan2(d.X, d.Z) * 180 / Math.PI, Math.Asin(d.Y / d.Length) * 180 / Math.PI, 22) * terrain.Source.Exaggeration;
+            // the hash's centre on the ground there, as GlobeCamera reads it (MapLibre's centerClampedToGround): the
+            // eye above a summit, not above sea level under it (Fuji, 2026-12-19)
+            v.GroundAt = (lon, lat) => terrain.Pyramid.HeightAt(lon, lat, 22) * terrain.Source.Exaggeration;
+            Assert.True(v.TryApplyHash(hash));
             v.Ground = Math.Max(At(v.Pose().eye), At(GlobeView.Unit(v.Longitude, v.Latitude)));
             v.SetHeight(v.Height);
             tiles = Select();
@@ -87,7 +91,7 @@ public class ViewProbe(ITestOutputHelper output)
             if (Enum.TryParse<HillshadeMethod>(Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_METHOD"), true, out var method)) paint = paint with { Method = method };
             if (float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_INTENSITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var intensity)) paint = paint with { Exaggeration = intensity };
             if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_ANCHOR") == "map") paint = paint with { AnchorViewport = false };
-            if (Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_BLEND") == "multiply") paint = paint with { Multiply = true };
+            if (Enum.TryParse<GlobeBlendMode>(Environment.GetEnvironmentVariable("VLGLOBE_HILLSHADE_BLEND"), true, out var blend)) paint = paint with { Blend = blend };
             var shade = terrain?.Source ?? GlobeTerrain.Mapterhorn();
             shade.Enabled = true;
             GpuLayer hill = new(null, null, 1f, paint, shade);
@@ -133,6 +137,18 @@ public class ViewProbe(ITestOutputHelper output)
             output.WriteLine($"ground at the centre: {terrain.Pyramid.HeightAt(Math.Atan2(mid.X, mid.Z) * 180 / Math.PI, Math.Asin(mid.Y) * 180 / Math.PI, 16):F0} m");
         foreach (var g in gpu.Frame!.Items.GroupBy(i => (i.Pass, z: (int)Math.Log2(i.Tiles))).OrderBy(g => g.Key.Pass).ThenBy(g => g.Key.z))
             output.WriteLine($"  {g.Key.Pass,-16} z{g.Key.z}: {g.Count()} items, {g.Sum(i => (long)i.Count)} indices" + (terrain is null ? "" : $", {g.Count(i => i.DemInfo.Y == 0)} not raised"));
+        // VLGLOBE_LABELDEM=lat,lon;lat,lon: the height a point label there is raised by (the DEM its vector tile's labels
+        // take, GpuVectorTiles.RaiseOnTerrain) beside the ground's at each DEM zoom (2026-12-19, the Peak's names under the ground)
+        if (terrain is not null && Environment.GetEnvironmentVariable("VLGLOBE_LABELDEM") is { } places)
+            foreach (var place in places.Split(';'))
+            {
+                var ll = place.Split(',').Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                double mx = (ll[1] + 180) / 360, my = TileGeometry.MercatorY(ll[0]);
+                var vt = new TileKey(14, (int)(mx * (1 << 14)), (int)(my * (1 << 14)));
+                var covering = terrain.For(vt.Child(0));
+                var heights = string.Join(", ", Enumerable.Range(11, 7).Select(z => $"z{z} {terrain.Pyramid.HeightAt(ll[1], ll[0], z):F0}"));
+                output.WriteLine($"LABELDEM {place}: labels on DEM {covering?.Key} -> {(covering is null ? 0 : terrain.Pyramid.HeightAt(covering.Key, mx * (1 << covering.Key.Zoom) - covering.Key.X, my * (1 << covering.Key.Zoom) - covering.Key.Y)):F0} m; ground {heights}");
+            }
         if (terrain is not null && Environment.GetEnvironmentVariable("VLGLOBE_DUMP") == "1")
             foreach (var it in gpu.Frame!.Items.Where(i => i.Pass != VectorRenderer.Pass.Text && i.Pass != VectorRenderer.Pass.Circle))
             {

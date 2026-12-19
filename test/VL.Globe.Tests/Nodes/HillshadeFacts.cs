@@ -29,7 +29,15 @@ public class HillshadeFacts
         var d = p.Draw();
         Assert.Equal(new global::Stride.Core.Mathematics.Vector4(0, 0, 0, 1), d.Shadow);
         Assert.Equal(new global::Stride.Core.Mathematics.Vector4(1, 1, 1, 1), d.Highlight);
+        // not MapLibre's (it paints over, Normal): the maintainer's choice, 2026-12-19 (DESIGN-HILLSHADE section 9)
+        Assert.Equal(GlobeBlendMode.Multiply2x, p.Blend);
+        Assert.Equal(GlobeBlendMode.Multiply2x, d.Blend);
     }
+
+    // saved patches store the mode's name: Normal and Multiply keep theirs (Multiply now only darkens)
+    [Fact]
+    public void Its_blend_modes_are_Skias_names_and_Multiply2x()
+        => Assert.Equal(new[] { "Normal", "Multiply", "Multiply2x", "Screen", "Darken", "Lighten" }, Enum.GetNames<GlobeBlendMode>());
 
     [Fact]
     public void Without_a_terrain_it_says_so_and_switched_off_it_says_nothing()

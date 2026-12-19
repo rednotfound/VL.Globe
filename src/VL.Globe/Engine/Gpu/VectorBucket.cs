@@ -653,16 +653,29 @@ internal static partial class VectorBucketBuilder
             finally { _extruding = false; _raise = 0; _fillN = 0; }
         }
 
-        // the feature's centroid (its outer rings' points averaged, as GL JS's centroid of a building), tile units
+        // the building's centroid (its outer ring's points averaged, as GL JS's centroid of a building), tile units: one
+        // a POLYGON, not a feature (2026-12-19, the user: buildings shooting up near Repulse Bay). OpenMapTiles merges
+        // buildings of one height into a multipolygon - a feature of a z14 tile can be dozens of buildings across it - and
+        // the feature's centroid lay hundreds of metres from most of them, up the hill: half of a tile's vertices
+        // (CentroidProbe) sampled the ground there, clamped at the byte's reach, and their roofs stood on the hilltop.
         (double X, double Y)? _centroid;
+
+        void PartCentroid(VL.Globe.Engine.VectorTiles.FeaturePart polygon)
+        {
+            double sx = 0, sy = 0; int count = 0;
+            if (polygon.Count > 0)
+            {
+                var ring = polygon[0];
+                int last = ring.Length - 1;
+                // the closing point, a repeat of the first, not counted twice (GL JS's getFillExtrusionPolygonCentroid)
+                if (last > 0 && ring[last] == ring[0]) last--;
+                for (int i = 0; i <= last; i++) { var c = Local(ring[i].X, ring[i].Y); sx += c.Item1; sy += c.Item2; count++; }
+            }
+            _centroid = count > 0 ? (sx / count, sy / count) : null;
+        }
 
         void ExtrusionCore(StyleFeature f, uint color, double height, double floor)
         {
-            double sx = 0, sy = 0; int count = 0;
-            foreach (var polygon in f.Parts)
-                if (polygon.Count > 0)
-                    foreach (var (x, y) in polygon[0]) { var c = Local(x, y); sx += c.Item1; sy += c.Item2; count++; }
-            _centroid = count > 0 ? (sx / count, sy / count) : null;
             try { ExtrusionWalls(f, color, height, floor); }
             finally { _centroid = null; }
         }
@@ -676,6 +689,8 @@ internal static partial class VectorBucketBuilder
             double scale = Math.Sqrt(height / 150);
             float bottomN = (float)Math.Clamp((0 + floor) * scale, 0.84, 1), topN = (float)Math.Clamp((1 + floor) * scale, 0.84, 1);
             foreach (var polygon in f.Parts)
+            {
+                PartCentroid(polygon);
                 for (int r = 0; r < polygon.Count; r++)
                 {
                     var pts = _ring;
@@ -724,6 +739,7 @@ internal static partial class VectorBucketBuilder
                     _raise = 0;
                     if (floor <= 0 && whole && _wallStarts.Count == pts.Count) HaloCorners(pts, side);
                 }
+            }
         }
 
 
@@ -757,6 +773,7 @@ internal static partial class VectorBucketBuilder
             foreach (var polygon in f.Parts)
             {
                 if (polygon.Count == 0) continue;
+                if (_extruding) PartCentroid(polygon);   // a roof: its own building's centroid
                 // most polygons (buildings) have no hole and few corners: clipped here without NTS's
                 // objects, which made buildings 85 of a tile's 118 ms (Liberty, Kyoto, 2026-11-21)
                 if (polygon.Count == 1 && polygon[0].Length <= 128 && SimpleRing(polygon[0], color)) continue;

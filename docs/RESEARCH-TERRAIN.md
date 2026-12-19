@@ -38,7 +38,7 @@ CesiumJS 49f9cfe, deck.gl 0f9cff0, loaders.gl, iTowns. Data endpoints were probe
 | cracks | skirts, length "divide by 5 … trial & error"; 2-px border filled from own edge, then neighbours (`backfillBorder`) | skirts + morphing | skirts; `TerrainFillMesh` stitched stand-ins | skirts `meshMaxError·2` |
 | fills, lines, rasters | **render-to-texture** per terrain tile (1024²), stacks of consecutive 2D layers, 150 cached, one re-render a frame | everything drapes on the globe (`requiresDraping`); "elevated" lines are real geometry, **tessellated every EXTENT/64** | rasters multi-textured on the mesh (as ours); vectors by **shadow volumes** (GroundPrimitive, GroundPolylinePrimitive reads the globe depth) | drape = offscreen texture per tile; offset = shared height map read in the vertex shader |
 | symbols, circles | elevation sampled per vertex, occlusion against a terrain depth texture | | CPU `updateHeight` callback when a tile arrives | offset mode |
-| 3D buildings | lifted by the elevation **at the centroid**, a 10 m "basement" so they do not hang over slopes | | | |
+| 3D buildings | lifted by the elevation **at the centroid**, a 10 m "basement" so they do not hang over slopes (the centroid confirmed 12-19 from its bucket; the 10 m not re-read: REVIEW-TERRAIN D3) | | | |
 | picking | CPU raycast against the DEM since 6.6 (bracket by min/max, step, bisect) — "full DEM resolution, no GPU stall" | CPU raycast | CPU triangles of the rendered mesh | |
 | camera | raised by pitch and zoom in Mercator; **"On a globe the camera is left where it is"** | | eye kept ≥ ground + minimum, ≤ 10 % change a frame | |
 
@@ -62,6 +62,9 @@ cuts through ridges or floats above valleys. The choices:
   `TerrainCoverage` + `raycastTerrain`). Keeps real geometry (crisp lines, the 11-24 decision).
 - **C. Render-to-texture drape** (MapLibre, Mapbox). Exact for fills and lines with no density problem, but lines
   blur in near pitched tiles, re-render budgets, and it is the drape the user judged "不太行" on 11-24.
+  **Corrected 2026-12-19 (docs/REVIEW-TERRAIN.md section 3):** it is not. The user judged a SkiaSharp painter on the
+  CPU drawing into the tile images; GL JS's drape is the GPU drawing geometry into a texture. Option C is open again,
+  to be measured against a finer cut of B (REVIEW-TERRAIN experiments E1, E2).
 - **D. Shadow volumes** (Cesium) for lines and fills: exact, pixel widths, but stencil passes per layer and the
   scene's depth (read-only in vvvv's transparent stage). A fallback for thin lines only.
 

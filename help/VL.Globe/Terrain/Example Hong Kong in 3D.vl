@@ -36,7 +36,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="PMBroffpFBdKzObKDjKWAw" Comment="Enabled" Bounds="290,195,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="PMBroffpFBdKzObKDjKWAw" Comment="Enabled" Bounds="431,231,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -44,12 +44,12 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="LmKvl5p6mrNVWZkfZxHWMo" Comment="Path" Bounds="152,190,100,15" ShowValueBox="true" isIOBox="true" Value="..\Assets\liberty-3d.json">
+          <Pad Id="LmKvl5p6mrNVWZkfZxHWMo" Comment="Path" Bounds="125,250,100,15" ShowValueBox="true" isIOBox="true" Value="..\Assets\liberty-3d.json">
             <p:TypeAnnotation LastCategoryFullName="IO" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Path" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="150,215,100,19" Id="ICKlD2PYq5eo5YehDxbM3Y">
+          <Node Bounds="123,275,100,19" Id="ICKlD2PYq5eo5YehDxbM3Y">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
@@ -57,6 +57,7 @@
               </CategoryReference>
               <Choice Kind="ProcessAppFlag" Name="MapLibreStyle (File)" />
             </p:NodeReference>
+            <Pin Id="UrlXBvbcuYLNzWC8CEdNTt" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="AHJDxqOamqcxNpisRfFMzH" Name="Path" Kind="InputPin" />
             <Pin Id="D2pQaRiPdcKDvWAm4oEqSW" Name="Output" Kind="OutputPin" />
             <Pin Id="KT7a1ApJDjLMaxZ2SnJVMR" Name="Read" Kind="InputPin" />
@@ -70,7 +71,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="150,265,140,19" Id="HeAmaOJTOnEKgOeMTYJedg">
+          <Node Bounds="96,340,140,19" Id="HeAmaOJTOnEKgOeMTYJedg">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
@@ -78,20 +79,24 @@
               </CategoryReference>
               <Choice Kind="ProcessAppFlag" Name="VectorTiles" />
             </p:NodeReference>
+            <Pin Id="PExaaXcMgHPLKUnFZv5BT5" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="GXdZr3OrwjsLijCEX9seMz" Name="URL" Kind="InputPin" />
             <Pin Id="M3dcJzzOriXvI4SCc5Dpn1" Name="Style" Kind="InputPin" />
+            <Pin Id="O2qodzCDyXAMqTmXD2BhoB" Name="Vector Style" Kind="InputPin" />
             <Pin Id="QwEQTQYbMWobW9RklnGLSi" Name="Name" Kind="InputPin" />
+            <Pin Id="H1VXKB01JjwPicRjdrpkzk" Name="Cache" Kind="InputPin" />
             <Pin Id="MRxjPpj0J5VcMsxV5j1Vzw" Name="Enabled" Kind="InputPin" />
             <Pin Id="IwvQqCDscdUSQQW9lii8GT" Name="Output" Kind="OutputPin" />
             <Pin Id="UM2sFSuE0KUujQQzbdLicW" Name="Attribution" Kind="OutputPin" />
             <Pin Id="M7OSCj5LJVrx92OOuV9oxp" Name="Success" Kind="OutputPin" />
             <Pin Id="CsyqSMibqlwjalA3SH2URx" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="FcovJgclFC6euhBEXceGUr" Comment="Hour" Bounds="642,175,33,15" ShowValueBox="true" isIOBox="true" Value="4">
+          <Pad Id="FcovJgclFC6euhBEXceGUr" Comment="Hour" Bounds="631,235,33,15" ShowValueBox="true" isIOBox="true" Value="4">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Integer32" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="DPaCP4KERkotPXMtByZ7Wd" Bounds="740,171,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; the hour in UTC: 4 is 12:00 in Hong Kong. Change it: the shadows turn">
+          <Pad Id="DPaCP4KERkotPXMtByZ7Wd" Bounds="729,231,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; the hour in UTC: 4 is 12:00 in Hong Kong. Change it: the shadows turn">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -100,7 +105,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="520,215,265,26" Id="Ckl15yksxiETR5YPtgNdaA">
+          <Node Bounds="509,275,265,26" Id="Ckl15yksxiETR5YPtgNdaA">
             <p:NodeReference LastCategoryFullName="System.DateTime" LastDependency="CoreLibBasics.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Create (Year Month Day Hour Minute Second Kind)" />
@@ -114,7 +119,7 @@
             <Pin Id="VTEfCyQ8mn3KOP3fYjSZ4F" Name="Kind" Kind="InputPin" DefaultValue="Utc" />
             <Pin Id="RVPQBj2PVVIUMGy17y8wwu" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="520,265,215,19" Id="HTQSsDCkRXb1ItbSvpmYcx">
+          <Node Bounds="509,325,215,19" Id="HTQSsDCkRXb1ItbSvpmYcx">
             <p:NodeReference LastCategoryFullName="Globe.Lights" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Lights" NeedsToBeDirectParent="true">
@@ -129,7 +134,7 @@
             <Pin Id="MHWzjfZPsMdmLQ3e4zpsjP" Name="Enabled" Kind="InputPin" />
             <Pin Id="HRGYkjQN77993Ig8hFFzF2" Name="Entity" Kind="OutputPin" />
           </Node>
-          <Node Bounds="200,330,225,19" Id="B01eEuPhiMTyc0ioclIWtC">
+          <Node Bounds="307,420,225,19" Id="B01eEuPhiMTyc0ioclIWtC">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
@@ -151,7 +156,7 @@
             <Pin Id="ASWMoVW4vEoGtb8krT1o7z" Name="Reset" Kind="InputPin" />
             <Pin Id="K9bu9bHXHrGOFLB1amSiU9" Name="Enabled" Kind="InputPin" />
           </Node>
-          <Node Bounds="200,300,80,19" Id="Fi9OY6XQNeJhg1zR2AnNAl">
+          <Node Bounds="307,380,80,19" Id="Fi9OY6XQNeJhg1zR2AnNAl">
             <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Coordinate" />
@@ -170,16 +175,7 @@
             </Pin>
             <Pin Id="FDkwEVmSWJdzOqAjp4rZ2p" Name="Result" Kind="OutputPin" />
           </Node>
-          <Pad Id="Iv5eqOrqx8cl0KOw0zgx3x" Bounds="450,326,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; starts tilted over Central, looking south up to the Peak">
-            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-              <Choice Kind="TypeFlag" Name="String" />
-            </p:TypeAnnotation>
-            <p:ValueBoxSettings>
-              <p:fontsize p:Type="Int32">9</p:fontsize>
-              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
-            </p:ValueBoxSettings>
-          </Pad>
-          <Node Bounds="60,400,520,19" Id="OABES9ydiSFcrBYLMOAbB4">
+          <Node Bounds="49,460,520,19" Id="OABES9ydiSFcrBYLMOAbB4">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeWindow" />
@@ -187,7 +183,7 @@
               <PinReference Kind="InputPin" Name="Bound to Document" />
             </p:NodeReference>
             <Pin Id="NCrihnV88npJ13TIOwAIXz" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="NQFSC7OtDUfvULVLgtClb4" Name="Bounds" Kind="InputPin" DefaultValue="592, 114, 1250, 800" />
+            <Pin Id="NQFSC7OtDUfvULVLgtClb4" Name="Bounds" Kind="InputPin" DefaultValue="729, 11, 1250, 800" />
             <Pin Id="IxIeoonkFlQKjlEyZCAA4c" Name="Bound to Document" Kind="InputPin" DefaultValue="True" />
             <Pin Id="MD2evgy3E2Z4sraadjK6fu" Name="Input" Kind="InputPin" />
             <Pin Id="Oa9FTxKbfXdyLK19zR3ojN" Name="Terrain" Kind="InputPin" />
@@ -202,17 +198,17 @@
             <Pin Id="UA2PqMlyx7l3CZkv38uOc3" Name="Success" Kind="OutputPin" />
             <Pin Id="D0lMkvzXOfBbIhB7NVVBlS" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="G6SYD53mtW0wvRgm9oDigz" Comment="Error Message" Bounds="577,450,260,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="G6SYD53mtW0wvRgm9oDigz" Comment="Error Message" Bounds="566,510,260,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="OCSKmWoTxDqRY67T75tadX" Comment="Attribution" Bounds="404,490,300,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="OCSKmWoTxDqRY67T75tadX" Comment="Attribution" Bounds="309,550,300,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="U7QzcOfFvEkeR8tu3bRj5g" Bounds="800,486,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; show the credit wherever the tiles are shown">
+          <Pad Id="U7QzcOfFvEkeR8tu3bRj5g" Bounds="789,546,300,20" ShowValueBox="true" isIOBox="true" Value="&lt; show the credit wherever the tiles are shown">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -221,7 +217,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="320,265,125,19" Id="Sc8fUaTdKeO62IKSasp6mQ">
+          <Node Bounds="248,340,125,19" Id="Sc8fUaTdKeO62IKSasp6mQ">
             <p:NodeReference LastCategoryFullName="Globe.Terrain" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Mapterhorn" />
@@ -229,21 +225,15 @@
                 <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
               </CategoryReference>
             </p:NodeReference>
+            <Pin Id="CIa99pms5b2OXHrrkwU5YV" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="CqpcjjyQCJdM4bqxls2D1Y" Name="Exaggeration" Kind="InputPin" />
             <Pin Id="A17B5r2NCjfKN12EiSEIZY" Name="Cache" Kind="InputPin" />
             <Pin Id="JoHmsCBV2Vj9ClS9jxpqPI" Name="Enabled" Kind="InputPin" />
             <Pin Id="Tq1OgmnNwpDNME834V4FDz" Name="Output" Kind="OutputPin" />
+            <Pin Id="CeMGe8eTKHoOGV0HJSkUXO" Name="Success" Kind="OutputPin" />
+            <Pin Id="V1Gm0oDjOQULyOiitYwt0e" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="B7IfKA0P7jJHVyfDRfw6IJ" Bounds="320,290,180,20" ShowValueBox="true" isIOBox="true" Value="&lt; the ground: Mapterhorn">
-            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-              <Choice Kind="TypeFlag" Name="String" />
-            </p:TypeAnnotation>
-            <p:ValueBoxSettings>
-              <p:fontsize p:Type="Int32">9</p:fontsize>
-              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
-            </p:ValueBoxSettings>
-          </Pad>
-          <Node Bounds="60,540,145,19" Id="VGXQWeNtq20VLRmjfXee1H">
+          <Node Bounds="49,600,145,19" Id="VGXQWeNtq20VLRmjfXee1H">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Pick" />
@@ -258,7 +248,7 @@
             <Pin Id="J1EFaWBz7DS9PjsYccIQdT" Name="Layer" Kind="OutputPin" />
             <Pin Id="KPxHR5cpOlfNOBnX4vJBiV" Name="Coordinate" Kind="OutputPin" />
           </Node>
-          <Pad Id="OlD4rM816z17dFLO5Pfkha" Bounds="220,541,330,20" ShowValueBox="true" isIOBox="true" Value="&lt; the building under the cursor, its id into the log">
+          <Pad Id="OlD4rM816z17dFLO5Pfkha" Bounds="211,608,330,20" ShowValueBox="true" isIOBox="true" Value="&lt; the building under the cursor, its id into the log">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -267,6 +257,9 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
+          <Pad Id="HK7AVskRgZ9OlKIvCe6eYD" Comment="Layer" Bounds="144,670,236,15" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="C3OC238Rj9WLR2xRhiQanB" Comment="Hit" Bounds="98,640,35,35" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="KNNe2WSBf5hMpaIF0v77p1" Comment="Coordinate" Bounds="191,700,200,62" ShowValueBox="true" isIOBox="true" />
         </Canvas>
         <Patch Id="L7unt6QSHwYlQUYHLX5Uov" Name="Create" />
         <Patch Id="SMwROryQv9CtvUethE4eQE" Name="Update" />
@@ -290,6 +283,9 @@
         <Link Id="RsfbHwP4FTbThqxZJH20SX" Ids="UrW3eJkL54daNFdoZCnubQ,MIAgeeDyj7V7fGIaTSMTm4" />
         <Link Id="TWD3BaL1W296bDdf8yKpZW" Ids="IwvQqCDscdUSQQW9lii8GT,RPox9ITsAh9zjSwX3j6CoW" />
         <Link Id="Lr3s9IGlTZ75XlqCqtdpDP" Ids="FDkwEVmSWJdzOqAjp4rZ2p,P0HhirItvMxZDPalvKv15C" />
+        <Link Id="BV454GdMrzVM3DpNGqTH8Y" Ids="J1EFaWBz7DS9PjsYccIQdT,HK7AVskRgZ9OlKIvCe6eYD" />
+        <Link Id="TWBa2rVDZKhLRZBm8H5O6x" Ids="OQPBYd9fUK0IDLDPkgXHS7,C3OC238Rj9WLR2xRhiQanB" />
+        <Link Id="I81HWq6hsNbP46shmth1Bk" Ids="KPxHR5cpOlfNOBnX4vJBiV,KNNe2WSBf5hMpaIF0v77p1" />
       </Patch>
     </Node>
   </Patch>

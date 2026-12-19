@@ -227,3 +227,22 @@ pin. `GlobeNode.GpuLayersOf` does the placing, held by
 `HillshadeFacts.The_Middle_slot_goes_into_the_nearest_vector_style_under_it_and_Top_stays_where_it_stands`.
 Help: `Terrain\HowTo Shade the relief under the roads` (Slot Middle, Blend Mode Multiply, the Peak in Hong Kong). It
 was seen in vvvv by me: 0 errors, roads and labels sharp over the relief.
+
+## 9. Six blend modes, Multiply2x by default (2026-12-19)
+
+The maintainer, after the multisampling fix (NOTES 2026-12-19): Multiply "看起来好多了", asked for more modes, and for the
+best-tested one as the default. What was called `Multiply` until then was 2 x src x dst (half grey neutral: shadows darken,
+highlights brighten) - not the Multiply of Skia's `SKBlendMode` or ArcGIS, which only darken. So it was renamed.
+
+| mode | result | GPU blend (colour; alpha kept) | PSMain gives |
+|---|---|---|---|
+| `Normal` | MapLibre's: painted over | One, InverseSourceAlpha | the shade, premultiplied |
+| `Multiply` | dst x c, only darker | Zero, SourceColor | the shade over white |
+| `Multiply2x` (default) | 2 x dst x c, Direct3D's MODULATE2X | DestinationColor, SourceColor | the shade over half grey |
+| `Screen` | c + dst - c x dst, only lighter | One, InverseSourceColor | the shade over black |
+| `Darken` | min(dst, c) | Min | the shade over white |
+| `Lighten` | max(dst, c) | Max | the shade over black |
+
+Names are Skia's where the mode is Skia's - a vvvv user knows them from VL.Skia. Normal and Multiply keep the values 0
+and 1, as saved patches store the name. Overlay and Soft Light (QGIS, ArcGIS) need the colour under the layer inside the
+shader - the hillshade drawn into a texture of its own first - and are not built.

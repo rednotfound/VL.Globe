@@ -15,7 +15,7 @@ internal sealed record HillshadePaint(
     Color4? Accent = null,                     // hillshade-accent-color, #000000
     HillshadeMethod Method = HillshadeMethod.Standard,
     float Opacity = 1f,
-    bool Multiply = false)                     // not MapLibre's: the map's own colours scaled, not painted over (DESIGN-HILLSHADE 4)
+    GlobeBlendMode Blend = GlobeBlendMode.Normal)   // not MapLibre's (it paints over, Normal): DESIGN-HILLSHADE 4 and 9
 {
     internal static readonly HillshadePaint Default = new();
 
@@ -26,5 +26,5 @@ internal sealed record HillshadePaint(
         Premultiplied(Highlight ?? new Color4(1, 1, 1, 1)),
         Premultiplied(Accent ?? new Color4(0, 0, 0, 1)),
         new Vector4(Math.Clamp(Exaggeration, 0, 1), MathUtil.DegreesToRadians(Direction), MathUtil.DegreesToRadians(Math.Clamp(Altitude, 0, 90)), AnchorViewport ? 1 : 0),
-        (float)Method, Math.Clamp(Opacity, 0, 1), Multiply: Multiply);
+        (float)Method, Math.Clamp(Opacity, 0, 1), Blend: Blend);
 }

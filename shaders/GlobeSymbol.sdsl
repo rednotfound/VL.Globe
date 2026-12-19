@@ -13,6 +13,7 @@ shader GlobeSymbol : ShaderBase
         stage float4x4 GsWorldView;     // the tile's camera-relative translation (and scale), then the view
         stage float4x4 GsProjection;
         stage float3 GsCentre;          // the tile's centre on the unit sphere (its up)
+        stage float3 GsLonRef;          // its longitude's cos, sin and Mercator x (WorldOf)
         stage float2 GsViewport;        // the target in pixels
         stage float2 GsTexSize;         // the atlas in pixels
         stage float4 GsColor;           // text-color, premultiplied; times the vertex colour
@@ -28,6 +29,7 @@ shader GlobeSymbol : ShaderBase
         stage float GsCameraToCenter;   // the distance from the eye to the view's centre, for GL JS's perspective ratio
         stage float GsLift;
         stage float GsFlat;             // 1: on the Mercator plane (no far side to hide)
+        stage float GsSrgbOver;         // 1: the text over its halo mixed in sRGB values in a linear pipeline (OverInSrgb)
         stage float GsLinearize;        // 1: vvvv's linear pipeline; 0: sRGB, as GL JS
         stage float GsDevicePixelRatio;
         stage float GsIconMode;         // 0 text, 1 an icon (RGBA), 2 an SDF icon
@@ -35,10 +37,16 @@ shader GlobeSymbol : ShaderBase
         stage float GsRotateWithMap;    // 1: a point symbol turned to the map's east (rotation-alignment map)
         stage float4 GsDemTile;         // terrain: the DEM tile (x, y, tiles a side, slice); see GsElevation
         stage float GsDemOn;            // terrain: the exaggeration; 0 none
+        stage float GsOccludeTolerance; // how far behind the scene's depth, a fraction of the distance, before a label fades
+        stage float GsOccludeLift;      // metres above its anchor where a label is tested, plus 1 % of its distance
+        stage float GsMetresPerUnit;    // the scene's metres per unit (its distances are in units)
+        stage float GsOcclude;          // terrain: labels behind the ground fade - 0 off, 1 GsSceneDepth, 2 GsSceneDepthMS
     }
 
     stage Texture2D GsAtlas;
     stage Texture2DArray<float> GsDem;
+    stage Texture2D<float> GsSceneDepth;          // a copy of the scene's depth, the ground's mesh in it (VectorRenderer)
+    stage Texture2DMS<float> GsSceneDepthMS;
     stage SamplerState GsSampler
     {
         Filter = MIN_MAG_MIP_LINEAR;
@@ -75,12 +83,25 @@ shader GlobeSymbol : ShaderBase
     // Terrain (ROADMAP 0.2 step 2.2): an anchor raised by the ground under it, as GL JS's symbol and circle shaders
     // add get_elevation(a_pos). GsDemTile: the DEM tile's x, y, tiles a side, its slice in GsDem; GsDemOn: the
     // exaggeration, 0 without terrain. Its place in the DEM from its direction (Web Mercator), then bilinear.
+    // A direction's place in Web Mercator. Not by asin/atan2 over the whole circle: fxc compiles those to
+    // polynomials some 1e-4 rad off, hundreds of metres on the ground - labels on a ridge were drawn 100 m under it
+    // (2026-12-19, the Peak). The latitude through atanh(sin lat), the longitude as a small angle from the tile's
+    // own (GsLonRef: its cos, sin and Mercator x, from the CPU in double), by atan's series.
+    float2 WorldOf(float3 d)
+    {
+        float a = d.x * GsLonRef.x - d.z * GsLonRef.y, b = d.z * GsLonRef.x + d.x * GsLonRef.y;
+        float t = a / b, dl;
+        if (b > 0 && abs(t) < 0.05) { float t2 = t * t; dl = t * (1 - t2 * (1.0 / 3 - t2 * (0.2 - t2 / 7))); }
+        else dl = atan2(a, b);
+        float y = clamp(d.y, -0.9999999, 0.9999999);
+        return float2(GsLonRef.z + dl / 6.283185307, 0.5 - 0.25 * log((1 + y) / (1 - y)) / 3.141592654);
+    }
+
     float GsElevation(float3 direction)
     {
         if (GsDemOn == 0) return 0;
         float3 d = normalize(direction);
-        float lon = atan2(d.x, d.z), lat = asin(clamp(d.y, -1, 1));
-        float2 world = float2(lon / 6.283185307 + 0.5, 0.5 - log(tan(0.785398163 + lat / 2)) / 6.283185307);
+        float2 world = WorldOf(d);
         float2 uv = world * GsDemTile.z - GsDemTile.xy;
         float2 f = clamp(uv * 256 + 0.5, 0, 257);
         int2 q = min(int2(floor(f)), 256);
@@ -89,6 +110,38 @@ shader GlobeSymbol : ShaderBase
         float h00 = GsDem.Load(int4(q.x, q.y, slice, 0)), h10 = GsDem.Load(int4(q.x + 1, q.y, slice, 0));
         float h01 = GsDem.Load(int4(q.x, q.y + 1, slice, 0)), h11 = GsDem.Load(int4(q.x + 1, q.y + 1, slice, 0));
         return ((h00 * (1 - a.x) + h10 * a.x) * (1 - a.y) + (h01 * (1 - a.x) + h11 * a.x) * a.y) * GsDemOn;
+    }
+
+    // GL JS's calculate_visibility (symbol shaders under terrain): how much of a label at this clip position the ground
+    // in front leaves visible - 1 in front of the scene's depth, 0 a little behind it. Compared as distances from the
+    // eye (the depth is not linear), with a tolerance of a fraction of the distance: the anchor lies ON the ground
+    float SceneDistance(int2 pixel)
+    {
+        pixel = clamp(pixel, 0, int2(GsViewport) - 1);
+        float d = GsOcclude > 1.5 ? GsSceneDepthMS.Load(pixel, 0) : GsSceneDepth.Load(int3(pixel, 0));
+        // a right-handed projection: clip.w = -z, clip.z = z M33 + M43, so the distance of a depth d is M43 / (d + M33)
+        return d >= 1 ? 1e30 : DistanceOf(d);
+    }
+
+    float DistanceOf(float depth) { return GsProjection[3][2] / (depth + GsProjection[2][2]); }
+
+    float Visibility(float4 clip)
+    {
+        if (clip.w <= 0) return 0;
+        float2 ndc = clip.xy / clip.w;
+        if (any(abs(ndc) > 1)) return 1;
+        int2 pixel = int2((ndc.x * 0.5 + 0.5) * GsViewport.x, (0.5 - ndc.y * 0.5) * GsViewport.y);
+        float scene = SceneDistance(pixel);
+        // the point's own distance from its depth, by the same formula: whatever the formula gets wrong, both share
+        float w = DistanceOf(clip.z / clip.w);
+        if (scene >= 1e29) return 1;   // nothing drawn there
+        // the ground's depth is only as good as a pixel's step of it: where the view grazes a slope that is tens of
+        // metres (and the ground is drawn a little towards the eye there, GlobeVector's slope-scaled offset) - so the
+        // tolerance grows with the step to the next pixels, besides a fraction of the distance
+        float step = max(abs(SceneDistance(pixel + int2(0, 1)) - scene), abs(SceneDistance(pixel + int2(1, 0)) - scene));
+        step = min(step, 0.05 * w);   // a pixel on an edge: the next one is far behind
+        float tolerance = GsOccludeTolerance * w + 4 * step;
+        return saturate(1 - (w - scene - tolerance) / max(tolerance, 1e-6));
     }
 
     stage override void VSMain()
@@ -108,6 +161,18 @@ shader GlobeSymbol : ShaderBase
             hidden = dot(up, -v.xyz) <= 0;
         }
         float opacity = streams.GsSizeOpacity.y * GsOpacity;
+        // Under terrain: faded where the ground stands in front of it (GL JS's calculate_visibility). Tested a little
+        // ABOVE the anchor, not at it: the anchor is on the DEM, the depth is the ground's mesh - straight between its
+        // vertices - and where the view grazes a slope a few metres of height are many metres of distance; tested at
+        // the anchor, labels on open slopes went out (Mount Davis Road, 2026-12-19). So only a ridge in front hides one.
+        if (GsOcclude > 0.5 && GsFlat < 0.5)
+        {
+            float metres = GsOccludeLift + 0.01 * clip.w * GsMetresPerUnit;
+            float3 up = anchor + (GsCentre + anchor) * (metres / 6378137.0);
+            float4 above = mul(float4(up, 1), GsWorldView);
+            above.xyz *= (1 - GsLift);
+            opacity *= Visibility(mul(above, GsProjection));
+        }
         // GL JS: the opacity at the commit, moved towards placed or not by the time since
         float state = streams.GsPlacedIn;
         float fade = state > 0.5 ? saturate(state - 1 + GsFadeChange) : saturate(-state - GsFadeChange);
@@ -178,6 +243,25 @@ shader GlobeSymbol : ShaderBase
             streams.ColorTarget = Sdf(sampled, size, opacity, gammaScale, EDGE_GAMMA);
     }
 
+    float3 ToSrgb(float3 c)
+    {
+        c = saturate(c);
+        return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055;
+    }
+
+    // The text over its halo as GL JS blends them - in sRGB values - though the target is linear (vvvv): a glyph's
+    // edge is part text, part halo, and mixed in linear light a thin dark stroke came out pale grey (2026-12-19:
+    // the Peak's names #333 drawn at #8e8e8e, read as lying under the ground). Premultiplied linear in and out.
+    float4 OverInSrgb(float4 text, float4 halo)
+    {
+        float a = text.a + (1 - text.a) * halo.a;
+        if (a <= 0) return 0;
+        float3 t = text.a > 0 ? ToSrgb(text.rgb / text.a) : 0;
+        float3 h = halo.a > 0 ? ToSrgb(halo.rgb / halo.a) : 0;
+        float3 c = (t * text.a + (1 - text.a) * h * halo.a) / a;
+        return float4(ToLinear(c) * a, a);
+    }
+
     // symbol_sdf.fragment.glsl, for text and SDF icons
     float4 Sdf(float4 sampled, float size, float opacity, float gammaScale, float EDGE_GAMMA)
     {
@@ -204,7 +288,7 @@ shader GlobeSymbol : ShaderBase
             alphaHalo = min(smoothstep(haloEdge - gammaScaledHalo, haloEdge + gammaScaledHalo, dist), 1.0 - alphaHalo);
             halo = opacity * alphaHalo * GsHaloColor;
         }
-        if (GsIsPlain > 0.5 && GsIsHalo > 0.5) return text + (1 - text.a) * halo;
+        if (GsIsPlain > 0.5 && GsIsHalo > 0.5) return GsLinearize > 0.5 && GsSrgbOver > 0.5 ? OverInSrgb(text, halo) : text + (1 - text.a) * halo;
         if (GsIsHalo > 0.5) return halo;
         return text;
     }

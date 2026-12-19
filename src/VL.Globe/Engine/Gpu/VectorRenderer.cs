@@ -52,25 +52,16 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     // altitude (radians), anchored to the viewport (1) or the map (0); its own DEM tile (the layer's Terrain), the
     // square's place in it and its slice in the atlas (-1: none yet)
     internal sealed record HillshadeDraw(Vector4 Shadow, Vector4 Highlight, Vector4 Accent, Vector4 Light, float Method, float Opacity,
-        Terrain.DemTile? Dem = null, Vector4 DemRect = default, float DemSlice = -1, bool Multiply = false);
+        Terrain.DemTile? Dem = null, Vector4 DemRect = default, float DemSlice = -1, GlobeBlendMode Blend = GlobeBlendMode.Normal);
 
-    /// <summary>A vector tile's DEM table: up to 4 x 4 cells, each its DEM tile's slice and its place in it (GvDraw's DemTable, DemSlots, DemSubs).</summary>
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-    internal struct DemCells
+    /// <summary>A vector tile's DEM table: N x N cells, row by row, each its DEM tile's slot entry and its place in it (GlobeVector.sdsl GvDemCells).</summary>
+    // In a buffer of their own, one table a tile, found by GvDraw.DemTable's offset: up to 64 x 64 cells (2026-12-19;
+    // 4 x 4 in every draw's values before, too coarse at street level)
+    internal sealed class DemCells
     {
-        public Vector4 Table, Slots0, Slots1, Slots2, Slots3, Subs0, Subs1, Subs2, Subs3;
-        public const int Size = 9 * 16;
-
-        public void Set(int index, float slot, float sub)
-        {
-            switch (index / 4)
-            {
-                case 0: Slots0[index % 4] = slot; Subs0[index % 4] = sub; break;
-                case 1: Slots1[index % 4] = slot; Subs1[index % 4] = sub; break;
-                case 2: Slots2[index % 4] = slot; Subs2[index % 4] = sub; break;
-                default: Slots3[index % 4] = slot; Subs3[index % 4] = sub; break;
-            }
-        }
+        public readonly int N;
+        public readonly Vector2[] Cells;
+        public DemCells(int n) { N = n; Cells = new Vector2[n * n]; }
     }
 
     internal sealed class Frame
@@ -187,6 +178,17 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     // off: the user, 2026-11-22, of the fog whole at 5 eye heights - "这么夸张得雾的话，我宁愿没有呢"
     // (MapLibre has none by default). Kept, unused, until a thin haze at the limb is asked for.
     public bool Fog = false;
+
+    /// <summary>Under terrain, labels the ground stands in front of fade out, as GL JS's; VLGLOBE_OCCLUDE=0 turns it off.</summary>
+    public bool Occlude = Environment.GetEnvironmentVariable("VLGLOBE_OCCLUDE") != "0";
+
+    // a label's anchor lies on the exact DEM, the ground's mesh between its vertices: how far behind it may be
+    internal float OccludeTolerance = float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_OCCLUDE_TOL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tol) ? tol : 0.004f;
+    // metres above its anchor where a label is tested for the ground in front (plus 1 % of its distance)
+    internal float OccludeLift = float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_OCCLUDE_LIFT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lift) ? lift : 30f;
+
+    /// <summary>Text over its halo mixed in sRGB values, as GL JS (GlobeSymbol.sdsl OverInSrgb); VLGLOBE_SRGBOVER=0 turns it off.</summary>
+    public bool SrgbOver = Environment.GetEnvironmentVariable("VLGLOBE_SRGBOVER") != "0";
     MutablePipelineState? _pipeline, _linePipeline, _depthPipeline, _extrusionPipeline, _textPipeline, _circlePipeline, _rasterPipeline;
     readonly Dictionary<string, ParameterKey> _symbolKeys = new(), _circleKeys = new();
     // labels: GL JS's placement and fades - a placement 2 ms a frame, begun again 300 ms after the last
@@ -211,11 +213,16 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         public Vector4 Color, Clip, TileTrig, CentreHalfWidth, Misc;   // Misc: Mercator y, tiles a side, is a line, a ground halo's radius in metres
         public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt, cells
         public Vector4 GroundRect;                                    // terrain: the globe tile under the draw, in the draw's uv
-        public DemCells Dem;                                          // terrain: a vector tile's DEM table (GlobeVector.sdsl)
-        public const int Size = 64 + 8 * 16 + DemCells.Size;
+        public Vector4 DemTable;                                      // terrain: a vector tile's DEM table - cells a side, offset in GvDemCells
+        public const int Size = 64 + 9 * 16;
     }
     DrawData[] _drawData = new DrawData[256];
     Buffer? _draws, _drawIds;
+    // the vector tiles' DEM tables, one after the other (GvDemCells)
+    Vector2[] _demCells = new Vector2[1024];
+    Buffer? _demCellBuffer;
+    int _demCellCapacity;
+    readonly List<int> _demTableOffsets = new();
     int _drawCapacity;
 
     Texture? _noDem;
@@ -383,7 +390,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             p.State.Output.CaptureState(commandList);
             p.Update();
         }
-        if (_multiplyPipeline is { } mp)
+        foreach (var mp in _blendPipelines.Values)
         {
             mp.State.RootSignature = effect.RootSignature;
             mp.State.EffectBytecode = effect.Effect.Bytecode;
@@ -424,6 +431,17 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         SetText(symbolParameters, "GsLift", lift);
         SetText(symbolParameters, "GsFlat", flat ? 1f : 0f);
         SetText(symbolParameters, "GsLinearize", linearize ? 1f : 0f);
+        SetText(symbolParameters, "GsSrgbOver", SrgbOver ? 1f : 0f);
+        // under terrain, labels behind the ground fade (GL JS's calculate_visibility): the scene's depth, the ground's
+        // mesh in it, copied once a frame before anything of ours is drawn
+        var labelDepth = Occlude && frame.Dem is not null && !flat && frame.Items.Exists(x => x.Pass is Pass.Text) ? CopySceneDepth(commandList) : null;
+        bool depthMS = labelDepth is { MultisampleCount: not MultisampleCount.None };
+        SetText(symbolParameters, "GsOcclude", labelDepth is null ? 0f : depthMS ? 2f : 1f);
+        SetText(symbolParameters, "GsOccludeTolerance", OccludeTolerance);
+        SetText(symbolParameters, "GsOccludeLift", OccludeLift);
+        SetText(symbolParameters, "GsMetresPerUnit", 6378137f / frame.Radius);
+        if (labelDepth is not null && _symbolKeys.TryGetValue(depthMS ? "GlobeSymbol.GsSceneDepthMS" : "GlobeSymbol.GsSceneDepth", out var labelDepthKey))
+            symbolParameters.Set((ObjectParameterKey<Texture>)labelDepthKey, labelDepth);
         var circleParameters = circleEffect.Parameters;
         SetCircle(circleParameters, "GcProjection", projection);
         SetCircle(circleParameters, "GcLift", lift);
@@ -461,6 +479,19 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         // every vector draw's values, written once (GvDraws); text and circle items leave their element unused
         int itemCount = frame.Items.Count;
         EnsureDrawBuffers(commandList.GraphicsDevice, itemCount);
+        _demTableOffsets.Clear();
+        int demCellCount = 0;
+        foreach (var t in frame.DemTables) { _demTableOffsets.Add(demCellCount); demCellCount += t.Cells.Length; }
+        if (_demCells.Length < Math.Max(1, demCellCount)) _demCells = new Vector2[(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)demCellCount)];
+        for (int t = 0; t < frame.DemTables.Count; t++) frame.DemTables[t].Cells.CopyTo(_demCells, _demTableOffsets[t]);
+        if (_demCellBuffer is null || _demCellCapacity < _demCells.Length)
+        {
+            _demCellBuffer?.Dispose();
+            _demCellCapacity = _demCells.Length;
+            _demCellBuffer = Buffer.Structured.New(commandList.GraphicsDevice, _demCellCapacity, 8);
+        }
+        if (demCellCount > 0) _demCellBuffer.SetData(commandList, new ReadOnlySpan<Vector2>(_demCells, 0, demCellCount));
+        if (_keys.TryGetValue("GlobeVector.GvDemCells", out var demCellsKey)) parameters.Set((ObjectParameterKey<Buffer>)demCellsKey, _demCellBuffer);
         for (int i = 0; i < itemCount; i++)
         {
             var it = frame.Items[i];
@@ -471,7 +502,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                 CentreHalfWidth = new Vector4(it.Centre, it.HalfWidth),
                 Misc = new Vector4(it.Geo.MercatorY, it.Tiles, it.IsLine ? 1f : 0f, it.Halo),
                 DemRect = it.DemRect, DemInfo = it.DemInfo, GroundRect = it.GroundRect,
-                Dem = it.DemTable >= 0 && it.DemTable < frame.DemTables.Count ? frame.DemTables[it.DemTable] : default,
+                DemTable = it.DemTable >= 0 && it.DemTable < frame.DemTables.Count ? new Vector4(frame.DemTables[it.DemTable].N, _demTableOffsets[it.DemTable], 0, 0) : default,
             };
         }
         // terrain's heights: the slices queued since the last frame first; a slice of zeros when there is no terrain
@@ -535,6 +566,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     var p = c.Paint;
                     SetCircle(circleParameters, "GcWorldView", item.World * view);
                     SetCircle(circleParameters, "GcCentre", item.Centre);
+                    SetCircle(circleParameters, "GcLonRef", LonRef(item.Centre));
                     SetCircle(circleParameters, "GcViewport", new Vector2(commandList.Viewport.Width, commandList.Viewport.Height));
                     SetCircle(circleParameters, "GcCameraToCenter", c.CameraToCenter);
                     SetCircle(circleParameters, "GcScaleWithMap", p.ScaleWithMap ? 1f : 0f);
@@ -571,6 +603,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     vectorApplied = false;
                     SetText(symbolParameters, "GsWorldView", item.World * view);
                     SetText(symbolParameters, "GsCentre", item.Centre);
+                    SetText(symbolParameters, "GsLonRef", LonRef(item.Centre));
                     SetText(symbolParameters, "GsViewport", new Vector2(commandList.Viewport.Width, commandList.Viewport.Height));
                     SetText(symbolParameters, "GsTexSize", new Vector2(t.Atlas.Width, t.Atlas.Height));
                     SetText(symbolParameters, "GsColor", t.Color);
@@ -617,8 +650,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     Set(parameters, "GvHillMethod", hill.Method);
                     Set(parameters, "GvHillDemRect", hill.DemRect);
                     Set(parameters, "GvHillDemSlice", hill.DemSlice);
-                    Set(parameters, "GvHillMultiply", hill.Multiply ? 1f : 0f);
-                    if (hill.Multiply && _multiplyPipeline is { } multiply) { commandList.SetPipelineState(multiply.CurrentState); pass = null; }
+                    Set(parameters, "GvHillBlend", (float)hill.Blend);
+                    if (_blendPipelines.TryGetValue(hill.Blend, out var blended)) { commandList.SetPipelineState(blended.CurrentState); pass = null; }
                     long tApplyH = System.Diagnostics.Stopwatch.GetTimestamp();
                     effect.Apply(graphicsContext);
                     Set(parameters, "GvRaster", 0f);
@@ -799,20 +832,39 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         r.DepthStencilState = DepthStencilStates.DepthRead;
         r.RasterizerState = RasterizerStates.CullNone;
         r.PrimitiveType = PrimitiveType.TriangleList;
-        // a hillshade blended by multiplying (docs/DESIGN-HILLSHADE.md): src x dst + dst x src, the target's alpha kept
-        _multiplyPipeline = new MutablePipelineState(device);
-        var m = _multiplyPipeline.State;
-        m.SetDefaults();
-        m.InputElements = s.InputElements;
-        var blend = new BlendStateDescription(Blend.DestinationColor, Blend.SourceColor);
-        blend.RenderTarget0.AlphaSourceBlend = Blend.Zero;
-        blend.RenderTarget0.AlphaDestinationBlend = Blend.One;
-        m.BlendState = blend;
-        m.DepthStencilState = DepthStencilStates.DepthRead;
-        m.RasterizerState = RasterizerStates.CullNone;
-        m.PrimitiveType = PrimitiveType.TriangleList;
+        // a hillshade's blend modes other than Normal (docs/DESIGN-HILLSHADE.md section 9): the GPU's own blending, on
+        // what GlobeVector's PSMain gives for the mode - the target's alpha kept in every one
+        //   Multiply    dst x (shade + 1 - a)                Zero, SourceColor
+        //   Multiply2x  2 x dst x (shade + (1 - a) / 2)      DestinationColor, SourceColor
+        //   Screen      shade + dst x (1 - shade)            One, InverseSourceColor
+        //   Darken      min(dst, shade + 1 - a)              Min
+        //   Lighten     max(dst, shade)                      Max
+        foreach (var (mode, src, dst, op) in new[]
+        {
+            (GlobeBlendMode.Multiply, Blend.Zero, Blend.SourceColor, BlendFunction.Add),
+            (GlobeBlendMode.Multiply2x, Blend.DestinationColor, Blend.SourceColor, BlendFunction.Add),
+            (GlobeBlendMode.Screen, Blend.One, Blend.InverseSourceColor, BlendFunction.Add),
+            (GlobeBlendMode.Darken, Blend.One, Blend.One, BlendFunction.Min),
+            (GlobeBlendMode.Lighten, Blend.One, Blend.One, BlendFunction.Max),
+        })
+        {
+            var p = new MutablePipelineState(device);
+            var m = p.State;
+            m.SetDefaults();
+            m.InputElements = s.InputElements;
+            var blend = new BlendStateDescription(src, dst);
+            blend.RenderTarget0.ColorBlendFunction = op;
+            blend.RenderTarget0.AlphaSourceBlend = Blend.Zero;
+            blend.RenderTarget0.AlphaDestinationBlend = Blend.One;
+            blend.RenderTarget0.AlphaBlendFunction = BlendFunction.Add;
+            m.BlendState = blend;
+            m.DepthStencilState = DepthStencilStates.DepthRead;
+            m.RasterizerState = RasterizerStates.CullNone;
+            m.PrimitiveType = PrimitiveType.TriangleList;
+            _blendPipelines[mode] = p;
+        }
     }
-    MutablePipelineState? _multiplyPipeline;
+    readonly Dictionary<GlobeBlendMode, MutablePipelineState> _blendPipelines = new();
 
     // fill-extrusion needs to write depth, and vvvv's forward renderer binds the scene's depth
     // READ-ONLY in the transparent stage (VLForwardRenderer.BindDepthAsResourceDuringTransparentRendering,
@@ -844,6 +896,30 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         commandList.Copy(texture, _ownDepth);
         commandList.SetRenderTargets(_ownDepth, _targetCount, _targets);
         return scene;
+    }
+
+    // The scene's depth, copied where the labels' vertex shader can read it (GsSceneDepth); the bound targets kept
+    Texture? _labelDepth;
+    readonly Texture[] _labelTargets = new Texture[8];
+
+    Texture? CopySceneDepth(CommandList commandList)
+    {
+        if (commandList.DepthStencilBuffer is not { } scene) return null;
+        var d = scene.Description;
+        if (_labelDepth is null || _labelDepth.Width != d.Width || _labelDepth.Height != d.Height || _labelDepth.Format != d.Format
+            || _labelDepth.Description.MultisampleCount != d.MultisampleCount)
+        {
+            _labelDepth?.Dispose();
+            var copy = d;
+            copy.Flags = (d.Flags & ~TextureFlags.DepthStencilReadOnly) | TextureFlags.DepthStencil | TextureFlags.ShaderResource;
+            _labelDepth = Texture.New(commandList.GraphicsDevice, copy);
+        }
+        int count = commandList.RenderTargetCount;
+        for (int i = 0; i < count; i++) _labelTargets[i] = commandList.RenderTargets[i];
+        commandList.UnsetRenderTargets();
+        commandList.Copy(scene, _labelDepth);
+        commandList.SetRenderTargets(scene, count, _labelTargets);
+        return _labelDepth;
     }
 
     void RestoreDepth(CommandList commandList, Texture scene) => commandList.SetRenderTargets(scene, _targetCount, _targets);
@@ -905,6 +981,13 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     void SetCircle<T>(ParameterCollection parameters, string name, T value) where T : struct
         => SetBy(parameters, _circleKeys, _circleResolved, "GlobeCircle.", name, value);
+
+    // A tile's longitude for the shaders' WorldOf, in double: its cos, its sin and its Mercator x.
+    internal static Vector3 LonRef(Vector3 centre)
+    {
+        double lon = Math.Atan2(centre.X, centre.Z);
+        return new Vector3((float)Math.Cos(lon), (float)Math.Sin(lon), (float)(lon / (2 * Math.PI) + 0.5));
+    }
 
     void SetText<T>(ParameterCollection parameters, string name, T value) where T : struct
         => SetBy(parameters, _symbolKeys, _symbolResolved, "GlobeSymbol.", name, value);

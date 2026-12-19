@@ -26,12 +26,22 @@ public enum HillshadeMethod
 }
 
 /// <summary>How a layer is laid over what is drawn under it.</summary>
+// Skia's names (SKBlendMode) where the mode is Skia's; Multiply2x is Direct3D's MODULATE2X: multiplied, then doubled, so
+// half grey leaves the colours as they are. The order keeps Normal 0 and Multiply 1 (saved patches store the name).
 public enum GlobeBlendMode
 {
     /// <summary>Painted over it, as MapLibre draws every layer.</summary>
-    Normal,
-    /// <summary>Scales the colours under it: darker where it is dark, brighter where it is light; they stay readable.</summary>
-    Multiply,
+    Normal = 0,
+    /// <summary>Multiplies the colours under it: only darkens.</summary>
+    Multiply = 1,
+    /// <summary>Multiplies by twice its colour: darker where it is dark, brighter where it is light; the map stays readable.</summary>
+    Multiply2x = 2,
+    /// <summary>The inverse of Multiply: only brightens.</summary>
+    Screen = 3,
+    /// <summary>The darker of it and what is under it.</summary>
+    Darken = 4,
+    /// <summary>The lighter of it and what is under it.</summary>
+    Lighten = 5,
 }
 
 /// <summary>Where a layer is drawn among the layers under it.</summary>
@@ -75,7 +85,7 @@ public sealed class HillshadeNode : IDisposable
     /// <param name="intensity">0 to 1: how strong the shading is.</param>
     /// <param name="direction">Where the light comes from, in cycles clockwise; 0 is the top (Viewport) or north (Map).</param>
     /// <param name="method">How slopes become light and shade.</param>
-    /// <param name="blendMode">Normal paints the shade over the map; Multiply darkens and brightens the map's own colours.</param>
+    /// <param name="blendMode">How the shade meets the map: Normal paints over it, Multiply2x darkens and brightens its own colours.</param>
     /// <param name="slot">Top: over everything under it. Middle: inside the VectorTiles style under it, under its roads and labels.</param>
     /// <param name="altitude">The light's height above the horizon, in cycles (0.25 overhead); Basic and Combined only.</param>
     /// <param name="anchor">Whether Direction turns with the view (Viewport) or stays with north (Map).</param>
@@ -88,7 +98,7 @@ public sealed class HillshadeNode : IDisposable
     [return: Pin(Name = "Output")]
     public GlobeLayer Update(out bool success, out string errorMessage,
         GlobeTerrain? terrain = null, float intensity = 0.5f, float direction = DefaultDirection, HillshadeMethod method = HillshadeMethod.Standard,
-        GlobeBlendMode blendMode = GlobeBlendMode.Normal, LayerSlot slot = LayerSlot.Top,
+        GlobeBlendMode blendMode = GlobeBlendMode.Multiply2x, LayerSlot slot = LayerSlot.Top,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] float altitude = DefaultAltitude,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] HillshadeAnchor anchor = HillshadeAnchor.Viewport,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] Color4? shadowColor = null,
@@ -98,7 +108,7 @@ public sealed class HillshadeNode : IDisposable
     {
         // the same paint object while nothing changes: VL compares by identity downstream
         var paint = new HillshadePaint(intensity, direction * 360f, altitude * 360f, anchor == HillshadeAnchor.Viewport,
-            shadowColor, highlightColor, accentColor, method, Math.Clamp(opacity, 0f, 1f), blendMode == GlobeBlendMode.Multiply);
+            shadowColor, highlightColor, accentColor, method, Math.Clamp(opacity, 0f, 1f), blendMode);
         if (paint != _layer.Hillshade) _layer.Hillshade = paint;
         _layer.Shade = terrain;
         _layer.Slot = slot;

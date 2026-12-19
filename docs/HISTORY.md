@@ -127,3 +127,18 @@ out of the repository since 2026-12-13).
   `MapLibreStyle (File)`, the file Maputnik opens; the Set... nodes stay for changes while a patch runs (e6ca8ad).
   Seen in vvvv with posted clicks; the shortcut and the help patches are still the user's to look at.
   All merged into `main` locally, not pushed.
+
+## 2026-12-18 to 19 - hillshade blends, then terrain bugs in Hong Kong and a review
+
+- **Hillshade** got the blend modes the user asked for (Normal, Multiply, Multiply2x, Screen, Darken, Lighten;
+  Multiply2x by default), its help patches arranged by the user (docs/DESIGN-HILLSHADE.md).
+- **Labels on terrain** (NOTES 12-19): the Peak's names looked under the ground. Twice the cause was claimed from CPU
+  "data" that could not fail; the user insisted ("我很明确他们看起来的位置在地表之下"). Found by the shader's own
+  readback: fxc's `asin`/`atan2` put the height lookup ~260 m off, labels ~100 m inside the ridge. Fixed without
+  inverse trig (`WorldOf`); text mixed in sRGB; labels behind a hill fade (the user's choice: GL JS's way). The lesson
+  went into the vvvv-node-design skill (section 8a) at the user's request.
+- **Buildings** (NOTES 12-19): columns hundreds of metres high near Repulse Bay - a multipolygon's centroid up the
+  hill; the user asked why roofs followed the slope - fixed as Mapbox's flat roof.
+- **The review** (docs/REVIEW-TERRAIN.md): every place we differ from GL JS / Mapbox, which the host forces (one), a
+  correction about the drape, and experiments before a refactor - the user: "我们下来还是严谨一些".
+  Not committed at the time of writing.
