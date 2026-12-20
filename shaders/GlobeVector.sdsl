@@ -50,6 +50,7 @@ shader GlobeVector : ShaderBase
         stage float4 GvLightColor;      // rgb: the light's sRGB colour; a: GL JS's intensity, 0-1 (default white, 0.5)
         stage float4 GvSphere;          // the globe's centre in view space, xyz; w: |eye - centre|^2 - radius^2 (from double)
         stage float GvDepthBias;        // 1: fill-extrusion's depth pass - its depth a little farther, so the colour pass passes once (see PSMain)
+        stage float GvBasement;         // E3 experiment: metres a building's foot goes into the ground (2)
         stage float GvCull;             // 1: a building's walls facing away from the eye are not drawn (0: casting shadows, every wall)
         stage float GvRaster;           // 1: a raster layer's square (ROADMAP 6c), its colour from the two images below
         stage float4 GvRasterOwnRect;   // the square in its own image, u0 v0 u1 v1
@@ -378,7 +379,7 @@ shader GlobeVector : ShaderBase
         {
             float atCentroid = Elevation(dr, uvIn + toCentroid);
             float raise = streams.GvEdgeIn.y;
-            elevation = raise <= 0 ? elevation - 2 : max(atCentroid, elevation + min(raise, 2) - raise);
+            elevation = raise <= 0 ? elevation - GvBasement : max(atCentroid, elevation + min(raise, 2) - raise);
         }
         // not under a hillshade (GvRaster 2): translucent, its skirts shaded every tile edge a second time - a thin dark line
         // along each (docs/DESIGN-HILLSHADE.md); left at the edge they have no area, and the opaque ground closes the cracks

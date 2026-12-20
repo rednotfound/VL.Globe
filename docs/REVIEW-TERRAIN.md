@@ -155,3 +155,40 @@ the far ones on z12's; the step between them was deeper than the skirt. With E0 
 wrong, and the band is closed by E0. What is left is a moment: until a 404 has climbed to a tile that answers (one
 level a round trip, as MapLibre's `_updateRetainedTiles`), near tiles stand on a coarser loaded ancestor, and the step
 can show briefly. Unmeasured; NOTES 2026-12-20.
+
+## 8. E3, first measures: the foot of a wall, the tile edge, the stripes (2026-12-20)
+
+**The foot (D3).** A switch on the branch (`VLGLOBE_BASEMENT`, the metres a base-0 building's foot goes into the
+ground, today 2) drew six views with terrain at 2, 10 (MapLibre's basement, `fill_extrusion.vertex.glsl`:
+`base_terrain3d_offset = height_terrain3d_offset - (base > 0.0 ? 0.0 : 10.0)`) and 50 m, each against 2 m; 2 against
+2 differed by 0 px, so the drawing is repeatable. Pixels changed by more than 12 (sum of RGB), 10 m against 2 m:
+
+| view | changed | of which by more than 100 (ground -> wall: a gap closed) |
+|---|---|---|
+| Mid-Levels `#17.20/22.27900/114.15200/-21.4/60` | 0.46 % | 9 px |
+| the Peak | 0.05 % | 2 px |
+| Repulse Bay | 0.90 % | 75 px |
+| Kowloon side | 0.73 % | 61 px |
+| Chongqing | 1.63 % | 442 px (0.04 %) |
+| Twin Peaks | 2.31 % | 83 px |
+
+50 m changes almost nothing more than 10 m. The changed pixels line every wall's foot, 10 m lighter than 2 m by ~10
+of 255: the wall's vertical gradient runs from its foot vertex to its top, so a deeper foot lightens the visible
+bottom. MapLibre's does the same (its gradient by `t`, the vertex's top/bottom, over `gradient_base`/`gradient_height`
+taken before the terrain offset). Real gaps under walls - large changes - are at most 0.04 % of the picture: small
+slivers at the foot of a few buildings on Chongqing's slopes. **Finding: the foot is not a visible problem; 10 m
+as MapLibre closes the slivers at no cost (one constant) and matches its shading at the foot.**
+
+**The tile edge (D6).** MapLibre drops walls along the clip lines out in the buffer (`fill_extrusion_bucket_builder.ts`
+`_generateSideFaces`: `if (isBoundaryEdge(p1, p2)) continue`; `extent_bounds.ts`: an axis-parallel edge at x or y < 0
+or > EXTENT). Ours keeps them, but the pixel shader discards everything outside the square by its ground uv (GvClip),
+and such a wall stands wholly outside: the same result. A building cut by an edge takes a centroid from each tile's
+own part, as MapLibre (`getFillExtrusionPolygonCentroid`, "the vertices of the un-subdivided polygon"). No change.
+
+**The vertical stripes** seen through the Mid-Levels towers (both with and without terrain) are not a fault: the probe
+reads OpenFreeMap's live Liberty, whose `fill-extrusion-opacity` is 0.8, and the stripes are the narrow lit walls of
+towers behind. The embedded Liberty, vvvv's default, has 1 on purpose (NOTES 11-29, the user's "double faces"), so
+vvvv does not show them; the probe differs from vvvv here - pass `-Style` with the embedded file to match. Walls facing away drawn (`GvCull` 0) changed 0.53 % of the pixels, the
+depth pass's bias at 0 or 20x none visibly. (A first guess, the far fade `GvFade`, was wrong: `BuildingFade` is off.)
+
+Not measured yet: D5 (the centroid in two bytes, +-0.124 tile) and D7 (a podium and its tower on two centroids).
