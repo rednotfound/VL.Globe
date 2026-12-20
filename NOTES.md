@@ -1262,3 +1262,23 @@ the coarsest failed one - the ask climbs one level a round trip until a tile ans
 **Left:** the camera logs its hash before Globe settles the centre the same frame, so the hash's point is the held one
 and the probe's eye lands ~6 m off the user's (405 vs 399 m here). One full test run had one failure that four reruns
 did not repeat; its name was not captured.
+
+## 2026-12-20 — the Peak Tram's "black band" was a hole in the ground, gone with the 404 fix
+
+**Seen** by the user 12-19 in vvvv (`#15.70/22.27110/114.15455/-21.4/59.4`, terrain): a thick black band across the
+hillside, taken for the Peak Tram's line (a thin grey line without terrain). The 12-19 review guessed a line cut too
+coarsely (D2).
+
+**What it was.** Drawn offscreen with the code before c198d56 (a worktree at 2edc0b0): the band is there, and every
+pixel of it is the probe's clear colour (51,51,51) - 11167 px. Nothing was drawn there, neither ground nor sphere: a
+hole, not a line. It does not follow the tram; it runs across Plantation Road and Mount Gough. With c198d56 the same
+view has 6 such pixels, single ones on dark text (Liberty's text colour is the same grey). Cause, by the 404 bug: the
+near tiles wanted z13+ DEM, never got an ancestor and stood on zoom 2's heights (the Peak at 85 m); the farther tiles
+wanted z12 and stood on the real heights. Where the two met the ground stepped by hundreds of metres, more than the
+skirt (a tile's width / 5) covers, and the eye looked through the step.
+
+**Left:** while a 404 climbs (one level a round trip, 16 -> 12 is four) the near tiles still stand on whatever ancestor
+is loaded, so the step - and the hole - can show for a moment after loading. MapLibre does the same (read 2026-12-20:
+`tile_manager.ts` `_updateRetainedTiles` adds a parent only once the child `wasRequested()`, i.e. errored or loaded;
+`terrain_tile_manager.ts` `getSourceTile(.., searchForDEM)` walks to any loaded parent DEM; skirts `'auto'` = a fifth
+of the tile width). Not measured how long it lasts in vvvv.

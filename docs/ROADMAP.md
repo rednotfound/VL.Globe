@@ -882,7 +882,8 @@ with the user's call to be rigorous: **docs/REVIEW-TERRAIN.md** records what was
 GL JS / Mapbox (D1-D12, and which the host forces: only D4), a correction (the drape the user rejected on 11-24 was
 the CPU Skia one, not GL JS's GPU drape), and the plan: E0 the probe's eye on the ground, E1 a finer cut along the
 ground mesh, E2 a GPU drape, E3 buildings; each tested on its own (heights read back from the GPU), then a decision
-with the user, then the refactor. Open from the user's views: the Peak Tram's black band.
+with the user, then the refactor. The Peak Tram's black band (the user's view) was a hole from the 404 bug, closed by
+E0 (REVIEW-TERRAIN section 7); E1 measured, set aside (section 6).
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

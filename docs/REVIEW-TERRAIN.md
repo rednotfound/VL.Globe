@@ -25,7 +25,7 @@ Sources: the repo's own records (RESEARCH-TERRAIN, DESIGN-*, NOTES, code comment
 | # | topic | GL JS / Mapbox | ours | why ours | forced by vvvv / Stride? | risk on terrain |
 |---|---|---|---|---|---|---|
 | D1 | fills and lines on terrain | render-to-texture per terrain tile (1024²), draped (repo: RESEARCH-TERRAIN §2) | real geometry, each vertex raised (algorithm B) | **a mis-citation**, see section 3 | **no** - Stride renders to textures | everything between two vertices floats or is buried; the root of D2 |
-| D2 | how finely fills and lines are cut | MapLibre `subdivision.ts` along a grid; Mapbox elevated lines every EXTENT/64 (repo) | every edge longer than 1/64 of the vector tile (`TerrainCells = 64`): ~38 m at z14 data; street-level ground cells are metres; fill triangles split by their longest edge, not along the mesh | Mapbox's number taken over, not measured | **no** - a desktop GPU takes 10x the vertices; the cost is worker garbage (11-29: 24x the vertices when cut per cell) | roads buried under ridges, floating over valleys; **likely the Peak Tram's black band** (open) |
+| D2 | how finely fills and lines are cut | MapLibre `subdivision.ts` along a grid; Mapbox elevated lines every EXTENT/64 (repo) | every edge longer than 1/64 of the vector tile (`TerrainCells = 64`): ~38 m at z14 data; street-level ground cells are metres; fill triangles split by their longest edge, not along the mesh | Mapbox's number taken over, not measured | **no** - a desktop GPU takes 10x the vertices; the cost is worker garbage (11-29: 24x the vertices when cut per cell) | roads buried under ridges, floating over valleys (the Peak Tram band was not this: section 7) |
 | D3 | building foot | MapLibre: the whole polygon raised by the centroid's elevation (verified: its bucket's comment "The renderer raises the whole polygon by the elevation at this point"); "10 m basement" (repo, unverified); Mapbox: `h_base = ele + (base == 0.0 ? -5.0 : base)` (verified) | each corner on the ground under it, 2 m into it; **walls are not cut** (`_maxSegment => _extruding ? _sphereSegment`), so a long wall's foot is straight between corners | 2 m: no record | no | a rise between two corners covers the foot; a dip shows a gap under the wall (perhaps the dark wedge of the user's view 1) |
 | D4 | ground layers' depth | each 2D layer a fixed depth range, no real depth compared (repo: DESIGN-OVERSCALED) | the real depth kept, pulled toward the eye (`0.75*depthSpan`, `GvLift`) | the map shares a Stride scene with the user's entities | **yes** - vvvv's use case; and the transparent stage's depth is read-only in vvvv, so buildings and label occlusion work on copies of it | any height mismatch shows as streaks or missing coverage (the 12-19 multisampled streaks) |
 | D5 | the way to a building's centroid | the centroid itself in a vertex attribute (Mapbox `a_centroid_pos`, verified) | two signed bytes, 1/1024 tile, ±0.124 tile (~300 m at z14) | the 28-byte vertex | no - 4 more bytes | 20 vertices on the island (the largest buildings); also ±1 m of rounding per vertex: a roof flat to ~0.5 m on steep ground |
@@ -144,3 +144,14 @@ a candidate of its own, not measured yet. What the user saw in Hong Kong (the Pe
 not explained by heights off the ground: within 2 m for 99.7 % of road pixels there - look at it in the picture next.
 
 A transient: one batch run of the Peak built no vector tiles in 293 s (0 px); two reruns gave identical numbers.
+
+## 7. The Peak Tram's band: a hole from the 404 bug, not a line (2026-12-20)
+
+The band the user saw on 12-19 at `#15.70/22.27110/114.15455/-21.4/59.4` was drawn again offscreen with the code
+before E0 (2edc0b0): every pixel of it is the clear colour, 11167 px - nothing drawn there at all. It crosses the
+hillside, not along the tram. The near tiles stood on zoom 2's heights (no ancestor of their 404'd DEM was asked),
+the far ones on z12's; the step between them was deeper than the skirt. With E0 (c198d56) the same view has none
+(6 single pixels, on text of the same grey). So D2's guess in section 2 ("likely the Peak Tram's black band") was
+wrong, and the band is closed by E0. What is left is a moment: until a 404 has climbed to a tile that answers (one
+level a round trip, as MapLibre's `_updateRetainedTiles`), near tiles stand on a coarser loaded ancestor, and the step
+can show briefly. Unmeasured; NOTES 2026-12-20.
