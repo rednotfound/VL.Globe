@@ -188,7 +188,7 @@ own part, as MapLibre (`getFillExtrusionPolygonCentroid`, "the vertices of the u
 **The vertical stripes** seen through the Mid-Levels towers (both with and without terrain) are not a fault: the probe
 reads OpenFreeMap's live Liberty, whose `fill-extrusion-opacity` is 0.8, and the stripes are the narrow lit walls of
 towers behind. The embedded Liberty, vvvv's default, has 1 on purpose (NOTES 11-29, the user's "double faces"), so
-vvvv does not show them; the probe differs from vvvv here - pass `-Style` with the embedded file to match. Walls facing away drawn (`GvCull` 0) changed 0.53 % of the pixels, the
+vvvv does not show them; the probe differs from vvvv here (it fetches the live style; it has no switch for the embedded one yet). Walls facing away drawn (`GvCull` 0) changed 0.53 % of the pixels, the
 depth pass's bias at 0 or 20x none visibly. (A first guess, the far fade `GvFade`, was wrong: `BuildingFade` is off.)
 
 Not measured yet: D5 (the centroid in two bytes, +-0.124 tile) and D7 (a podium and its tower on two centroids).
