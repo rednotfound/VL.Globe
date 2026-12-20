@@ -1261,7 +1261,9 @@ the coarsest failed one - the ask climbs one level a round trip until a tile ans
 
 **Left:** the camera logs its hash before Globe settles the centre the same frame, so the hash's point is the held one
 and the probe's eye lands ~6 m off the user's (405 vs 399 m here). One full test run had one failure that four reruns
-did not repeat; its name was not captured.
+did not repeat; its name was not captured. Again 2026-12-20 (the 10 m foot): the first run after a build exited 1,
+three runs after it passed (480/11) - the name lost again (filtered for English words; the runner speaks Chinese here:
+keep the whole output, `| Set-Content`, and search it for `[FAIL]`).
 
 ## 2026-12-20 — the Peak Tram's "black band" was a hole in the ground, gone with the 404 fix
 

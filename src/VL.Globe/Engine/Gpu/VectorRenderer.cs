@@ -461,7 +461,6 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         Set(parameters, "GvViewport", new Vector2(viewport.Width, viewport.Height));
         Set(parameters, "GvFade", frame.ExtrusionFade);
         Set(parameters, "GvAo", Ao);
-        Set(parameters, "GvBasement", Basement);
         Set(parameters, "GvCull", 1f);
         Set(parameters, "GvLight", Light is { } light ? new Vector4(light.TowardsLight, 1) : Vector4.Zero);
         Set(parameters, "GvLightColor", Light is { } lit ? new Vector4(lit.Color, lit.Intensity) : new Vector4(1, 1, 1, 0.5f));
@@ -747,8 +746,6 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     // For the terrain review's measure only (GpuFixtureRenderer.MeasureHeightsFromAbove): ground layers write their depth,
     // so their height can be read back from the GPU, the nearest (Less) or the farthest (Greater). Never set in the engine.
     internal CompareFunction? GroundDepth;
-    // E3 experiment (not for main): how far a building's foot goes into the ground, metres; VLGLOBE_BASEMENT, default 2
-    static readonly float Basement = float.TryParse(Environment.GetEnvironmentVariable("VLGLOBE_BASEMENT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bm) ? bm : 2f;
 
     void EnsurePipelines(GraphicsDevice device)
     {

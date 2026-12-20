@@ -192,3 +192,6 @@ vvvv does not show them; the probe differs from vvvv here (it fetches the live s
 depth pass's bias at 0 or 20x none visibly. (A first guess, the far fade `GvFade`, was wrong: `BuildingFade` is off.)
 
 Not measured yet: D5 (the centroid in two bytes, +-0.124 tile) and D7 (a podium and its tower on two centroids).
+
+**Decided 2026-12-20 (the user: "好的，请继续" to the proposal):** the foot 10 m deep as a constant (GlobeVector.sdsl),
+the switch removed; E2 not now; D5 and D7 measured only if the user sees them.
