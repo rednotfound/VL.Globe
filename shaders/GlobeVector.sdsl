@@ -48,6 +48,7 @@ shader GlobeVector : ShaderBase
         stage float2 GvViewport;        // the target's size in pixels
         stage float2 GvFade;            // fill-extrusion fades out between these distances from the eye (y 0: never)
         stage float4 GvLight;           // xyz: towards the scene's directional light, the globe's axes; w 1: use it (else GL JS's default)
+        stage float4 GvViewUp;          // xyz: the view's up, world axes (GL JS's default light is anchored to the viewport); w 1: use it
         stage float GvAo;               // ambient occlusion at the foot of a wall, 0-1 (0: none, as GL JS)
         stage float4 GvLightColor;      // rgb: the light's sRGB colour; a: GL JS's intensity, 0-1 (default white, 0.5)
         stage float4 GvSphere;          // the globe's centre in view space, xyz; w: |eye - centre|^2 - radius^2 (from double)
@@ -465,8 +466,11 @@ shader GlobeVector : ShaderBase
         if (GvExtrusion > 0.5)
         {
             // GL JS's fill_extrusion.vertex.glsl. Its default light: anchored to the viewport at
-            // [1.15, 210, 30] (radial, azimuthal, polar) = (0.2875, -0.498, 0.996) in the map's
-            // east / south / up; intensity 0.5, colour white, 0.03 ambient. In sRGB, as GL JS.
+            // [1.15, 210, 30] (radial, azimuthal clockwise from the viewport's top, polar from straight up), turned with the
+            // bearing (fill_extrusion_program.ts 82-87); intensity 0.5, colour white, 0.03 ambient. In sRGB, as GL JS.
+            // The light stands behind the viewer, to the left: the walls facing the viewer are lit, as GL JS draws them
+            // (its own picture of #18/47.3742/8.546/20/65, 2026-12-21). Before, it stood ahead, to the right, fixed to the
+            // map: every wall facing the viewer was in shade, half as bright as GL JS's.
             // A directional light in the scene (SunLight, vvvv's DirectionalLight; ROADMAP 6b) replaces
             // it: its direction at GL JS's radial 1.15, its colour and intensity in GL JS's formula,
             // and no light once it is below the vertex's horizon (a night sun lit walls from under the ground).
@@ -482,6 +486,14 @@ shader GlobeVector : ShaderBase
             if (dot(e, e) > 0) streams.GvFacing = dot(mul(float4(n, 0), GvWorldView).xyz, -streams.GvViewPos);
             bool scene = GvLight.w > 0.5;
             float3 light = scene ? 1.15 * GvLight.xyz : 0.2875 * east + 0.498 * north + 0.996 * p;
+            if (!scene && GvViewUp.w > 0.5)
+            {
+                // the viewport's top on the ground here, and its right; 210 degrees clockwise from the top
+                float3 top = GvViewUp.xyz - dot(GvViewUp.xyz, p) * p;
+                top = dot(top, top) > 1e-12 ? normalize(top) : north;
+                float3 right = cross(top, p);
+                light = 0.575 * (-0.8660254 * top - 0.5 * right) + 0.9959292 * p;
+            }
             float intensity = GvLightColor.a;
             float3 lightColor = GvLightColor.rgb;
             float4 color = streams.GvColorIn * GvColor;

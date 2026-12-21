@@ -93,6 +93,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     public volatile Frame? Current;
 
+    internal static readonly bool LightAtViewport = Environment.GetEnvironmentVariable("VLGLOBE_LIGHT_VIEWPORT") != "0";
+
     /// <summary>Lines as wide on the ground at every depth and the zoom at the view's centre, as GL JS (D13, D14); VLGLOBE_LINE_CENTRE=0: as before.</summary>
     internal static readonly bool LinesAtCentreDefault = Environment.GetEnvironmentVariable("VLGLOBE_LINE_CENTRE") != "0";
 
@@ -460,6 +462,9 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         Set(parameters, "GvRadius", frame.Radius);
         Set(parameters, "GvPixel", pixel);
         Set(parameters, "GvLineCentre", frame.LinesAtCentre ? frame.CameraToCenter : 0f);
+        // GL JS's default light turns with the viewport (VLGLOBE_LIGHT_VIEWPORT=0: fixed to the map, as before 2026-12-21)
+        var viewUp = Matrix.Invert(view).Up;
+        Set(parameters, "GvViewUp", new Vector4(viewUp, LightAtViewport ? 1f : 0f));
         Set(parameters, "GvLift", lift);
         Set(parameters, "GvLinearize", linearize ? 1f : 0f);
         Set(parameters, "GvFlat", flat ? 1f : 0f);

@@ -1321,3 +1321,14 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   the worker file beside it) shot at the same hash, size, fov 45, pixel ratio 1 - compare pictures, not formulas.
 - Any `eye.Length - radius` is a height above sea level: over terrain subtract the ground under the eye (two more found:
   the floor reach and the shadows' reach).
+
+## 2026-12-21 — the buildings' default light stood on the wrong side: every wall facing the viewer in shade
+
+- **Seen** beside GL JS's own picture (headless, the same hash): GL JS's walls facing the viewer light grey, ours half
+  as bright. Heights were the same (the roofs at the same pixels); "taller" was the light.
+- **Cause:** GL JS's default light is anchored to the VIEWPORT at [1.15, 210, 30]: 210 degrees clockwise from the
+  viewport's top, turned with the bearing (`fill_extrusion_program.ts` 82-87) - behind the viewer, to the left. Ours put
+  (0.2875, 0.498) on east / north, fixed to the map: ahead and to the right. Liberty sets no `light` (checked).
+- **Fixed:** the light from the view's up projected on the ground (`GvViewUp`); `VLGLOBE_LIGHT_VIEWPORT=0` restores the
+  old. 31 % of Zurich's pixels lighter. Render tests unchanged (329): every fixture where a wall shows is pitched and
+  unsupported - again only GL JS's own picture could show it.
