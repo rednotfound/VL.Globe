@@ -121,7 +121,8 @@ layers and the start of the view as its own pins — the family would follow lat
 | The globe draws no imagery of its own | the user, 11-24 ("地球globe就是蓝色的球就结束") | `Background` is a colour; imagery is always a layer |
 | No value wired back from downstream | the user, 11-25 | the view's size is read at draw time; `Screen Height` is optional, 0 = from the view |
 | An NTS feature goes out as `Feature` | survey of 41 VL assemblies, 11-25 | `Pick` outputs the concrete type, so it links to GetAttribute without CastAs |
-| `SunLight` outputs `Entity` | 34 of 37 uses of vvvv's lights, 11-25 | a light is a scene thing, wired into `Scene`; the buildings read the scene's first directional light |
+| `SunLight` outputs `Entity` | 34 of 37 uses of vvvv's lights, 11-25 | a light is a Stride entity; the buildings read the scene's first directional light. Wired into `Environment` since 12-21 (next row) |
+| **Input, Scene, Environment** | the user, 12-21 ("方案2更加合理"), after a survey of deck.gl, CesiumJS, MapLibre, ArcGIS, Cesium for Unreal | GlobeWindow: `Input, Terrain, Scene, Environment, Camera, Title, Background, Enabled`. Datasets in map coordinates (flat or 3D) are layers in Input; single Stride objects go into Scene with GlobePositionComponent; lights (later sky, fog) into Environment. docs/DESIGN-NODES-3.md |
 | `TileCache` is a node, a value on a `Cache` pin | the user, 11-28 ("这也是重要的节点") | Folder, Max Size, Max Age, Clear, Enabled -> one cache into OpenStreetMap, XyzTiles, VectorTiles; a path is a node's pin, never a default |
 | Five inputs are fine when each is wanted | the user, 11-28 ("输入不超过四个的规则也不用那么死板") | `Max Age` is a pin; the count is a guide, the user cuts |
 | The default has a limit too | the user, 11-28 ("默认缓存也带一个上限吧") | with no TileCache connected the default folders are held to 4096 MB and 7 days |

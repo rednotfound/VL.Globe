@@ -191,6 +191,7 @@
             <Pin Id="NrGKScDaIdXXoTrIdFSfUQ" Name="Title" Kind="InputPin" DefaultValue="Hong Kong in 3D" />
             <Pin Id="DYi3JjcZWnPkNIKP4niGPi" Name="Background" Kind="InputPin" />
             <Pin Id="NXc2AogpF52E4Nbm8pue14" Name="Scene" Kind="InputPin" />
+            <Pin Id="IFKzRpWH32JmZ9jGO4veBs" Name="Environment" Kind="InputPin" />
             <Pin Id="CIMqejivNAvhkvBM0Ntrut" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="TPOxZK9Ok2yzIi7HMI7Qpv" Name="View" Kind="OutputPin" />
             <Pin Id="UrW3eJkL54daNFdoZCnubQ" Name="Cursor" Kind="OutputPin" />
@@ -273,7 +274,7 @@
         <Link Id="Rv1850fiIis8fXyy6j5p54" Ids="IwvQqCDscdUSQQW9lii8GT,MD2evgy3E2Z4sraadjK6fu" />
         <Link Id="HOYuFzMAELQnYJHLo28ho4" Ids="FcovJgclFC6euhBEXceGUr,PX7SnEu6RLSF2oB0dQnbhF" />
         <Link Id="M5RmKuiOIz00T8XgMJqV3f" Ids="RVPQBj2PVVIUMGy17y8wwu,Bp3BV9X0Nbto0aimcLpCN4" />
-        <Link Id="HhLX8M5ceLnNKBUpYZF2D2" Ids="HRGYkjQN77993Ig8hFFzF2,NXc2AogpF52E4Nbm8pue14" />
+        <Link Id="HhLX8M5ceLnNKBUpYZF2D2" Ids="HRGYkjQN77993Ig8hFFzF2,IFKzRpWH32JmZ9jGO4veBs" />
         <Link Id="UgmdDDLYdsO9rjA8TYApW2" Ids="PIm24Nwriglv4Q7ZsQ5AfJ,QVY4e1EQsiqtqJOr6H5Jmn" />
         <Link Id="K8bwJMJSCVN3i2F5OPaSci" Ids="D0lMkvzXOfBbIhB7NVVBlS,G6SYD53mtW0wvRgm9oDigz" />
         <Link Id="NPlPePDr7EZ4baRNSUnpW5" Ids="HmfmAizmcIhWnCFXOqAOkb,OCSKmWoTxDqRY67T75tadX" />

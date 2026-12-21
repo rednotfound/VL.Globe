@@ -16,7 +16,7 @@ namespace VL.Globe;
 // as GL JS's 0.5.
 
 /// <summary>The sun as a directional light, where it stands at a date and time.</summary>
-/// <remarks>Put Entity into the scene beside your models. Unconnected Date Time follows the clock.</remarks>
+/// <remarks>Put Entity into GlobeWindow's Environment: your models in Scene are lit too. Unconnected Date Time follows the clock.</remarks>
 [ProcessNode(Name = "SunLight", Category = "Globe.Lights")]
 public sealed class SunLightNode
 {
@@ -83,7 +83,7 @@ public enum GlobeLightAnchor
 }
 
 /// <summary>A directional light given as MapLibre gives it: around from the screen's top or from north, down from straight up.</summary>
-/// <remarks>Put Entity into the scene beside your models. At its defaults it is the light the buildings have when the scene has none.</remarks>
+/// <remarks>Put Entity into GlobeWindow's Environment. At its defaults it is the light the buildings have without one.</remarks>
 [ProcessNode(Name = "DirectionalLight", Category = "Globe.Lights")]
 public sealed class DirectionalLightNode
 {

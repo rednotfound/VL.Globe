@@ -110,7 +110,8 @@
             <Pin Id="EqMVXDjlaf627icMpKvxjd" Name="Success" Kind="OutputPin" />
             <Pin Id="MytfgT3q6LPQdKV84VjHI7" Name="Error Message" Kind="OutputPin" />
             <Pin Id="Hji1fIB8LXdMEqKEjFuOW0" Name="Background" Kind="InputPin" />
-            <Pin Id="LFure0pM58qLV3dl0cIryL" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="LFure0pM58qLV3dl0cIryL" Name="Scene" Kind="InputPin" />
+            <Pin Id="OpIngf1n8wFVDDwV7wZwd3" Name="Environment" Kind="InputPin" />
             <Pin Id="EqRmEftGJHv6mUOu2NIk35" Name="Enabled" Kind="InputPin" />
           </Node>
           <Node Bounds="188,330,225,19" Id="OTUXcMILJFbi8xIvSBwQOO">

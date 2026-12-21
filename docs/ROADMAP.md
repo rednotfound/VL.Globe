@@ -713,6 +713,11 @@ tiles older than 7 days (598.8 -> 429.6 MB), left the 9446 vector tiles (all you
 
 ### 6b. Light — asked by the user 2026-11-24, survey first
 
+**2026-12-21: GlobeWindow's inputs reorganised: Input, Terrain, Scene, Environment** (docs/DESIGN-NODES-3.md, the user's
+choice after a survey of deck.gl, CesiumJS, MapLibre, ArcGIS, Cesium for Unreal). Lights go into Environment; Scene is
+for single Stride objects with GlobePositionComponent, and is shown. Direction set, not built: 3D visualisation layers
+and a model layer in Input (deck.gl's ScenegraphLayer), environment nodes beyond lights - after the GIS features.
+
 **2026-12-21: `DirectionalLight [Globe.Lights]` built** (A's second node: MapLibre's light, anchor Viewport/Map, in
 cycles); without a light the buildings have it at its defaults - which also corrected the default light's side (it stood
 ahead and right of the viewer, MapLibre's behind and left). docs/DESIGN-LIGHT.md, "Built 2026-12-21". The user's look open.

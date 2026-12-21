@@ -151,7 +151,8 @@
             <Pin Id="OdOPmuflwJQpb72LmCqXQB" Name="Camera" Kind="InputPin" />
             <Pin Id="FKxS60WtyNeupEFOa2eBqp" Name="Title" Kind="InputPin" DefaultValue="Draw a graticule" />
             <Pin Id="CgzW3O7wfbQLzSMJdgfMOk" Name="Background" Kind="InputPin" />
-            <Pin Id="TG6IOydEAusPuAwtzcTurQ" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="TG6IOydEAusPuAwtzcTurQ" Name="Scene" Kind="InputPin" />
+            <Pin Id="HG4O5xP7baZUWtrt0dc9Uq" Name="Environment" Kind="InputPin" />
             <Pin Id="L7ZEOnDWvBPI1uZpzfPMv8" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="Fh8olDd3pbbNk0ic77BDQR" Name="View" Kind="OutputPin" />
             <Pin Id="FDIEbdL1CEZMtw3Moo2Bww" Name="Cursor" Kind="OutputPin" />

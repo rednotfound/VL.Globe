@@ -204,7 +204,8 @@
             <Pin Id="TUCSeVzCnv1xGcCWl2Rnsd" Name="Camera" Kind="InputPin" />
             <Pin Id="IcH6zIZKhFfSke7IDA69Z7" Name="Title" Kind="InputPin" DefaultValue="Pick a feature" />
             <Pin Id="JFRpSfdYS1BNfzTq5f9cpG" Name="Background" Kind="InputPin" />
-            <Pin Id="PHW5m9YuCwwNGwATv9OfrK" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="PHW5m9YuCwwNGwATv9OfrK" Name="Scene" Kind="InputPin" />
+            <Pin Id="Vwkghx7vhPpH63mAasYXsf" Name="Environment" Kind="InputPin" />
             <Pin Id="Frg4KRN796ZdEwtktWhUMw" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="S8fFUsPPlUMeF8iIaFrthi" Name="View" Kind="OutputPin" />
             <Pin Id="Rs7w1SQvwyyYAWNPHdIow9" Name="Cursor" Kind="OutputPin" />

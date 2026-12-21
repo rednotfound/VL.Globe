@@ -190,7 +190,8 @@
             <Pin Id="C8w0lpwPwdnGzhzDOSfyoU" Name="Camera" Kind="InputPin" />
             <Pin Id="AIW0qp8mkVnrnIyEf5iMly" Name="Title" Kind="InputPin" DefaultValue="Raise the ground with terrain" />
             <Pin Id="HM1iIZNu1Tb2s91tZcOYZ0" Name="Background" Kind="InputPin" />
-            <Pin Id="GBkrN7Js1PRYRn7lP5Xc2h" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="GBkrN7Js1PRYRn7lP5Xc2h" Name="Scene" Kind="InputPin" />
+            <Pin Id="ADECJjAnpslyajh7eXl3ST" Name="Environment" Kind="InputPin" />
             <Pin Id="HKuerbpfzFUCVgvPE7TZdE" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="LIbIRehrARt7o9nsdvzDy0" Name="View" Kind="OutputPin" />
             <Pin Id="TjjUrXcXvqA2LpM5RHY3e5" Name="Cursor" Kind="OutputPin" />

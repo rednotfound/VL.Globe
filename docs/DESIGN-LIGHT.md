@@ -45,7 +45,7 @@ the path in vvvv), then `DirectionalLight`, then AO. Intensity is Stride's (1 = 
 default, so the user's models look as with vvvv's own light); the buildings read Stride 1 as GL JS's 0.5.
 
 **A light is a Stride light entity in the scene, as in vvvv.** Our nodes output an `Entity` with a
-`LightComponent` (`LightDirectional`); the user wires it into the Scene with their models, exactly as
+`LightComponent` (`LightDirectional`); the user wires it into the scene with their models, exactly as
 vvvv's `DirectionalLight`. Stride then lights the user's models by it - item 3 of the user's choices,
 for free - and the buildings' shader reads the same light from the scene's light collection. vvvv's own
 `DirectionalLight` and `AmbientLight` work too (a fixed direction in the globe's frame, i.e. a sun that
@@ -180,3 +180,7 @@ So the design of 2026-11-24 above was built, with one change:
   fallback equals the node at three views) and by a probe: the offscreen picture with the CPU default against the
   shader-side light of the same morning, Zurich: 1 pixel of 1 022 120 differs by more than 12. Seen in vvvv
   (`HowTo Light the buildings from a direction`, Tokyo Station): the walls facing the viewer lit.
+
+**Since 2026-12-21 a light goes into GlobeWindow's `Environment`** (docs/DESIGN-NODES-3.md): the environment apart from
+the content, as every geographic engine surveyed keeps it. It is the same Stride light entity, added to the window's
+RootScene, so the models in `Scene` are lit by it and a light wired into Scene still works.

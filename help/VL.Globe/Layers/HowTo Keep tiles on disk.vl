@@ -202,7 +202,8 @@
             <Pin Id="LWbAvzgHm1NzWCJDgaDVIf" Name="Camera" Kind="InputPin" />
             <Pin Id="CgeqfDA25fSTfxBrondyrC" Name="Title" Kind="InputPin" DefaultValue="Keep tiles on disk" />
             <Pin Id="SG0CYLqDRurZWBKboyJPBW" Name="Background" Kind="InputPin" />
-            <Pin Id="QT3ug4hOVy6NQmxfqh1Zfh" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="QT3ug4hOVy6NQmxfqh1Zfh" Name="Scene" Kind="InputPin" />
+            <Pin Id="EZv4TUw8XWynnQ9Wrbp0Tb" Name="Environment" Kind="InputPin" />
             <Pin Id="UBQvKYPcGdgMDP5u65nMvo" Name="Enabled" Kind="InputPin" />
             <Pin Id="Vc6MfXCF31JE43tYxDvwdg" Name="View" Kind="OutputPin" />
             <Pin Id="UUPsS9VICU8zTyy7E4QX4d" Name="Cursor" Kind="OutputPin" />

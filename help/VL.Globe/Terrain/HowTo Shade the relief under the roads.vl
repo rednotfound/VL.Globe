@@ -186,7 +186,8 @@
             <Pin Id="ON3MCeIsxwFMbx7qQZTbUO" Name="Camera" Kind="InputPin" />
             <Pin Id="HWtrjz4FEI7shQBO23Gafl" Name="Title" Kind="InputPin" DefaultValue="Shade the relief under the roads" />
             <Pin Id="Qlw32YHUXzSE47k9xEo4KH" Name="Background" Kind="InputPin" />
-            <Pin Id="CEt0SpYBirHFmrYdjPKuTT" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="CEt0SpYBirHFmrYdjPKuTT" Name="Scene" Kind="InputPin" />
+            <Pin Id="IAurt6P6e9bwj2pyS6Jmxn" Name="Environment" Kind="InputPin" />
             <Pin Id="YTZ25RgFzM1PnMsGIVxcXT" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="BlErQOeg24X2JWCmeNbaLl" Name="View" Kind="OutputPin" />
             <Pin Id="QZh0p1lGxHy5eq4TVFjEfw" Name="Cursor" Kind="OutputPin" />

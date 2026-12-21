@@ -27,7 +27,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="BReRCJeo8piVd7mqPQGHXn" Bounds="60,90,700,60" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. DirectionalLight is MapLibre's light: Azimuth clockwise from the top of the screen (Anchor Viewport) or from north (Anchor Map), Polar Angle down from overhead, both in cycles. At its defaults it is the light the buildings have without one; your own models in the Scene are lit by it too.">
+          <Pad Id="BReRCJeo8piVd7mqPQGHXn" Bounds="60,90,700,60" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. DirectionalLight is MapLibre's light: Azimuth clockwise from the top of the screen (Anchor Viewport) or from north (Anchor Map), Polar Angle down from overhead, both in cycles. Its Entity goes into GlobeWindow's Environment; at its defaults it is the light the buildings have without one, and your own models in Scene are lit by it too.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -171,6 +171,7 @@
             <Pin Id="BangJsIP1YYrTd7FpBBrE4" Name="Cursor" Kind="OutputPin" />
             <Pin Id="GNiN6wjenk7jBtJx2EaG1u" Name="Background" Kind="InputPin" />
             <Pin Id="UmQrn1myBPZGxUapHnyGGC" Name="Scene" Kind="InputPin" />
+            <Pin Id="JvQ2MlMImBZmgT0FYqbl5A" Name="Environment" Kind="InputPin" />
             <Pin Id="Mtldc20TGhWveMZ2VvQprn" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="QvmzDEZdr2JE88gG5xayjb" Name="Attribution" Kind="OutputPin" />
             <Pin Id="Nr3cLa1552mjT2oXm5IFQ8" Name="Success" Kind="OutputPin" />
@@ -200,7 +201,7 @@
         <Link Id="JIPm5nFUawibn5ZzbHoiV3" Ids="Tgj0GBbO4zGrlQ2elBlQLA,Bh8eScUDyzrUz3Qz36R753" />
         <Link Id="BI2NwPGjbhJ79BVR2Y7AUe" Ids="DVccTIss2tP1NEoNzPSbyS,KfTWZrlHxvg4tKssEl2w0d" />
         <Link Id="QRtcUNa7ZhbGs9aVOeiq6y" Ids="GAs2nN0Kf7aw04OayuygK5,RrF8zxlmp9Ohuk0w0p5ZaL" />
-        <Link Id="GkRxTFQcCumSEU7mrra8Z7" Ids="Pn3griJwq8X6jfe6TmzX3Q,UmQrn1myBPZGxUapHnyGGC" />
+        <Link Id="GkRxTFQcCumSEU7mrra8Z7" Ids="Pn3griJwq8X6jfe6TmzX3Q,JvQ2MlMImBZmgT0FYqbl5A" />
         <Link Id="EiiaZmhHShjFcVGAZk6sLI" Ids="LG0np6tnv9Yfe81GoKYI6y,PkoKZldOpDvT3Q5BXAceyu" />
         <Link Id="QQjHSoK1UoaKctQTkePoZZ" Ids="A32VklR3uknry3lOvRHlqF,HlynifiGMwYVB3oAVZhNLX" />
         <Link Id="LsGL3s7Io4ga6CeQK5UTXR" Ids="QvmzDEZdr2JE88gG5xayjb,PLN61HyffgUMOdtQWj9UPG" />

@@ -160,6 +160,7 @@
             <Pin Id="MejIilgQYWEz3KObypRPyZ" Name="Error Message" Kind="OutputPin" />
             <Pin Id="FltUneFJWH4Pdtjv0O7ddP" Name="Background" Kind="InputPin" />
             <Pin Id="FTj6FzAVy9VsATVViGsQhU" Name="Scene" Kind="InputPin" />
+            <Pin Id="Se9xBFwgxOnvzFyUivd2ia" Name="Environment" Kind="InputPin" />
             <Pin Id="UGbWykMHsz0bFUtseYNXR7" Name="Enabled" Kind="InputPin" DefaultValue="True" />
           </Node>
           <Node Bounds="164,310,225,19" Id="Pl72SA61MjsWuINs82iP3S">

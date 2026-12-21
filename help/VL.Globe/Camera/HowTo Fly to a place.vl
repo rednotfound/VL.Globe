@@ -68,7 +68,8 @@
             <Pin Id="Ul36ohkjXRS4ASfzgUOVm0" Name="Title" Kind="InputPin" DefaultValue="Fly to a place" />
             <Pin Id="HnCO3V3xkhTOa1bFFHiCv1" Name="View" Kind="OutputPin" />
             <Pin Id="ItZJxgxx12VOs22Tf8jyus" Name="Background" Kind="InputPin" />
-            <Pin Id="PkCYWRklQv0NrqV09Wab8x" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="PkCYWRklQv0NrqV09Wab8x" Name="Scene" Kind="InputPin" />
+            <Pin Id="AdR7XmtKXwKdcdCWY82sbf" Name="Environment" Kind="InputPin" />
             <Pin Id="UPPjcb5ZBBaFpgpbDjUCxM" Name="Enabled" Kind="InputPin" />
             <Pin Id="LAm7VediZEyNF23JYKiPyV" Name="Cursor" Kind="OutputPin" />
             <Pin Id="Aqm53Aj4qkzOXYF1ikRBwh" Name="Attribution" Kind="OutputPin" />

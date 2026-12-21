@@ -160,7 +160,8 @@
             <Pin Id="RctTYCecJT0IxU5ypdyeu8" Name="Camera" Kind="InputPin" />
             <Pin Id="KplloAYIgscKzgpEIS6enV" Name="Title" Kind="InputPin" DefaultValue="Stack tile layers" />
             <Pin Id="RI4xAsUmyONPbmeAGZNz0r" Name="Background" Kind="InputPin" />
-            <Pin Id="JBa0660iHHCNRXUJHkbSXp" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="JBa0660iHHCNRXUJHkbSXp" Name="Scene" Kind="InputPin" />
+            <Pin Id="VHOgZy9IkB1rjN347FKIYw" Name="Environment" Kind="InputPin" />
             <Pin Id="N5X4NDce7WBvizuOAr7y11" Name="Enabled" Kind="InputPin" />
             <Pin Id="JTIg9A0cGrmOdjpFoHXJfa" Name="View" Kind="OutputPin" />
             <Pin Id="NFJ9LdCJJwJPXZAWJf4VSn" Name="Cursor" Kind="OutputPin" />

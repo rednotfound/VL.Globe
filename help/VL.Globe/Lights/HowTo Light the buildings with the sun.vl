@@ -144,7 +144,7 @@
             <Pin Id="CqWwdsqoWyrCxeTbt9Hugm" Name="Enabled" Kind="InputPin" />
             <Pin Id="KAPBWNe23690on16C9ln4C" Name="Entity" Kind="OutputPin" />
           </Node>
-          <Pad Id="H1qiNZPJsaw6yIQJY8yEYs" Bounds="760,300,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; into the Scene, beside your own models: they are lit by the same sun">
+          <Pad Id="H1qiNZPJsaw6yIQJY8yEYs" Bounds="760,300,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; into Environment: the buildings and your own models in Scene are lit by the same sun">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -211,6 +211,7 @@
             <Pin Id="IkzJ1d1emENdHd9JHX9Yno" Name="Cursor" Kind="OutputPin" />
             <Pin Id="JlQZMQ0fDDDEY5ehpduudO" Name="Background" Kind="InputPin" />
             <Pin Id="DMoTEKaIggXqPSCTPXa2Ut" Name="Scene" Kind="InputPin" />
+            <Pin Id="SmNceN0ltArwgkU4YryIB0" Name="Environment" Kind="InputPin" />
             <Pin Id="RDtjWj4KZIpJs1FxSDTLOt" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="SW618zAqhYWDlhU7NMz7KC" Name="Attribution" Kind="OutputPin" />
             <Pin Id="QvOK5tyUAeSg8zbjuBwsnt" Name="Success" Kind="OutputPin" />
@@ -243,7 +244,7 @@
         <Link Id="VOyByxEPxnqW2PS9suvI9I" Ids="No4VFl6TMCfvzZfrXKhEmO,LDTxyDmYukTaJJ9F84FBQj" />
         <Link Id="HOVyt5iAICGioabdAI3YAk" Ids="OCi0O7M7rzcpyIp47bMBq9,Dr9rpknplkANBytvq6gTWe" />
         <Link Id="T67sBUnL8QgTZf58IkMYoa" Ids="R7jU6YxOY28pxlLDjDRFYi,HarFNFan7oKxwOVVYtiXnU" />
-        <Link Id="VuDYIaMjLZxytrIEKUPYDK" Ids="KAPBWNe23690on16C9ln4C,DMoTEKaIggXqPSCTPXa2Ut" />
+        <Link Id="VuDYIaMjLZxytrIEKUPYDK" Ids="KAPBWNe23690on16C9ln4C,SmNceN0ltArwgkU4YryIB0" />
         <Link Id="JcIsG3Py12RefwvrUZFuRE" Ids="V85B3F0sEhJUT0cllC0zRB,RpVhfyOWY7tUFKvjvoHxAg" />
         <Link Id="BNh3qxutIDdDtmDqmo5Nyd" Ids="O5rfoz37YPMcvyOfatYDd5,QRe2yImweCMPh9fBZxJ21l" />
         <Link Id="JkdBWLLLQ7bnJeXIFxtmFh" Ids="SW618zAqhYWDlhU7NMz7KC,ULWut1Ss1e4xaoQPEO47q0" />

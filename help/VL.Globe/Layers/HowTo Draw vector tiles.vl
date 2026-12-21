@@ -141,7 +141,8 @@
             <Pin Id="OljP7W6xNKXQRYHZme3n9u" Name="View" Kind="OutputPin" />
             <Pin Id="KtN3dZRlmqBMDUFtOFNvPk" Name="Cursor" Kind="OutputPin" />
             <Pin Id="D8Bv3RxATb8OsUoQuj4AHf" Name="Background" Kind="InputPin" />
-            <Pin Id="HKlMaIFwV0GP5rMYuDrO7p" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="HKlMaIFwV0GP5rMYuDrO7p" Name="Scene" Kind="InputPin" />
+            <Pin Id="BopNWfSvskaZNG9AXs5x0G" Name="Environment" Kind="InputPin" />
             <Pin Id="A4wWnK9CFnSqApz0sQFRxl" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="E0cdzfs776LNgFeVgNFAaO" Name="Attribution" Kind="OutputPin" />
             <Pin Id="ESZczj98lhrilhppwRLPuJ" Name="Success" Kind="OutputPin" />

@@ -196,6 +196,7 @@
             <Pin Id="AkKDfjS7O7qNyDEYPhBkOA" Name="Title" Kind="InputPin" DefaultValue="Tokyo in 3D" />
             <Pin Id="EKV7A6gjqTr67TI8rss4Js" Name="Background" Kind="InputPin" />
             <Pin Id="IIlGjr7ChAD07ZYPtdIxZq" Name="Scene" Kind="InputPin" />
+            <Pin Id="A5v8cQCwSKNMDoaRWW3GFg" Name="Environment" Kind="InputPin" />
             <Pin Id="H1vH5HhFbhpc14YCROi5R5" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="PgzmCTkozZskvfRFTkw0Q1" Name="View" Kind="OutputPin" />
             <Pin Id="OfdROnKXDb3FfNkfp0zCVY" Name="Cursor" Kind="OutputPin" />
@@ -235,7 +236,7 @@
         <Link Id="C4ffrk514lMJI7JCNatXzU" Ids="Lws2fRoBRDmo0IQTDKxdqR,EJeAxlNmGTw7qVU2qAyO0S" />
         <Link Id="Spuu0n5E9ja3HC9gdkgpIw" Ids="GdHki84SUbQEhlRLXaqLA1,G7af4jBY38KDL8hrqgmAED" />
         <Link Id="VoVyzmbDmWhOmK3zpQn3B8" Ids="VMlIKm8VD5lc0vO97SNM27,Jw8YWHCIaC5P4q7h8BP5uu" />
-        <Link Id="OldFeTxUBbNi3GXGDQvtxH" Ids="BJdzk4aIS9axQiVHJebBeF,IIlGjr7ChAD07ZYPtdIxZq" />
+        <Link Id="OldFeTxUBbNi3GXGDQvtxH" Ids="BJdzk4aIS9axQiVHJebBeF,A5v8cQCwSKNMDoaRWW3GFg" />
         <Link Id="DlH0QwURlkJUrDTrGPyjGZ" Ids="GFoCRW6xM41oXCK5LD8G03,EwtL0J1TsDTR9oZFGJODgi" />
         <Link Id="UojkVQHNI1331WCp8V8Xsb" Ids="Mk3KK9l6K6SRNkxGUzU8bX,HCURUWMCqrtcocbM3jzaua" />
         <Link Id="FASsJR1asbDYINXl0A2MSD" Ids="GIcdKV2wc0568W5mzK1CcU,Fk2Xh5gxDuUblF6T7JBmQY" />

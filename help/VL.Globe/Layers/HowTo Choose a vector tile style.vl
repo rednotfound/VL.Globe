@@ -279,7 +279,8 @@
             <Pin Id="QV38NiE5Dg7k36bzLCVWjq" Name="Camera" Kind="InputPin" />
             <Pin Id="EImug4LKdOBW5EeXTVy7Rr" Name="Title" Kind="InputPin" DefaultValue="Choose a vector tile style" />
             <Pin Id="SJjJxa0tAcjQOBmRQiIpRG" Name="Background" Kind="InputPin" />
-            <Pin Id="Dm51u7Mun0mMNxypZK0BUh" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Dm51u7Mun0mMNxypZK0BUh" Name="Scene" Kind="InputPin" />
+            <Pin Id="R1ss8yzcHhGNQ2Ci5xRPQd" Name="Environment" Kind="InputPin" />
             <Pin Id="LIkTkBqUvWxgbyPqUdTp5h" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="A9NmLqFebc0OtP6hrpfVSN" Name="View" Kind="OutputPin" />
             <Pin Id="BTlhQPUu3MaN66bJSSmGkH" Name="Cursor" Kind="OutputPin" />

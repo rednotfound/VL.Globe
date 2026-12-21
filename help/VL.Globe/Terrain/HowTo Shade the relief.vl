@@ -183,7 +183,8 @@
             <Pin Id="DMeGslhOs1eS8hfA8qJVPf" Name="Camera" Kind="InputPin" />
             <Pin Id="UgJpcgCSOp1WIIfRt5zaFf" Name="Title" Kind="InputPin" DefaultValue="Shade the relief" />
             <Pin Id="OzFzTK8oATeHb5vwE6c44U" Name="Background" Kind="InputPin" />
-            <Pin Id="YTZ25RgFzM1PnMsGIVxcXT" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="YTZ25RgFzM1PnMsGIVxcXT" Name="Scene" Kind="InputPin" />
+            <Pin Id="VCvVyd5Zgk2sOBCOWhcwql" Name="Environment" Kind="InputPin" />
             <Pin Id="ZvzOQnHwxEVrG3MqoW4h2O" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="XhGdmmONTYg29UGhaZbMeC" Name="View" Kind="OutputPin" />
             <Pin Id="PgMJp5D7oC5O5iFVXwCVXj" Name="Cursor" Kind="OutputPin" />

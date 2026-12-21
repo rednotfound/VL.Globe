@@ -153,7 +153,8 @@
             <Pin Id="EQklhdzFyyLtYFkmVnULrx" Name="Camera" Kind="InputPin" />
             <Pin Id="AKabgTKupZLiLiAxeEFyrX" Name="Title" Kind="InputPin" DefaultValue="Use another terrain server" />
             <Pin Id="NJMd6NcA2uxOYL7GiPdSGx" Name="Background" Kind="InputPin" />
-            <Pin Id="J4JXgwDWvOinhAdhGGxBMY" Name="Scene" Kind="InputPin" IsHidden="true" />
+            <Pin Id="J4JXgwDWvOinhAdhGGxBMY" Name="Scene" Kind="InputPin" />
+            <Pin Id="RFuS7GpNHrjqk69va1ohhC" Name="Environment" Kind="InputPin" />
             <Pin Id="AdS6lr3HL6MsGhLOCRh6gn" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="O59fj4KfEDotYSMS6GnG5B" Name="View" Kind="OutputPin" />
             <Pin Id="V7j8LGRsG1TPaRO5lxspCw" Name="Cursor" Kind="OutputPin" />
