@@ -53,14 +53,8 @@ public enum LayerSlot
     Middle,
 }
 
-/// <summary>What a hillshade's light direction is relative to.</summary>
-public enum HillshadeAnchor
-{
-    /// <summary>The screen: 0 is its top, whichever way the globe is turned.</summary>
-    Viewport,
-    /// <summary>North: the light stays put as the view turns.</summary>
-    Map,
-}
+// The anchor is GlobeLightAnchor, shared with DirectionalLight (2026-12-21: one concept, one type - HillshadeAnchor,
+// unpublished, had the same two values; MapLibre's hillshade-illumination-anchor and light.anchor are the same choice).
 
 /// <summary>Shades the relief: slopes facing away from the light darker, facing it lighter, from a terrain's heights.</summary>
 /// <remarks>Connect a Mapterhorn or XyzTerrain node; the same one as GlobeWindow's Terrain shares its tiles. Put it over the basemap in a Group.</remarks>
@@ -100,14 +94,14 @@ public sealed class HillshadeNode : IDisposable
         GlobeTerrain? terrain = null, float intensity = 0.5f, float direction = DefaultDirection, HillshadeMethod method = HillshadeMethod.Standard,
         GlobeBlendMode blendMode = GlobeBlendMode.Multiply2x, LayerSlot slot = LayerSlot.Top,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] float altitude = DefaultAltitude,
-        [Pin(Visibility = VL.Model.PinVisibility.Optional)] HillshadeAnchor anchor = HillshadeAnchor.Viewport,
+        [Pin(Visibility = VL.Model.PinVisibility.Optional)] GlobeLightAnchor anchor = GlobeLightAnchor.Viewport,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] Color4? shadowColor = null,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] Color4? highlightColor = null,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] Color4? accentColor = null,
         float opacity = 1f, string name = "Hillshade", bool enabled = true)
     {
         // the same paint object while nothing changes: VL compares by identity downstream
-        var paint = new HillshadePaint(intensity, direction * 360f, altitude * 360f, anchor == HillshadeAnchor.Viewport,
+        var paint = new HillshadePaint(intensity, direction * 360f, altitude * 360f, anchor == GlobeLightAnchor.Viewport,
             shadowColor, highlightColor, accentColor, method, Math.Clamp(opacity, 0f, 1f), blendMode);
         if (paint != _layer.Hillshade) _layer.Hillshade = paint;
         _layer.Shade = terrain;

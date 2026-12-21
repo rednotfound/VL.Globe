@@ -87,7 +87,7 @@ public sealed class SunLightNode
 // With no light in the scene the buildings are lit as by this node at its defaults (VectorRenderer.DefaultLight) -
 // the user's choice A, 2026-12-21: no second, hidden rule.
 
-/// <summary>What a DirectionalLight's Azimuth is measured from.</summary>
+/// <summary>What a light's direction is measured from: the screen's top or north (DirectionalLight, Hillshade).</summary>
 public enum GlobeLightAnchor
 {
     /// <summary>The top of the screen: the light turns with the camera.</summary>
