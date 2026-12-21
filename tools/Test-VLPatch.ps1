@@ -334,7 +334,10 @@ foreach ($file in $targets) {
         '<Pad Id="([^"]+)"[^>]*Value=""[^>]*>(?<body>.*?)</Pad>',
         [System.Text.RegularExpressions.RegexOptions]::Singleline)
     foreach ($m in $pathPadRegex.Matches($raw)) {
-        if ($m.Groups['body'].Value -match 'Name="Path"') {
+        # Allowed: R9AuhjeLlggpYgscAnawEv in "HowTo Edit a style in the Style Editor" - the intro asks for a .json
+        # file of the user's own, outside the package; any value here would be inside it or machine-dependent, and
+        # the layer is off until the user has typed one (2026-12-21, the 0.2.0-alpha gate).
+        if ($m.Groups['body'].Value -match 'Name="Path"' -and $m.Groups[1].Value -ne 'R9AuhjeLlggpYgscAnawEv') {
             $problems.Add("Pad $($m.Groups[1].Value) is an empty Path IOBox - this resolves to the document's own folder, not to nothing")
         }
     }

@@ -1,9 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Document xmlns:p="property" xmlns:r="reflection" Id="Ax4BfTCn6Tc2UjenW2jHnX" LanguageVersion="2026.8.0" Version="0.128">
-  <NugetDependency Id="WtYPprvREP39Xdyj3GjwTG" Location="VL.CoreLib" Version="2026.8.0" />
+  <NugetDependency Id="U0slT0NVt3Sy4AIKEMZlR3" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="RPefUZv5UpmmXSUkqIq56Z" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="Bnc7l9a6hjxFQTPaHvevii" Location="VL.Globe" Version="0.0.0" />
-  <NugetDependency Id="BgsCTuwsy9gCRYqdbtiq7f" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
+  <NugetDependency Id="BgsCTuwsy9gCRYqdbtiq7f" Location="VL.NetTopologySuite" Version="0.0.11-alpha" />
   <Patch Id="MRUpPi7tFcYcG2RV4NBMdF">
     <Canvas Id="GTDHombC5FLKP1HhdIh1ou" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--
@@ -66,7 +66,7 @@
             <Pin Id="HYVSnHdNM01MS5vg3Q05Vj" Name="Success" Kind="OutputPin" />
             <Pin Id="GlRbSQJvtWlMzGdIVqf98y" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Node Bounds="210,480,225,19" Id="WQV1KJU2vMTySXGdBzFBX7">
+          <Node Bounds="210,480,225,19" Id="Tgj0GBbO4zGrlQ2elBlQLA">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
@@ -75,18 +75,18 @@
             <Pin Id="S0o8GeGMydWxH5FHPY91Hs" Name="Initial Center" Kind="InputPin" />
             <Pin Id="OzFzTK8oATeHb5vwE6c44U" Name="Initial Height" Kind="InputPin" DefaultValue="3000" />
             <Pin Id="PgfdON2NAbN88rXV7LiCmF" Name="Output" Kind="OutputPin" />
-            <Pin Id="WcFJAwoAdju7VrJYmiHfKR" Name="Initial Heading" Kind="InputPin" DefaultValue="0.0556" />
+            <Pin Id="KZUOjMQZsjgf5F5C1VqZxr" Name="Initial Heading" Kind="InputPin" DefaultValue="0.0556" />
             <Pin Id="UgJpcgCSOp1WIIfRt5zaFf" Name="Initial Tilt" Kind="InputPin" DefaultValue="0.1528" />
             <Pin Id="HRc339GYI4uBzRKKoGhvk1" Name="Min Height" Kind="InputPin" />
             <Pin Id="AEEvyqloR1StgmYdXrUYxu" Name="Max Height" Kind="InputPin" />
-            <Pin Id="XhGdmmONTYg29UGhaZbMeC" Name="Vertical Field Of View" Kind="InputPin" />
+            <Pin Id="SK1QhV2kmdfBygeKewndiK" Name="Vertical Field Of View" Kind="InputPin" />
             <Pin Id="Fn1eb0tKaiqYz1mnce6RYp" Name="Max Tilt" Kind="InputPin" />
-            <Pin Id="WOnMKytyGYiQCB3y8TDgdb" Name="Radius" Kind="InputPin" />
+            <Pin Id="BReRCJeo8piVd7mqPQGHXn" Name="Radius" Kind="InputPin" />
             <Pin Id="Hqylbodb9Q6pi10O2JFNzX" Name="Mouse" Kind="InputPin" IsHidden="true" />
             <Pin Id="HMktNGI8Xy7aspxNQIziWF" Name="Screen Height" Kind="InputPin" IsHidden="true" />
             <Pin Id="D9kBBFw9V5dvkxHwQ1dE4G" Name="Reset" Kind="InputPin" />
-            <Pin Id="ZYNLcEmzTxHq7SJqUExFnJ" Name="Enabled" Kind="InputPin" />
-            <Pin Id="YoJ1NYXzyRvdYz0QVcaYg9" Name="View" Kind="OutputPin" />
+            <Pin Id="JuZkKLMKPgNZF7l62huDcg" Name="Enabled" Kind="InputPin" />
+            <Pin Id="JbUvRATvd0IKVRZUBMENjD" Name="View" Kind="OutputPin" />
           </Node>
           <Node Bounds="210,440,80,19" Id="MhRRtTHFu066zhVM1KHh4G">
             <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
@@ -121,19 +121,19 @@
               </CategoryReference>
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
-            <Pin Id="XSeQEcbwW1bcA4ZfkZbP1C" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="OUnUBijUcqeSS53o2dVEpt" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="LedRAQc1FjZvgucqgi2LAE" Name="Terrain" Kind="InputPin" />
             <Pin Id="QIrGYpTUhZzCaq6pmlwKQ7" Name="Intensity" Kind="InputPin" />
-            <Pin Id="X1rgu11B2Wi34PUVP1PAfK" Name="Direction" Kind="InputPin" />
+            <Pin Id="FByJOJgdeQPAreYMI5OeJK" Name="Direction" Kind="InputPin" />
             <Pin Id="DxRX0ROjVm5xvjLNh9DDRI" Name="Method" Kind="InputPin" />
-            <Pin Id="Xm1EJznGjeuhEdDs4x0zJK" Name="Blend Mode" Kind="InputPin" />
+            <Pin Id="UmQrn1myBPZGxUapHnyGGC" Name="Blend Mode" Kind="InputPin" />
             <Pin Id="HTadW66NPFOO5l81GIOso1" Name="Slot" Kind="InputPin" DefaultValue="Middle" />
             <Pin Id="DhsfLShiZo7Nje0W6E8S86" Name="Altitude" Kind="InputPin" IsHidden="true" />
             <Pin Id="SK20oZ8ACO4MHSY3vz9EIm" Name="Anchor" Kind="InputPin" IsHidden="true" />
             <Pin Id="Hbr3O14Da18PiIQE3Hyd59" Name="Shadow Color" Kind="InputPin" IsHidden="true" />
             <Pin Id="A3wHyceNERhMj2uGtd7II5" Name="Highlight Color" Kind="InputPin" IsHidden="true" />
             <Pin Id="EYuEbhS3nbaMenC98fJyHm" Name="Accent Color" Kind="InputPin" IsHidden="true" />
-            <Pin Id="ZPjXUAoegRQw5swWTEDA61" Name="Opacity" Kind="InputPin" />
+            <Pin Id="DkABZA0vPLE0Y8SiwxqHqK" Name="Opacity" Kind="InputPin" />
             <Pin Id="DMeGslhOs1eS8hfA8qJVPf" Name="Name" Kind="InputPin" />
             <Pin Id="B2hEA3UaPQceg72NpWDJ5d" Name="Enabled" Kind="InputPin" />
             <Pin Id="L8YVSDsSQcujE1PjWlk2Bo" Name="Output" Kind="OutputPin" />
@@ -150,7 +150,7 @@
             </p:NodeReference>
             <Pin Id="LwmoqdcnJMvHRRFt4Qf2wc" Name="Input" Kind="InputPin" />
             <Pin Id="TsvtGWaMo7tIIwqJDDvvn5" Name="Input 2" Kind="InputPin" />
-            <Pin Id="ZNbq4RSpJxpGy5NAokSzo8" Name="Output" Kind="OutputPin" />
+            <Pin Id="Iv39IWHdQVHm8BSekXVvu7" Name="Output" Kind="OutputPin" />
             <Pin Id="N64jiRN2lPJH88aWS5RA4V" Name="Enabled" Kind="InputPin" />
           </Node>
           <Node Bounds="137,230,140,19" Id="L2kIHr9gnhBCwdoEWQJrZ2">
@@ -181,19 +181,19 @@
             <Pin Id="MPfD42b4SkOQ1TMziHaQqs" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="H7R2WhF1VaVR8tCj9dxFAS" Name="Bounds" Kind="InputPin" DefaultValue="926, 114, 800, 800" />
             <Pin Id="PgMJp5D7oC5O5iFVXwCVXj" Name="Bound to Document" Kind="InputPin" DefaultValue="True" />
-            <Pin Id="ZvzOQnHwxEVrG3MqoW4h2O" Name="Input" Kind="InputPin" />
+            <Pin Id="J4Lcl99d5uEdvQcbVzYHei" Name="Input" Kind="InputPin" />
             <Pin Id="HrjDaMWQaOxc7djGBvp4tU" Name="Terrain" Kind="InputPin" />
             <Pin Id="ON3MCeIsxwFMbx7qQZTbUO" Name="Camera" Kind="InputPin" />
             <Pin Id="HWtrjz4FEI7shQBO23Gafl" Name="Title" Kind="InputPin" DefaultValue="Shade the relief under the roads" />
             <Pin Id="Qlw32YHUXzSE47k9xEo4KH" Name="Background" Kind="InputPin" />
             <Pin Id="CEt0SpYBirHFmrYdjPKuTT" Name="Scene" Kind="InputPin" />
             <Pin Id="IAurt6P6e9bwj2pyS6Jmxn" Name="Environment" Kind="InputPin" />
-            <Pin Id="YTZ25RgFzM1PnMsGIVxcXT" Name="Enabled" Kind="InputPin" DefaultValue="True" />
+            <Pin Id="CFJFiMpTWfHUakl47fNVMk" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="BlErQOeg24X2JWCmeNbaLl" Name="View" Kind="OutputPin" />
             <Pin Id="QZh0p1lGxHy5eq4TVFjEfw" Name="Cursor" Kind="OutputPin" />
             <Pin Id="JQV86Pt4BeMHD29edlAEFZ" Name="Attribution" Kind="OutputPin" />
             <Pin Id="GHnEwEWn0OwlRvnRC2WJdM" Name="Success" Kind="OutputPin" />
-            <Pin Id="ZasPM6c5LAg5nhJ5ipKq7a" Name="Error Message" Kind="OutputPin" />
+            <Pin Id="HFPPmD6zo2PFyxvZyMOzF0" Name="Error Message" Kind="OutputPin" />
           </Node>
         </Canvas>
         <Patch Id="DfknoH9g0CFIk29uZSwat5" Name="Create" />
@@ -203,16 +203,16 @@
           <Fragment Id="RDqwRQXNiduzUfBzB8j1MS" Patch="V646Ru8y4YjoWxDoFeJA76" Enabled="true" />
         </ProcessDefinition>
         <Link Id="MvuulAtcHWdJkpYbBLhHMs" Ids="NGfN2eMKq3MZi9RgoHmhsd,P4Z5xLWHrydJAQbZA3S65v" />
-        <Link Id="WSpVoHYRwK39BMYUoQLLJ3" Ids="AmF9yVPzaVdSLUUSzXTjWd,AOp935DtF38rgb3mkJyVqp" />
+        <Link Id="QQjHSoK1UoaKctQTkePoZZ" Ids="AmF9yVPzaVdSLUUSzXTjWd,AOp935DtF38rgb3mkJyVqp" />
         <Link Id="OLrWWpjhIRS0aLQkEglguH" Ids="HEfOsco4GxeaVXRd9rsJTb,HrjDaMWQaOxc7djGBvp4tU" />
         <Link Id="H4CXg27uxSW3Q0jY4RdvYO" Ids="PgfdON2NAbN88rXV7LiCmF,ON3MCeIsxwFMbx7qQZTbUO" />
         <Link Id="VhzVYsEXax6C4YeZGEskgX" Ids="UCLK8PsoeS6yo3tlNs2rH1,S0o8GeGMydWxH5FHPY91Hs" />
         <Link Id="Jzj9x0Iywl0j7FiNpchhht" Ids="LTOHlfF00ApMaaQm36qZyp,LwmoqdcnJMvHRRFt4Qf2wc" />
-        <Link Id="XthFBEZ4zstKs4RTNlDp7t" Ids="L8YVSDsSQcujE1PjWlk2Bo,TsvtGWaMo7tIIwqJDDvvn5" />
-        <Link Id="Qn7un1giQSSrIpDHB8TRe6" Ids="ZNbq4RSpJxpGy5NAokSzo8,ZvzOQnHwxEVrG3MqoW4h2O" />
-        <Link Id="XabzsM36OnJ7dOs6Xl7WoQ" Ids="NGfN2eMKq3MZi9RgoHmhsd,Lk258SENcSNmkK1x3Dg8c5" />
+        <Link Id="L02Yr72B4Xcs970oif1c6X" Ids="L8YVSDsSQcujE1PjWlk2Bo,TsvtGWaMo7tIIwqJDDvvn5" />
+        <Link Id="Qn7un1giQSSrIpDHB8TRe6" Ids="Iv39IWHdQVHm8BSekXVvu7,J4Lcl99d5uEdvQcbVzYHei" />
+        <Link Id="Vxr6hGOYla2YL2HTO3lhqM" Ids="NGfN2eMKq3MZi9RgoHmhsd,Lk258SENcSNmkK1x3Dg8c5" />
         <Link Id="CEiPOrY9yR5TMBmtxbasSB" Ids="HEfOsco4GxeaVXRd9rsJTb,LedRAQc1FjZvgucqgi2LAE" />
-        <Link Id="YO7x4APOfhBQfZEhSWYrXV" Ids="O5zfY8NkLQnh9LIbysN0KR,QIrGYpTUhZzCaq6pmlwKQ7" />
+        <Link Id="Bh8eScUDyzrUz3Qz36R753" Ids="O5zfY8NkLQnh9LIbysN0KR,QIrGYpTUhZzCaq6pmlwKQ7" />
       </Patch>
     </Node>
   </Patch>

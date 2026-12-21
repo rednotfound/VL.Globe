@@ -235,7 +235,10 @@ Roboto is licensed under the [Apache License, Version 2.0](https://github.com/go
 No map data is part of this package. The help patches fetch tiles from OpenStreetMap
 (© OpenStreetMap contributors, ODbL - https://www.openstreetmap.org/copyright) and from OpenFreeMap
 (https://openfreemap.org, OpenMapTiles schema, © OpenMapTiles, data © OpenStreetMap contributors); each
-service has its own terms, and the credit is printed in the window.
+service has its own terms, and the credit is printed in the window. The terrain help patches fetch
+elevation tiles from Mapterhorn (https://mapterhorn.com), which aggregates open elevation data and adds no
+licence of its own: its use, caching included, follows the source datasets' licences, listed at
+https://mapterhorn.com/attribution (read 2026-12-21, mapterhorn.com/faq).
 
 ## In this repository, not in the package
 

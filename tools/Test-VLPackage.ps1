@@ -339,6 +339,18 @@ if (Test-Path $strayExamples) {
 # whether what should be there is there, and none asked whether something else had turned
 # up. This asks that.
 #
+# A help patch's file name goes into the MSBuild conditions vvvvc writes ("Exists('..\x.props')"): an
+# apostrophe ended the string and the installed patch did not compile (HowTo Change a style's layers,
+# found by Test-Install at the 0.2.0-alpha gate, 2026-12-21). Letters, digits, spaces, - _ ( ) . only.
+Write-Host "`nchecking help file names" -ForegroundColor White
+$helpRoot = Join-Path $RepoRoot 'help'
+foreach ($f in @(Get-ChildItem $helpRoot -Recurse -File -ErrorAction SilentlyContinue)) {
+    if ($f.Name -notmatch '^[\w \-\(\)\.]+$') {
+        [void]$errors.Add("$($f.FullName.Substring($RepoRoot.Length + 1)) has a character in its name that vvvvc's project file cannot hold. Rename it.")
+    }
+}
+if (-not ($errors | Where-Object { $_ -like '*cannot hold*' })) { Write-Host "  ok    every help file name is plain" -ForegroundColor Green }
+
 # The shape is BruTile's FileCache layout, {zoom}\{x}\{y}.png, which is what a tile cache
 # writes and what nothing else in a package looks like.
 Write-Host "`nchecking for stray map tiles" -ForegroundColor White

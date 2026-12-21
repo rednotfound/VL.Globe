@@ -3,7 +3,7 @@
   <NugetDependency Id="QOvGfyVeOjpzc1jzlSCohx" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="TgKhbdQBx5bkohvJXRhC26" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="E3pBPTtYSPMX64Xaevl2no" Location="VL.Globe" Version="0.0.0" />
-  <NugetDependency Id="QQKLpn4MjPpkdcLIQGzUuS" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
+  <NugetDependency Id="QQKLpn4MjPpkdcLIQGzUuS" Location="VL.NetTopologySuite" Version="0.0.11-alpha" />
   <Patch Id="SaQ9auh1JELMDwmHl0Q4j8">
     <Canvas Id="IsIWi53xhCLgfWbVTaCyNJ" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--

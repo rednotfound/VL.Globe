@@ -11,7 +11,7 @@ occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs a
 **Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
 
 **Waiting on the user (2026-12-17):** a look in vvvv at Ctrl+Shift+M (the Style Editor), the help patches
-`Layers\HowTo Draw vector tiles`, `HowTo Change a style's layers`, `HowTo Edit a style in the Style Editor` and the 18
+`Layers\HowTo Draw vector tiles`, `HowTo Change the layers of a style`, `HowTo Edit a style in the Style Editor` and the 18
 migrated in node round 2; `main` pushed 12-17 (de77218).
 Next candidates for the style editor (docs/DESIGN-STYLE-EDITOR.md): a node per data-driven feature (one building
 red), text size and halo, reordering layers - none asked yet. VectorTiles Opacity and the plain style's look were
@@ -28,6 +28,8 @@ Middle draws it inside the style, under the roads, buildings and labels (section
 Next: a style's own `hillshade` layer (its `raster-dem` source).
 
 **Style editor, step 1, 2026-12-17** (merged into `main`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 built the same day: the Style Editor window (Ctrl+Shift+M) edits the style file of the selected `MapLibreStyle (File)`; the Set... nodes stay for changes while a patch runs. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
+
+**2026-12-21: 0.2 prepared for release as `0.2.0-alpha`** (docs/RELEASE.md): terrain, hillshade, the style editor, lights in Environment; vvvv 8.0 only. The upload is the maintainer's.
 
 **Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3
 done and merged into `main`, step 4 open; the working version `0.1.1-alpha` moved to **vvvv gamma 8.0** the same

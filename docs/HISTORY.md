@@ -142,3 +142,4 @@ out of the repository since 2026-12-13).
 - **The review** (docs/REVIEW-TERRAIN.md): every place we differ from GL JS / Mapbox, which the host forces (one), a
   correction about the drape, and experiments before a refactor - the user: "我们下来还是严谨一些".
   Committed on `main` (53695e0), not pushed.
+- **12-21, 0.2.0-alpha prepared**: the light became nodes in Environment (DirectionalLight, GlobeLight, a default light for buildings and models), then the release gate. Test-Install caught an apostrophe in a help file name that broke the installed patch's compile; renamed, and the package check now refuses such names.

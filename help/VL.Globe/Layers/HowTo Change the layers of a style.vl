@@ -3,7 +3,7 @@
   <NugetDependency Id="FS9TWxUZFX4Yo6HiZUfgDN" Location="VL.CoreLib" Version="2026.8.0" />
   <NugetDependency Id="CDNRTNHAEY4tSd51kQBeKr" Location="VL.Stride" Version="2026.8.0" />
   <NugetDependency Id="KdpArhwEHHeSGYAUfi8yyI" Location="VL.Globe" Version="0.0.0" />
-  <NugetDependency Id="BtnfE9zYE7LHPPjQPWjDXi" Location="VL.NetTopologySuite" Version="0.0.10-alpha" />
+  <NugetDependency Id="BtnfE9zYE7LHPPjQPWjDXi" Location="VL.NetTopologySuite" Version="0.0.11-alpha" />
   <Patch Id="ULG5zxALk4dyWnUWrX77km">
     <Canvas Id="LoENbftzz4ROEQksQ65YBq" DefaultCategory="Main" CanvasType="FullCategory" />
     <!--
@@ -18,7 +18,7 @@
       </p:NodeReference>
       <Patch Id="UZb9sFHP298sg3CEAYVGxS">
         <Canvas Id="BtjZ8lvBb2SNrnxNobLDy9" CanvasType="Group">
-          <Pad Id="CKvz7dsylVc5uc6ZYex4Fy" Bounds="60,40,460,41" ShowValueBox="true" isIOBox="true" Value="Change a style's layers">
+          <Pad Id="CKvz7dsylVc5uc6ZYex4Fy" Bounds="60,40,460,41" ShowValueBox="true" isIOBox="true" Value="Change the layers of a style">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

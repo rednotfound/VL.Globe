@@ -15,14 +15,22 @@ same evening (`Test-Install.ps1 -Published -Version 0.1.0-alpha`: signed, the fo
 patches compile; the installed dll and README are byte for byte those of `b5adfe5`). Tag `v0.1.0-alpha` on `b5adfe5` and the
 GitHub release (prerelease) made the same evening, on the maintainer's go. The tree is at the working version `0.1.1-alpha`.
 
-## The next version, 0.1.1-alpha (in the tree, not released; 2026-12-13)
+## 0.2.0-alpha - prepared 2026-12-21, waiting on the maintainer
+
+The maintainer chose the number on 2026-12-21 ("按 0.2.0-alpha 开始准备发布吧"): a new host (vvvv 8.0 only),
+terrain (ROADMAP's 0.2) and links that break in saved patches - a minor step in 0.x, not 0.1.1; not 1.0 while
+the node shapes still move (DESIGN-NODES-3, the same day). Prepared on branch `release/0.2.0-alpha`.
 
 | | |
 |---|---|
-| what is new | terrain (ROADMAP 0.2 steps 1-3): `Mapterhorn`, `XyzTerrain`, the `Terrain` pin, `GroundHeight`, `Height Reference`; Pick and ScreenToGlobe on the ground |
-| host | **vvvv gamma 8.0 or newer only** (net10.0, VL 2026.8.0, Stride 4.3); 0.1.0-alpha stays the version for 7.4 - the nuspec's release note and the README say so |
-| tests | 421 pass, 11 probes skipped; Compile-HelpPatches with vvvvc 8.0: 19 patches; every help opened in vvvv 8.0 with 0 errors |
-| still to do before an upload | `Test-Install.ps1` on 8.0 (not yet run); the version number (a new host and a new feature may deserve `0.2.0-alpha` - the maintainer's call); VL.NetTopologySuite's dependency is still 0.0.10-alpha (net8.0, loads in 8.0) - raise it once a net10 version is on nuget.org; Mapterhorn's data is credited in the window (`© Mapterhorn`) but not yet in THIRD-PARTY-NOTICES.md or the README's Credits - its sources' licences to be read first; the steps below with the new number |
+| what is new | terrain (`Mapterhorn`, `XyzTerrain`, the `Terrain` pin, `GroundHeight`, `Height Reference`, Pick / ScreenToGlobe on the ground), `Hillshade`, VectorTiles with Liberty by default, `MapLibreStyle (URL/File/Default)`, `SetLayer*`, the Style Editor window, `DirectionalLight`, GlobeWindow's Scene / Environment; the release notes in the nuspec list them and every link-breaking change |
+| host | **vvvv gamma 8.0 or newer only** (net10.0, VL 2026.8.0, Stride 4.3); 0.1.0-alpha stays the version for 7.4 |
+| dependencies | NetTopologySuite 2.6.0, NetTopologySuite.Features 2.1.0, BruTile 5.0.6, **VL.NetTopologySuite 0.0.11-alpha** (the first net10.0 one; 0.0.10-alpha was net8.0); the 22 help patches name 0.0.11-alpha too |
+| notices | Mapterhorn added to THIRD-PARTY-NOTICES.md: it adds no licence of its own, use and caching follow the source datasets' licences (mapterhorn.com/faq, read 2026-12-21) |
+| the gate, 2026-12-21 | build; `dotnet test` 484 pass, 11 skipped; `pack.ps1 -NoBuild`; Test-VLPackage PASS; Test-VLPatch PASS (26); Compile-HelpPatches PASS (24, incl. the decompiled dropped-link check); `Test-Install.ps1 -FromNuGetOrg` PASS (VL.NetTopologySuite 0.0.11-alpha from nuget.org, signed) |
+| found by the gate and fixed | `HowTo Change a style's layers.vl`: the apostrophe broke the MSBuild condition vvvvc writes, so the INSTALLED patch did not compile - renamed `HowTo Change the layers of a style.vl`, and Test-VLPackage now fails such a name (negative-tested); 19 IDs starting W-Z in the two Hillshade helps replaced; the Style Editor help's empty Path IOBox allowed by id in Test-VLPatch (the user types a file of their own, outside the package) |
+| seen in vvvv | the three help patches touched by the fixes opened with Enabled on, 0 errors; the light helps and Hong Kong in 3D the same day |
+| the maintainer's, before the upload | a look in vvvv at what they have not seen (ROADMAP "Waiting on the user": the Style Editor, terrain step 3's mouse in the mountains); merge `release/0.2.0-alpha` into main and push; upload `dist\feed\VL.Globe.0.2.0-alpha.nupkg`; the tag `v0.2.0-alpha` on the packed commit |
 
 ## Where it stood before the upload (2026-11-28)
 

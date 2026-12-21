@@ -4,7 +4,7 @@ A globe of map tiles for vvvv gamma, drawn with Stride, from the whole Earth dow
 
 ![Tokyo Station in 3D: vector tiles with the buildings lit by the sun and casting shadows](https://raw.githubusercontent.com/rednotfound/VL.Globe/main/docs/images/tokyo-3d.jpg)
 
-**Early: the first release is 0.1.0-alpha, and the nodes may still change.**
+**Early: the current release is 0.2.0-alpha, and the nodes may still change.**
 
 For use with vvvv, the visual live-programming environment for .NET: http://vvvv.org
 
@@ -18,8 +18,9 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 
 **Map layers**, stacked in any order with `Group`
 * Raster tiles: `OpenStreetMap`, or any XYZ tile service with `XyzTiles`, each with an opacity
-* Vector tiles: `VectorTiles` draws a [MapLibre style](https://maplibre.org/maplibre-style-spec/), read from a URL or a file: fills, lines, circles, labels that avoid each other and follow roads, icons, and 3D buildings. Drawn on the GPU after MapLibre GL JS and checked against its render tests
+* Vector tiles: `VectorTiles` draws a [MapLibre style](https://maplibre.org/maplibre-style-spec/), read from a URL or a file, or OpenFreeMap's Liberty when none is given: fills, lines, circles, labels that avoid each other and follow roads, icons, and 3D buildings. Drawn on the GPU after MapLibre GL JS and checked against its render tests
 * Your own data: `Geometry` and `FeatureLayer` draw [NetTopologySuite](https://github.com/rednotfound/VL.NetTopologySuite) points, lines and polygons with a `VectorStyle`; `Graticule` draws meridians and parallels
+* Styles changed while the patch runs with `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity`, or edited in the Style Editor window (Ctrl+Shift+M)
 * `TileCache` chooses where tiles are kept on disk, for how long, and how much
 
 ![Paris at street level: a MapLibre style's labels and icons, 3D buildings and their shadows](https://raw.githubusercontent.com/rednotfound/VL.Globe/main/docs/images/paris.jpg)
@@ -35,18 +36,19 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 
 ![Your own lines and polygons over OpenStreetMap](https://raw.githubusercontent.com/rednotfound/VL.Globe/main/docs/images/shapes.jpg)
 
-**Terrain** (in `main`, coming with the next release; vvvv 8.0)
+**Terrain**
 * `Mapterhorn` raises the ground from open elevation data, 30 m worldwide and finer in many countries; `XyzTerrain` takes any other XYZ elevation server
 * Raster tiles, vector tiles, labels and 3D buildings all follow the ground; the camera turns and zooms about the ground you look at
 * `GroundHeight` gives the ground's height at a place; `GlobePositionComponent` stands things on the ground or at a height above sea level
+* `Hillshade` shades the relief from the same heights
 
 **Your own 3D things**
-* `GlobePositionComponent` stands any Stride entity on the globe at a longitude, latitude and height
-* `SunLight`: the sun at a date and time lights the 3D buildings, and they cast shadows
+* `GlobePositionComponent` stands any Stride entity on the globe at a longitude, latitude and height; it goes into GlobeWindow's `Scene`
+* Light in `Environment`: `SunLight`, the sun at a date and time, or `DirectionalLight`, MapLibre's light; the 3D buildings and your own models are lit by it and cast shadows
 
 ## What it does not do yet
 
-* Terrain: no hillshade, no sea floor, and `GlobeToScreen` does not yet hide places behind mountains
+* Terrain: no sea floor, and `GlobeToScreen` does not yet hide places behind mountains
 * No scale bar, zoom buttons or other on-screen widgets
 * Vector styles: the layer types `heatmap`, `hillshade` and `raster`, and pattern fills and lines, are not drawn; a style using them still loads, without those layers
 * Tile sources are Web Mercator XYZ; no WMS, WMTS or 3D Tiles
@@ -56,7 +58,7 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 ## Where it is going
 
 * **0.1, the first release**: what [VL.Mapsui](https://github.com/rednotfound/VL.Mapsui) does on a flat map, on a globe, plus vector tiles
-* **0.2**: terrain - built in `main`, with heights above sea level or on the ground; light from the ground's shape still to come
+* **0.2, this release**: terrain, with heights above sea level or on the ground, and hillshade
 * After that, GIS features come before visual polish: more ways to bring data in, to style it and to ask the map questions. The plan and its reasons are in [docs/ROADMAP.md](https://github.com/rednotfound/VL.Globe/blob/main/docs/ROADMAP.md)
 
 ## Getting started

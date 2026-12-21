@@ -76,7 +76,7 @@ made into values.
 - **A known limit.** A value replaces the style's own value, including a zoom-dependent one. For example,
   Liberty's roads widen with the zoom, and a constant from `SetLayerWidth` replaces that.
 
-**Seen in vvvv** (2026-12-17, Tokyo at 2500 m, `help\VL.Globe\Layers\HowTo Change a style's layers.vl`):
+**Seen in vvvv** (2026-12-17, Tokyo at 2500 m, `help\VL.Globe\Layers\HowTo Change the layers of a style.vl`):
 
 - With the four edits on: no buildings, coral water, translucent labels.
 - With the ids emptied: Liberty as it is.
@@ -96,7 +96,7 @@ a long chain of them. So the decisions are:
 - **The file is the one Maputnik opens.** It can go back and forth between the two editors, and onto a
   MapLibre web page.
 - **The Set... nodes stay** for what a file cannot do: changes while the patch runs (a button, an
-  animation, data). The help patch "Change a style's layers" now says so.
+  animation, data). The help patch "Change the layers of a style" now says so.
 
 **The shape.** It is VL.NetTopologySuite's GeometryEditor again:
 

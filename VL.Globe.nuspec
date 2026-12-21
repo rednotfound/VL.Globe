@@ -2,10 +2,10 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
     <id>VL.Globe</id>
-    <!-- The WORKING version: always one ahead of what is on nuget.org (0.1.0-alpha, 2026-11-28), so a
+    <!-- The WORKING version: always one ahead of what is on nuget.org (0.2.0-alpha, 2026-12-21), so a
          local repack can never be mistaken for the published package in a NuGet cache. Every release a
          prerelease, as every package of the family (the maintainer's rule, 2026-09-25). -->
-    <version>0.1.1-alpha</version>
+    <version>0.2.0-alpha</version>
     <title>VL.Globe — map tiles on a globe for vvvv gamma</title>
     <authors>red</authors>
     <owners>red</owners>
@@ -14,10 +14,22 @@
     <projectUrl>https://github.com/rednotfound/VL.Globe</projectUrl>
     <!-- The path INSIDE the package (README.md is packed to docs\ below); nuget.org shows it. -->
     <readme>docs\README.md</readme>
-    <description>A globe of map tiles in VL, drawn with Stride from the whole Earth down to street level: raster tile layers, vector tiles from a MapLibre style with labels and 3D buildings, your own geometry on top, and a camera that moves like a map.</description>
+    <description>A globe of map tiles in VL, drawn with Stride from the whole Earth down to street level: raster tile layers, vector tiles from a MapLibre style with labels and 3D buildings, terrain, your own geometry on top, and a camera that moves like a map.</description>
     <summary>A globe of map tiles in VL, drawn with Stride: raster and vector tiles, 3D buildings, your own geometry on top.</summary>
     <releaseNotes>
-      0.1.1-alpha - In development, not published. Requires vvvv gamma 8.0 or newer (.NET 10, Stride 4.3): from this version on the package targets net10.0 and no longer loads in vvvv 7.x.
+      0.2.0-alpha (2026-12-21) - Terrain, and vvvv gamma 8.0. Requires vvvv gamma 8.0 or newer (.NET 10, Stride 4.3);
+      0.1.0-alpha stays the version for vvvv 7.4.
+      Terrain: Mapterhorn and XyzTerrain on GlobeWindow's Terrain pin raise the ground; raster tiles, vector tiles,
+      labels and 3D buildings follow it, the camera turns about the ground you look at, Pick and ScreenToGlobe read
+      the ground, GroundHeight gives its height, GlobePositionComponent has a Height Reference. Hillshade shades the
+      relief. VectorTiles draws alone with OpenFreeMap's Liberty style when no Style is wired; MapLibreStyle (URL,
+      File, Default), SetLayerVisible, SetLayerColor, SetLayerWidth, SetLayerOpacity, and the Style Editor window
+      (Ctrl+Shift+M) that writes a style file. DirectionalLight, MapLibre's light, beside SunLight. Lines and the
+      style's zoom as MapLibre GL JS takes them.
+      Changes that break links in saved patches: GlobeWindow's pins are Input, Terrain, Scene, Environment, Camera,
+      Title, Background, Enabled - lights go into Environment, and SunLight's output is Light (a GlobeLight), no
+      longer an Entity for the scene. VectorTiles takes a URL and an optional Style. Places are one Coordinate pin,
+      angles are in cycles (GlobeCamera's Field Of View, the rotations), errors are Success and Error Message.
 
       0.1.0-alpha (2026-11-28) - The first release. GlobeWindow, a globe in one node, and Globe, the entity for a
       scene of your own. Layers: OpenStreetMap, XyzTiles, VectorTiles (a MapLibre style: fills, lines,
@@ -42,7 +54,7 @@
         <!-- The package that MAKES geometry, which this one only draws: seven help patches use its
              FromWKT, and vvvv does not fetch a missing document dependency by itself. The oldest
              PUBLISHED version the help works with, never its working version (as VL.Mapsui declares). -->
-        <dependency id="VL.NetTopologySuite" version="0.0.10-alpha" />
+        <dependency id="VL.NetTopologySuite" version="0.0.11-alpha" />
       </group>
     </dependencies>
   </metadata>
