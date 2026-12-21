@@ -93,8 +93,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     public volatile Frame? Current;
 
-    /// <summary>VLGLOBE_LINE_CENTRE=1 (D13, an experiment): lines as wide on the ground at every depth, as GL JS's.</summary>
-    internal static readonly bool LinesAtCentreDefault = Environment.GetEnvironmentVariable("VLGLOBE_LINE_CENTRE") == "1";
+    /// <summary>Lines as wide on the ground at every depth and the zoom at the view's centre, as GL JS (D13, D14); VLGLOBE_LINE_CENTRE=0: as before.</summary>
+    internal static readonly bool LinesAtCentreDefault = Environment.GetEnvironmentVariable("VLGLOBE_LINE_CENTRE") != "0";
 
     /// <summary>Why nothing is drawn: the shader failed to compile, say. Empty while all is well.</summary>
     public string Error { get; private set; } = "";

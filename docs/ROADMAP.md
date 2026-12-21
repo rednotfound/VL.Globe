@@ -888,7 +888,9 @@ E0 (REVIEW-TERRAIN section 7); E1 measured, set aside (section 6); E3's first me
 independent review (section 10); E2 then measured it (section 11): at street level on fine DEM B's fills and lines
 are within 2 m of the ground for >= 98.6 % of pixels, the drape costs 0.8-1.7 GB and 7-12 s to set widths after a zoom -
 **the user's decision 2026-12-21: B stays, no drape** (branch `experiment/e2-drape` kept, not merged). Next: D13, lines'
-width in tile units as GL JS (near roads wider).
+width in tile units as GL JS (near roads wider). Done the same evening with D14, the style zoom at the view's centre
+(was the eye's height above sea level: up to 2.6 levels off) - REVIEW-TERRAIN section 12, branch
+`feature/line-width-tile-units`, checked against GL JS's own picture; the user's look in vvvv due.
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

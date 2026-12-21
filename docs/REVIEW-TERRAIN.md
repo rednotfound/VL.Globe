@@ -363,3 +363,33 @@ GL JS.
 
 **D13 (new): lines keep their screen width at every depth; GL JS's widen towards the eye.** Found by E2. Not forced
 by the host.
+
+## 12. D13 and D14: the zoom at the view's centre, lines in tile units (2026-12-21)
+
+**D14 (found while fixing D13): our style zoom was the eye's height, GL JS's is the view's centre.** GlobeNode took the
+zoom at which the style is evaluated (widths, sizes, minzoom/maxzoom, label perspective) from the metres per pixel at the
+eye's height above the SPHERE, straight below the eye. GL JS takes it at the centre point: `cameraToCenterDistance =
+0.5 / tan(fov / 2) * height` px along the view axis (maplibre-gl 6.15 `geo/transform_helper.ts:610`); the eye's height is
+derived from it (`mercator_transform.ts:1018-1019`); the style is evaluated once a frame at that zoom (`ui/map.ts:4415`);
+labels' perspective ratio is `0.5 + 0.5 * cameraToCenterDistance / distance` (`symbol/projection.ts:205`); with terrain
+the centre is where the view's ray meets the ground (`transform_helper.ts:637-664`). Mapbox v3 the same; the eye's
+altitude only limits the camera. Cesium and 3D Tiles have no style zoom (screen-space error per tile). Two errors in ours:
+- under a tilt the eye's height is the centre distance x cos(tilt): on flat ground the zoom came out up to 1.2 levels
+  HIGH at 65 degrees (Zurich without terrain: hash 18.00, ours 19.00), labels' ratio low (small text);
+- over terrain the height was above sea level, not the ground: the zoom came out LOW (Zurich at 418 m: 16.61 for 18.00;
+  Zermatt at 1600 m: 14.89 for 17.50) - the user's "the text looks small, and zooming in loads new tiles".
+
+**Fixed** (branch `feature/line-width-tile-units`): the zoom and the labels' distance from the GlobeCamera's own centre
+point (`GlobeView.HeightScene`, the eye to the centre that `centerClampedToGround` puts on the ground); a plain
+OrbitCamera keeps the eye's height. The probe's zooms now equal the hash's: 18.00, 19.50, 17.20.
+Lines (D13): extruded as wide on the ground at every depth, the style's pixels at the centre's depth
+(`GvLineCentre`), their edge ramp kept a screen pixel - GL JS's `dist / u_ratio` and `v_gamma_scale`.
+`VLGLOBE_LINE_CENTRE=0` brings both back as they were.
+
+**Checked against GL JS itself**: MapLibre 6.15 + Liberty in headless Chrome (Playwright), the same hash, 1265 x 808,
+pixel ratio 1, fov 45, no terrain, beside the probe's picture before and after. After: the same POIs shown and label
+sizes close to GL JS's; before: labels and icons clearly smaller. Still different, not this: GL JS's buildings taller and
+lighter (light and heights - not measured). The tile selector needed nothing: it chooses each tile by its own distance
+(screen-space error), about half a level finer at the centre than GL JS's floor of the zoom.
+Tests: 480 pass either way; MapLibre's GPU render tests 329 either way - every pitched fixture is unsupported by the
+harness, so they neither prove nor disprove this.
