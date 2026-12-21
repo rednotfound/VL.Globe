@@ -135,6 +135,13 @@ public class ViewProbe(ITestOutputHelper output)
             Thread.Sleep(100);
         }
         output.WriteLine($"{gpu.Status} (zoom {zoom:F2})" + (terrain is null ? "" : $"; terrain: {terrain.Pyramid.Count} DEM tiles, {terrain.Requests} requests {terrain.LastError}"));
+        // VLGLOBE_CENTROIDS=1 (REVIEW-TERRAIN D5): building vertices whose way to the centroid the two bytes could not carry
+        if (global::VL.Globe.Engine.Gpu.CentroidStats.On)
+        {
+            var (all, clamped, mean, max) = global::VL.Globe.Engine.Gpu.CentroidStats.Take();
+            double z14 = 40075016.686 * Math.Cos(v.Latitude * Math.PI / 180) / 16384;
+            output.WriteLine($"CENTROIDS {all} building vertices, {clamped} clamped ({100.0 * clamped / Math.Max(1, all):F2} %), short by {mean * z14:F0} m mean, {max * z14:F0} m max (a z14 tile)");
+        }
         if (terrain is not null && v.Pick(W / 2, H / 2) is { } mid)
             output.WriteLine($"ground at the centre: {terrain.Pyramid.HeightAt(Math.Atan2(mid.X, mid.Z) * 180 / Math.PI, Math.Asin(mid.Y) * 180 / Math.PI, 16):F0} m");
         foreach (var g in gpu.Frame!.Items.GroupBy(i => (i.Pass, z: (int)Math.Log2(i.Tiles))).OrderBy(g => g.Key.Pass).ThenBy(g => g.Key.z))

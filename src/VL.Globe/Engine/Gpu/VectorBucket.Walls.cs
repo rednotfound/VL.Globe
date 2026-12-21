@@ -21,6 +21,9 @@ internal static partial class VectorBucketBuilder
     /// <summary>A stretch of a wall to draw: along it (0..1), and the heights it spans there.</summary>
     internal readonly record struct WallPiece(double T0, double T1, double Floor, double Height);
 
+    // VLGLOBE_KEEP_WALLS=1 (REVIEW-TERRAIN D7, a probe's measure): every wall drawn, none left out as covered
+    internal static readonly bool KeepCoveredWalls = Environment.GetEnvironmentVariable("VLGLOBE_KEEP_WALLS") == "1";
+
     /// <summary>The stretches of each wall that no other wall covers, in the order of <paramref name="walls"/>; null: all of it.</summary>
     // For the tests and the probe: WallCover's result as lists.
     internal static List<List<WallPiece>?> CoveredWalls(List<Wall> walls)
@@ -187,7 +190,7 @@ internal static partial class VectorBucketBuilder
         // -1: all of it (also past the walls prepared - a layer built without PrepareWalls)
         (int Start, int Count) NextWallPieces()
         {
-            if (_wallCursor >= _wallCount) return (0, -1);
+            if (KeepCoveredWalls || _wallCursor >= _wallCount) return (0, -1);
             int i = _wallCursor++;
             return (_cover.Start[i], _cover.Count[i]);
         }

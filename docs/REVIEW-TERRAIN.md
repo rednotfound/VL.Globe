@@ -403,3 +403,25 @@ height above SEA LEVEL and now use the height above the ground under the eye: th
 (Zermatt: 96 tiles instead of 160) and the shadows' reach. The fog is off (`VectorRenderer.Fog`, since 2026-11); its
 reach was the floor reach's origin. Not taken over yet, for performance only: GL JS's cos(fov/2) factor and its limit of
 ~9.3 zoom levels on screen at a high pitch.
+
+## 13. E3 closed: D5 and D7 measured (2026-12-21) - neither changes anything
+
+**D5, the way to a building's centroid in two bytes** (+-127/1024 of a tile). Counted where the bytes are written
+(`CentroidStats`, `VLGLOBE_CENTROIDS=1`, the probe's `CENTROIDS` line): every building vertex of the tiles built for
+18 views (Hong Kong x7, Chongqing, Tokyo x2, Fuji, Twin Peaks, Zurich, San Francisco x2, Nagasaki, Zermatt, Lisbon).
+A data measure, not a shader's: it says which vertices stand on a ground sampled at the wrong place, not how the roof
+looks. Clamped: 0 in 9 views, <= 0.01 % in 8 (2-57 vertices, short by 7-155 m of a z14 tile), 0.22 % in one (Tokyo
+z14.82: far, coarser tiles, flat ground - the shortfall there is in z14 metres, larger in a z12-13 tile). Only buildings
+longer than ~250 m are affected, on ground that rises along them. The rounding (+-1/2048 tile, ~1 m) is below the DEM's
+pixel. **Not worth the 4 bytes a vertex (28 -> 32, +14 % of every building's memory) Mapbox's `a_centroid_pos` costs.**
+
+**D7, covered walls left out** (Walls.cs, 2026-11-29 against flicker): on terrain a podium and its tower stand on two
+centroids, so a dropped wall might leave a gap. Drawn with every wall kept (`VLGLOBE_KEEP_WALLS=1`) against today, 7
+hilly views with terrain (Mid-Levels, the Peak, Kowloon, Repulse Bay, Chongqing, Twin Peaks, Lisbon): pixels changed by
+more than 100 (sum of RGB) 0-139 of 1 022 120 (<= 0.014 %); in Kowloon's crop they are slivers where two coplanar walls
+now both draw, not ground showing through. **No gap to close; the drop stays.**
+
+**E3 is closed, and with it the plan of section 4:** E0 done (section 7), E1 set aside (6), E2 measured and decided:
+geometry stays (11), E3 the foot at 10 m (8), D6 as MapLibre (8), D5 and D7 nothing to do (13); the refactor turned out
+to be D13/D14, the zoom at the view's centre (12). Left of the review, not on its path: GL JS's buildings taller and
+lighter than ours (unmeasured), and two performance points of GL JS's tile choice (section 12, the user's look).

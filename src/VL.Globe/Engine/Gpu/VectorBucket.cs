@@ -70,6 +70,7 @@ internal struct VectorVertex
         {
             _cap = (sbyte)Math.Clamp((int)Math.Round(value.X * CentroidUnits), -127, 127);
             _skirt = (sbyte)Math.Clamp((int)Math.Round(value.Y * CentroidUnits), -127, 127);
+            if (CentroidStats.On) CentroidStats.Add(value, ToCentroid);
         }
     }
 

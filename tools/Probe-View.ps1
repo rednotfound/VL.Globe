@@ -56,7 +56,7 @@ function Invoke-Probe([hashtable]$switches, [string]$name, [bool]$build) {
     if (-not (Test-Path $bmp) -or (Get-Item $bmp).LastWriteTime -lt $started) { $text | Select-Object -Last 30 | Out-Host; throw 'the probe wrote no picture (is it still skipped?)' }
     $file = Join-Path $Out "$name.bmp"
     Copy-Item $bmp $file -Force
-    $status = $text | Where-Object { $_ -match 'tiles built|eye \d+ m up|light:|HEIGHTS' } | ForEach-Object { $_.Trim() }
+    $status = $text | Where-Object { $_ -match 'tiles built|eye \d+ m up|light:|HEIGHTS|CENTROIDS' } | ForEach-Object { $_.Trim() }
     "$name ($((($switches.Keys | ForEach-Object { "$_=$($switches[$_])" }) -join ' '))): $([int]((Get-Date) - $started).TotalSeconds) s -> $file"
     $status | ForEach-Object { "  $_" }
     $file
