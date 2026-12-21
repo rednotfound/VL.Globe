@@ -393,3 +393,13 @@ lighter (light and heights - not measured). The tile selector needed nothing: it
 (screen-space error), about half a level finer at the centre than GL JS's floor of the zoom.
 Tests: 480 pass either way; MapLibre's GPU render tests 329 either way - every pitched fixture is unsupported by the
 harness, so they neither prove nor disprove this.
+
+**The user's look in vvvv (Hong Kong in 3D), 2026-12-21: "更加合理了".** Then every other use of the eye's height was
+read (`eye.Length - radius` and kin): the raster and vector tiles' choice never used it (TileSelector: each tile by its
+own distance, a texel's size on screen - MapLibre's `coveringTiles` main term `centre zoom + log2(d_centre / d_tile)`,
+`covering_tiles.ts:153-158`, without its cos(fov/2) factor and its pitch / tile-count limit; raster rounds there too,
+`raster_tile_source.ts:83`); the clip planes use the height above the ground, as GL JS limits its camera. Two used the
+height above SEA LEVEL and now use the height above the ground under the eye: the vector tiles' floor reach
+(Zermatt: 96 tiles instead of 160) and the shadows' reach. The fog is off (`VectorRenderer.Fog`, since 2026-11); its
+reach was the floor reach's origin. Not taken over yet, for performance only: GL JS's cos(fov/2) factor and its limit of
+~9.3 zoom levels on screen at a high pitch.

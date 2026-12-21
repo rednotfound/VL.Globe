@@ -1308,3 +1308,16 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   exited at once): create the folder first.
 - **A pixel difference between two drawings is not where they differ in kind**: the full drape differed from B by
   4-6 %, mostly line width (B screen pixels, GL JS tile units - REVIEW-TERRAIN D13), not the ground. Read the crops.
+
+## 2026-12-21 — the style zoom was the eye's height above sea level; GL JS's is the view's centre
+
+- **Symptom (the user, for weeks):** text small under a tilt, and zooming in "loads new tiles" before it looks right.
+- **Cause:** GlobeNode evaluated the style at the metres per pixel of the eye's height above the SPHERE. GL JS uses
+  `cameraToCenterDistance` (the eye to the centre point along the view axis; with terrain the centre on the ground).
+  Under a tilt ours came out up to 1.2 levels high on flat ground; over terrain up to 2.6 low (Zermatt 14.89 for 17.50).
+- **How it hid:** the hash round-tripped (it is centre-based), the tiles were right (chosen per tile by distance), and
+  MapLibre's render tests are all unsupported when pitched - nothing compared a pitched picture with GL JS's.
+- **Now:** a headless GL JS (Playwright + the local maplibre-gl, a page served on 127.0.0.1, `.mjs` served as JavaScript,
+  the worker file beside it) shot at the same hash, size, fov 45, pixel ratio 1 - compare pictures, not formulas.
+- Any `eye.Length - radius` is a height above sea level: over terrain subtract the ground under the eye (two more found:
+  the floor reach and the shadows' reach).
