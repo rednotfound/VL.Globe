@@ -37,6 +37,8 @@ shader GlobeVector : ShaderBase
         stage float4x4 GvProjection;
         stage float GvRadius;
         stage float GvPixel;            // view units per pixel at depth 1: 2 / (projection._22 * viewport height)
+        stage float GvLineCentre;       // > 0: lines in tile units as GL JS, a pixel of width the pixel at this depth (the view's
+                                        // centre); 0: a line keeps its screen width at every depth (REVIEW-TERRAIN D13)
         stage float GvLift;             // fraction of the distance moved towards the eye, over the tiles
         stage float GvStraight;         // 1: straight colour out, for the hardware-antialiased line list
         stage float GvExtrusion;        // 1: fill-extrusion, lit; GvColor is sRGB then
@@ -414,9 +416,13 @@ shader GlobeVector : ShaderBase
             float3 dirView = mul(float4(dir, 0), GvWorldView).xyz / GvRadius;
             outset = GvHalfWidth * streams.GvEdgeIn.y + 0.5;
             float depth = max(-v.z, 1e-9);
-            float reach = outset * GvPixel * depth;   // view units = scene units: the extrusion's length per unit of q
+            // GL JS's line.vertex.glsl extrudes by dist / u_ratio in tile units: as wide on the ground at every depth, the
+            // style's pixels at the view's centre; its v_gamma_scale keeps the edge's ramp a screen pixel (outset below)
+            float atDepth = GvLineCentre > 0 ? GvLineCentre : depth;
+            float reach = outset * GvPixel * atDepth;   // view units = scene units: the extrusion's length per unit of q
             v.xyz += dirView * reach;
             lineTangent = mul(float4(cross(p, dir), 0), GvWorldView).xyz / GvRadius * reach;
+            outset *= atDepth / depth;                  // the half width in screen pixels here
             lineWant = outset * length(q);
             // the extruded point's place in the tile, not the line's: GL JS clips each tile's drawing to
             // its square by the stencil, so a line's edge past the square is cut there and the

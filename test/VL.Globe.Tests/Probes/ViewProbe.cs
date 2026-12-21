@@ -116,6 +116,8 @@ public class ViewProbe(ITestOutputHelper output)
         }
         var (_, forward, up) = v.Pose();
         double height = eye.Length - 1;
+        // VLGLOBE_LINE_CENTRE=1 (D13): the zoom and the labels' distance at the view's centre, as GlobeNode then does
+        if (VectorRenderer.LinesAtCentreDefault) height = v.HeightScene;
         double metresPerPixel = height * 2 * Math.Tan(FovY / 2) / H * R;
         double zoom = GlobeView.ZoomOf(metresPerPixel, v.Latitude) - 1;
         var wanted = tiles.ToHashSet();

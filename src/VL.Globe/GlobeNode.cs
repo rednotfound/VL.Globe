@@ -87,6 +87,7 @@ public sealed partial class GlobeNode : IDisposable
     // after the tiles; the camera's zoom (MapLibre's, 512-px tiles) for their zoom-dependent paint
     readonly GpuVectorTiles _gpu = new();
     double _cameraZoom;
+    double _centreDistance = 1;   // scene units, the labels' perspective and D13's lines; the eye's height unless VLGLOBE_LINE_CENTRE
     string _gpuError = "";
     readonly NodeWarning _warning;
     int _gpuBuiltLogged = -1;
@@ -371,7 +372,7 @@ public sealed partial class GlobeNode : IDisposable
         _gpu.GroundOf = _terrainTiles is null || !tiles ? null : GroundUnder;
         _gpu.DemOfCell = _terrainTiles is null || !tiles ? null : DemOfCell;
         if (_device is not null) _gpu.Update(_device, wanted, _wantedSet, gpuLayers, _radius, _relativeEye, _cameraZoom, _frame,
-            Math.Max(_lastEye.Length() - _radius, 1e-9));
+            _centreDistance);
         foreach (var skip in _gpu.TakeNewSkips()) _logger.LogWarning("Globe style: {Skip}", skip);
         Stage("gpu vectors");
         // into the log: the renderer's error once, and how far the building is, once a second at most
@@ -436,8 +437,16 @@ public sealed partial class GlobeNode : IDisposable
         var frustum = new BoundingFrustum(ref vp);
         // the camera's zoom as MapLibre counts it (512-px tiles): metres per pixel straight below the eye
         double height = Math.Max(eye.Length() - _radius, 1e-9);
-        double metresPerPixel = height * 2 * Math.Tan(fov / 2) / Math.Max(1f, screenHeight) * GlobeCoordinates.EarthRadius / _radius;
         double latitude = Math.Asin(Math.Clamp(eye.Y / Math.Max(eye.Length(), 1e-9), -1, 1)) * 180 / Math.PI;
+        // VLGLOBE_LINE_CENTRE=1 (D13): at the view's centre, as GL JS (transform_helper.ts: cameraToCenterDistance; its zoom is
+        // the scale there) - a GlobeCamera's centre point; under a tilt of 65 degrees the eye's height gave a zoom ~1.4 lower
+        if (VectorRenderer.LinesAtCentreDefault && frame?.View is { } gv)
+        {
+            height = Math.Max(gv.HeightScene, 1e-9);
+            latitude = gv.Latitude;
+        }
+        _centreDistance = height;
+        double metresPerPixel = height * 2 * Math.Tan(fov / 2) / Math.Max(1f, screenHeight) * GlobeCoordinates.EarthRadius / _radius;
         _cameraZoom = GlobeView.ZoomOf(metresPerPixel, Math.Clamp(latitude, -85, 85)) - 1;
         var selector = new TileSelector { MaxZoom = maxZoom, ScreenSpaceError = Math.Max(0.25f, sse), Relief = _terrainTiles is null ? null : Relief,
             GroundAt = _terrainTiles is { } tt ? (lon, lat) => tt.Pyramid.HeightAt(lon, lat, 22) * tt.Source.Exaggeration : null };

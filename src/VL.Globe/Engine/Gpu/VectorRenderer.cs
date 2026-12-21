@@ -73,6 +73,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         // labels to place before drawing (top of the style first), and the distance to the view's centre
         public readonly List<LabelPlacement.Layer> Labels = new();
         public float CameraToCenter = 1;
+        // lines in tile units as GL JS (REVIEW-TERRAIN D13): their width the style's pixels at CameraToCenter, wider nearer
+        public bool LinesAtCentre = LinesAtCentreDefault;
         // the eye the world matrices are relative to: the view is a rotation only, so a pan at street
         // level can leave it bit for bit the same while every world matrix has moved
         public D3? Eye;
@@ -90,6 +92,9 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     }
 
     public volatile Frame? Current;
+
+    /// <summary>VLGLOBE_LINE_CENTRE=1 (D13, an experiment): lines as wide on the ground at every depth, as GL JS's.</summary>
+    internal static readonly bool LinesAtCentreDefault = Environment.GetEnvironmentVariable("VLGLOBE_LINE_CENTRE") == "1";
 
     /// <summary>Why nothing is drawn: the shader failed to compile, say. Empty while all is well.</summary>
     public string Error { get; private set; } = "";
@@ -454,6 +459,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         Set(parameters, "GvProjection", projection);
         Set(parameters, "GvRadius", frame.Radius);
         Set(parameters, "GvPixel", pixel);
+        Set(parameters, "GvLineCentre", frame.LinesAtCentre ? frame.CameraToCenter : 0f);
         Set(parameters, "GvLift", lift);
         Set(parameters, "GvLinearize", linearize ? 1f : 0f);
         Set(parameters, "GvFlat", flat ? 1f : 0f);
