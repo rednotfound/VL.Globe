@@ -45,19 +45,74 @@ internal sealed class AttributionLayer : ILayer
         using var paint = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 191), TextSize = TextSize * scaling, Typeface = SKTypeface.Default };
         // too wide for the view: its start kept, the rest cut to an ellipsis
         float maxWidth = Math.Max(0, viewport.Width - 2 * PadX * scaling);
-        float width = paint.MeasureText(text);
+        float width = Width(paint, text);
         if (width > maxWidth && maxWidth > 0)
         {
-            int keep = (int)paint.BreakText(text, Math.Max(0, maxWidth - paint.MeasureText("…")));
-            text = text[..Math.Clamp(keep, 0, text.Length)].TrimEnd() + "…";
-            width = paint.MeasureText(text);
+            var ellipsis = Width(paint, "…");
+            int keep = text.Length;
+            while (keep > 0 && Width(paint, text[..keep]) + ellipsis > maxWidth)
+                keep -= keep > 1 && char.IsLowSurrogate(text[keep - 1]) ? 2 : 1;
+            text = text[..keep].TrimEnd() + "…";
+            width = Width(paint, text);
         }
         var metrics = paint.FontMetrics;
         float height = metrics.Descent - metrics.Ascent + 2 * PadY * scaling;
         var box = new SKRect(viewport.Right - width - 2 * PadX * scaling, viewport.Bottom - height, viewport.Right, viewport.Bottom);
         using (var back = new SKPaint { Color = new SKColor(255, 255, 255, 128) }) canvas.DrawRect(box, back);
-        canvas.DrawText(text, box.Left + PadX * scaling, box.Bottom - PadY * scaling - metrics.Descent, paint);
+        float x = box.Left + PadX * scaling, y = box.Bottom - PadY * scaling - metrics.Descent;
+        foreach (var (run, face) in Runs(text))
+        {
+            paint.Typeface = face;
+            canvas.DrawText(run, x, y, paint);
+            x += paint.MeasureText(run);
+        }
+        paint.Typeface = SKTypeface.Default;
         return box;
+    }
+
+    // 2026-12-21: GSI's credit, 国土地理院, drew as boxes - SKTypeface.Default has no CJK glyphs and SKPaint.DrawText does
+    // not fall back. The text is cut into runs, each in the default face where it has the glyph, else in the face the
+    // system offers for that character (SKFontManager.MatchCharacter), as a browser falls back for MapLibre's control.
+    /// <summary>The text cut into runs of one typeface each: the default where it has the glyphs, else the system's match.</summary>
+    internal static List<(string Run, SKTypeface Face)> Runs(string text)
+    {
+        var runs = new List<(string, SKTypeface)>();
+        var start = 0;
+        SKTypeface? current = null;
+        for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1)
+        {
+            int c = char.ConvertToUtf32(text, i);
+            var face = SKTypeface.Default.ContainsGlyph(c) || char.IsWhiteSpace(text, i) ? SKTypeface.Default : FaceFor(c);
+            if (current is not null && face != current)
+            {
+                runs.Add((text[start..i], current));
+                start = i;
+            }
+            current = face;
+        }
+        if (current is not null) runs.Add((text[start..], current));
+        return runs;
+    }
+
+    static readonly Dictionary<int, SKTypeface> Faces = new();
+
+    static SKTypeface FaceFor(int c)
+    {
+        lock (Faces)
+        {
+            if (!Faces.TryGetValue(c, out var face))
+                Faces[c] = face = SKFontManager.Default.MatchCharacter(c) ?? SKTypeface.Default;
+            return face;
+        }
+    }
+
+    static float Width(SKPaint paint, string text)
+    {
+        var keep = paint.Typeface;
+        float w = 0;
+        foreach (var (run, face) in Runs(text)) { paint.Typeface = face; w += paint.MeasureText(run); }
+        paint.Typeface = keep;
+        return w;
     }
 
     /// <summary>Every credit once, in the layers' order, as MapLibre joins its sources': " | ".</summary>

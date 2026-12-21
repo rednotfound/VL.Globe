@@ -18,7 +18,7 @@
       </p:NodeReference>
       <Patch Id="SbqLDe3EuzatSdDKSC9Vc1">
         <Canvas Id="Isy5pzY7XgZJorQkI9xxzj" CanvasType="Group">
-          <Pad Id="AUwrRY77DiJIT8tCYFKf7J" Comment="Enabled" Bounds="180,165,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="AUwrRY77DiJIT8tCYFKf7J" Comment="Enabled" Bounds="442,141,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -35,7 +35,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="JADn8uKTg7aEsfUwN6awZu" Bounds="60,90,700,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on: Mount Fuji from the heights of Japan's survey (GSI), 10 m. Any XYZ server of elevation images works: say how its colours encode metres.">
+          <Pad Id="JADn8uKTg7aEsfUwN6awZu" Bounds="60,90,700,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on: Mount Fuji from the heights of Japan's survey (GSI), 10 m. Any XYZ server of elevation images works: say how its colours encode metres. Hillshade over OpenStreetMap shades the relief from the same heights.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -44,7 +44,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="60,210,100,19" Id="HzcBfVXAOYVc9mUS7rn31B">
+          <Node Bounds="67,260,100,19" Id="HzcBfVXAOYVc9mUS7rn31B">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="OpenStreetMap" />
@@ -53,20 +53,25 @@
               </CategoryReference>
             </p:NodeReference>
             <Pin Id="RfeVl2yNprnccYmCuWO12K" Name="Output" Kind="OutputPin" />
+            <Pin Id="MM3rmbU9lC8PoUTiocXNui" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="UyJUN2omV1TmKkwyvXCRaH" Name="Opacity" Kind="InputPin" />
+            <Pin Id="DPZWEG39RybOFVqoYhgWIS" Name="Name" Kind="InputPin" />
+            <Pin Id="K0oWOjK7BFhNLSVh5zBmuA" Name="Cache" Kind="InputPin" />
             <Pin Id="EdtZYhchsUdj8Z2rMhlCDO" Name="Enabled" Kind="InputPin" />
+            <Pin Id="Lxmqd6yxUeZOVpuPTYc7W3" Name="Success" Kind="OutputPin" />
+            <Pin Id="J13ewMjkzs9N22J55T1ehr" Name="Error Message" Kind="OutputPin" />
           </Node>
           <Pad Id="RWVKqO7XPXwNKVf8xXysi9" Comment="Url" Bounds="300,200,330,15" ShowValueBox="true" isIOBox="true" Value="https://cyberjapandata.gsi.go.jp/xyz/dem_png/{z}/{x}/{y}.png">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="MB9VRj5v1N7ftDfMB4PTG2" Comment="Encoding" Bounds="300,225,80,15" ShowValueBox="true" isIOBox="true" Value="Gsi">
+          <Pad Id="MB9VRj5v1N7ftDfMB4PTG2" Comment="Encoding" Bounds="325,230,80,15" ShowValueBox="true" isIOBox="true" Value="Gsi">
             <p:TypeAnnotation LastCategoryFullName="Globe" LastDependency="VL.Globe.dll">
               <Choice Kind="TypeFlag" Name="TerrainEncoding" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="RRoaSLbPohrSWE2Z16K0Yb" Comment="Attribution" Bounds="300,250,160,15" ShowValueBox="true" isIOBox="true" Value="国土地理院">
+          <Pad Id="RRoaSLbPohrSWE2Z16K0Yb" Comment="Attribution" Bounds="349,250,160,15" ShowValueBox="true" isIOBox="true" Value="国土地理院">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -81,16 +86,20 @@
               <PinReference Kind="InputPin" Name="Max Zoom" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="Q1y9DdmUBouL1GFSuC4lsT" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="Fnhq7wHcZSUu1AJfgzRcFe" Name="Url" Kind="InputPin" />
             <Pin Id="E9kJ1lNxs8IUIoB347S7aP" Name="Encoding" Kind="InputPin" />
             <Pin Id="FLRQ6jgwJ2PwUowiT1xeDG" Name="Attribution" Kind="InputPin" />
+            <Pin Id="SkbhMedw6NqMGFxLU1I9N3" Name="Tile Size" Kind="InputPin" IsHidden="true" />
             <Pin Id="IzE52HVl7F6U3mXB7bpvYN" Name="Max Zoom" Kind="InputPin" DefaultValue="14" />
             <Pin Id="VfNs6RTk28pFWe3uG368Va" Name="Exaggeration" Kind="InputPin" />
             <Pin Id="BsS3uh9QUrMBagji7gOGZ3" Name="Cache" Kind="InputPin" />
             <Pin Id="G6dANgXZlQ8Gkmlm8BjzdW" Name="Enabled" Kind="InputPin" />
             <Pin Id="Hv4Qg9FsQvhScWvSJ1Owyo" Name="Output" Kind="OutputPin" />
+            <Pin Id="RgVxVBuZ1C5OygHgXPTkfy" Name="Success" Kind="OutputPin" />
+            <Pin Id="QZJlQvcsOAMMSz3afyVipz" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="R2Tae4OzC1lpoAONBGnq7G" Bounds="460,291,330,20" ShowValueBox="true" isIOBox="true" Value="&lt; Max Zoom: the finest zoom the server has (GSI dem_png: 14)">
+          <Pad Id="R2Tae4OzC1lpoAONBGnq7G" Bounds="451,296,387,23" ShowValueBox="true" isIOBox="true" Value="&lt; Max Zoom: the finest zoom the server has (GSI dem_png: 14)">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -99,7 +108,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="200,360,225,19" Id="LFqtS1nsCYuIMS5glcN2ou">
+          <Node Bounds="229,460,225,19" Id="LFqtS1nsCYuIMS5glcN2ou">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
@@ -121,7 +130,7 @@
             <Pin Id="Co1y2i5fQgP6rKL66gK56A" Name="Enabled" Kind="InputPin" />
             <Pin Id="EmIK9PJPdlPBcYU0UCxak2" Name="View" Kind="OutputPin" />
           </Node>
-          <Node Bounds="200,330,80,19" Id="CUN7u9JXiy9HzlASe0YeZu">
+          <Node Bounds="229,430,80,19" Id="CUN7u9JXiy9HzlASe0YeZu">
             <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Coordinate" />
@@ -140,7 +149,7 @@
             </Pin>
             <Pin Id="PxVAtWR1dNXhuwJY5k8isV" Name="Result" Kind="OutputPin" />
           </Node>
-          <Node Bounds="60,410,260,19" Id="GBl0rehJnjFGhtNlg8bD5B">
+          <Node Bounds="59,500,260,19" Id="GBl0rehJnjFGhtNlg8bD5B">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeWindow" />
@@ -150,17 +159,54 @@
             <Pin Id="ROFTYfQg7LfbExOZb728D7" Name="Bound to Document" Kind="InputPin" DefaultValue="True" />
             <Pin Id="INP3qvT9aDlvWQxRvXH2C0" Name="Input" Kind="InputPin" />
             <Pin Id="F1upquRwDy1T5Q0gLK0wgR" Name="Terrain" Kind="InputPin" />
+            <Pin Id="J4JXgwDWvOinhAdhGGxBMY" Name="Scene" Kind="InputPin" />
+            <Pin Id="RFuS7GpNHrjqk69va1ohhC" Name="Environment" Kind="InputPin" />
             <Pin Id="EQklhdzFyyLtYFkmVnULrx" Name="Camera" Kind="InputPin" />
             <Pin Id="AKabgTKupZLiLiAxeEFyrX" Name="Title" Kind="InputPin" DefaultValue="Use another terrain server" />
             <Pin Id="NJMd6NcA2uxOYL7GiPdSGx" Name="Background" Kind="InputPin" />
-            <Pin Id="J4JXgwDWvOinhAdhGGxBMY" Name="Scene" Kind="InputPin" />
-            <Pin Id="RFuS7GpNHrjqk69va1ohhC" Name="Environment" Kind="InputPin" />
             <Pin Id="AdS6lr3HL6MsGhLOCRh6gn" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="O59fj4KfEDotYSMS6GnG5B" Name="View" Kind="OutputPin" />
             <Pin Id="V7j8LGRsG1TPaRO5lxspCw" Name="Cursor" Kind="OutputPin" />
             <Pin Id="UmVM3SPLKAkig2fbVKXkp6" Name="Attribution" Kind="OutputPin" />
             <Pin Id="JntjdZdSy7FKTXlMA54HXi" Name="Success" Kind="OutputPin" />
             <Pin Id="VMhzdO6GzPD45RfqSmgWiq" Name="Error Message" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="143,340,165,19" Id="PwRixyt1cwRO4crDMEFvbH">
+            <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="Hillshade" />
+            </p:NodeReference>
+            <Pin Id="OeYFmyqC3p0MXybMWisoyx" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="GpfYvj8SjEwLIZ4slETlmn" Name="Terrain" Kind="InputPin" />
+            <Pin Id="KdtkdislmEmMpKRePnZKML" Name="Intensity" Kind="InputPin" />
+            <Pin Id="Cay7RkUbMi7N5yMMvbcy3b" Name="Direction" Kind="InputPin" />
+            <Pin Id="T3fwZLSvwlLPHfl50yrEKP" Name="Method" Kind="InputPin" />
+            <Pin Id="D8liRxHpOgJN8rRgntjmJi" Name="Blend Mode" Kind="InputPin" />
+            <Pin Id="Phk9avcIrcyLhZCYaJZpo8" Name="Slot" Kind="InputPin" />
+            <Pin Id="ABlALagjsE1Mwr6fEd4Sij" Name="Altitude" Kind="InputPin" IsHidden="true" />
+            <Pin Id="GqrtKWuMfMfLUmN4TEgKLj" Name="Anchor" Kind="InputPin" IsHidden="true" />
+            <Pin Id="SreTz3nTChIQO6HOQ6MYQA" Name="Shadow Color" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Nv34T8GN6lvLbE07lfietY" Name="Highlight Color" Kind="InputPin" IsHidden="true" />
+            <Pin Id="GktSGPOwLhdLnalqtbh2Kx" Name="Accent Color" Kind="InputPin" IsHidden="true" />
+            <Pin Id="F0IjyrrWNe0O2ofsRbpTqD" Name="Opacity" Kind="InputPin" />
+            <Pin Id="BfTRp8ZNrZiL9e2tX2RBL7" Name="Name" Kind="InputPin" />
+            <Pin Id="PuF0VmTtFQRORrJqM2DXU3" Name="Enabled" Kind="InputPin" DefaultValue="True" />
+            <Pin Id="NyF9zb3KCuVLNCXshBesSu" Name="Output" Kind="OutputPin" />
+            <Pin Id="MZpMVjgBMBINK8FeqDe0tq" Name="Success" Kind="OutputPin" />
+            <Pin Id="B7eqdXg7h63MThXFhUnwo5" Name="Error Message" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="73,380,145,19" Id="GG4KPkbwpdsOGaDvclLgbY">
+            <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="Group" />
+              <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+            </p:NodeReference>
+            <Pin Id="AKV8Crx4WvgOLi81epjOLm" Name="Input" Kind="InputPin" />
+            <Pin Id="Tkkxiuqfx0JNFda9XvDb0X" Name="Input 2" Kind="InputPin" />
+            <Pin Id="GIGdUz1q8ZuMdW39I9Faq1" Name="Output" Kind="OutputPin" />
+            <Pin Id="AftCfDgfoqRPmN8Mr8Lcrx" Name="Enabled" Kind="InputPin" />
           </Node>
         </Canvas>
         <Patch Id="OVtc1ub9CygTL6aYBYUyBJ" Name="Create" />
@@ -171,13 +217,16 @@
         </ProcessDefinition>
         <Link Id="RgnbqwETSHCu2Ih0aTPIEC" Ids="AUwrRY77DiJIT8tCYFKf7J,EdtZYhchsUdj8Z2rMhlCDO" />
         <Link Id="Rv6HxbFS8ods9UwJ38yr0V" Ids="AUwrRY77DiJIT8tCYFKf7J,G6dANgXZlQ8Gkmlm8BjzdW" />
-        <Link Id="Tv7gyBao6j4Vg3FDqYN0Dl" Ids="RfeVl2yNprnccYmCuWO12K,INP3qvT9aDlvWQxRvXH2C0" />
         <Link Id="BrOocnivT0XKADSjNmaICQ" Ids="RWVKqO7XPXwNKVf8xXysi9,Fnhq7wHcZSUu1AJfgzRcFe" />
         <Link Id="JwiVJcPWtxi2mu0azaCvAr" Ids="MB9VRj5v1N7ftDfMB4PTG2,E9kJ1lNxs8IUIoB347S7aP" />
         <Link Id="OkLz59ssqbdoTAt3mMpYwB" Ids="RRoaSLbPohrSWE2Z16K0Yb,FLRQ6jgwJ2PwUowiT1xeDG" />
         <Link Id="DTdNpxKelQT8enGTY5ArNB" Ids="Hv4Qg9FsQvhScWvSJ1Owyo,F1upquRwDy1T5Q0gLK0wgR" />
         <Link Id="RrXZub5ghp9yochBqiCS1d" Ids="KphxcERTNfiNwQrDBxveAO,EQklhdzFyyLtYFkmVnULrx" />
         <Link Id="SMIejSdQ5Rv4YxIHXO4uKw" Ids="PxVAtWR1dNXhuwJY5k8isV,V2d3TifJxOTRJ1QzD4Sz5Y" />
+        <Link Id="Qyo3ozX4AB6MF9Pc0UncdL" Ids="Hv4Qg9FsQvhScWvSJ1Owyo,GpfYvj8SjEwLIZ4slETlmn" />
+        <Link Id="TMT1zRSVs5uLtK2ovNxyYa" Ids="RfeVl2yNprnccYmCuWO12K,AKV8Crx4WvgOLi81epjOLm" />
+        <Link Id="J6Pzgsq42CMOayOeqIVMdI" Ids="GIGdUz1q8ZuMdW39I9Faq1,INP3qvT9aDlvWQxRvXH2C0" />
+        <Link Id="TZ4wDCzEJnaNfLNDmdkOzO" Ids="NyF9zb3KCuVLNCXshBesSu,Tkkxiuqfx0JNFda9XvDb0X" />
       </Patch>
     </Node>
   </Patch>

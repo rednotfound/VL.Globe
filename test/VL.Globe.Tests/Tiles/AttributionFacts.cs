@@ -53,6 +53,21 @@ public class AttributionFacts
         Assert.Equal(300, box.Right);
     }
 
+    // 2026-12-21: GSI's 国土地理院 drew as boxes in vvvv (the help at Mount Fuji); every glyph now comes from a face that has it
+    [Fact]
+    public void ACreditInJapaneseOrChineseIsDrawnInAFaceThatHasItsGlyphs()
+    {
+        var text = "© OpenStreetMap contributors | 国土地理院 | 高德";
+        var runs = AttributionLayer.Runs(text);
+        Assert.Equal(text, string.Concat(runs.Select(r => r.Run)));
+        foreach (var (run, face) in runs)
+            foreach (var rune in run.EnumerateRunes())
+                Assert.True(face.ContainsGlyph(rune.Value), $"'{rune}' in {face.FamilyName}");
+        Assert.Contains(runs, r => r.Face != SKTypeface.Default);   // the CJK went to another face
+        var (box, _) = Drawn(text);
+        Assert.InRange(box.Width, 150, 400);
+    }
+
     [Fact]
     public void AStylesGeoJsonSourceGivesItsCreditToo()
     {
