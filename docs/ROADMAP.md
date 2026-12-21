@@ -884,7 +884,7 @@ the CPU Skia one, not GL JS's GPU drape), and the plan: E0 the probe's eye on th
 ground mesh, E2 a GPU drape, E3 buildings; each tested on its own (heights read back from the GPU), then a decision
 with the user, then the refactor. The Peak Tram's black band (the user's view) was a hole from the 404 bug, closed by
 E0 (REVIEW-TERRAIN section 7); E1 measured, set aside (section 6); E3's first measures (section 8): a building's foot
-10 m into the ground, as MapLibre's basement (was 2 m) - the user's go 2026-12-20; D5 and D7 not measured.
+10 m into the ground, as MapLibre's basement (was 2 m) - the user's go 2026-12-20; D5 and D7 not measured. Seen by the user in vvvv 2026-12-21: the band is gone.
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

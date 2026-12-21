@@ -156,6 +156,8 @@ wrong, and the band is closed by E0. What is left is a moment: until a 404 has c
 level a round trip, as MapLibre's `_updateRetainedTiles`), near tiles stand on a coarser loaded ancestor, and the step
 can show briefly. Unmeasured; NOTES 2026-12-20.
 
+**Seen by the user in vvvv 2026-12-21** (`Example Hong Kong in 3D`, built from 75da4ca: the 404 fix and the 10 m foot): "黑带好像没有了" - the band is gone.
+
 ## 8. E3, first measures: the foot of a wall, the tile edge, the stripes (2026-12-20)
 
 **The foot (D3).** A switch on the branch (`VLGLOBE_BASEMENT`, the metres a base-0 building's foot goes into the
@@ -194,4 +196,5 @@ depth pass's bias at 0 or 20x none visibly. (A first guess, the far fade `GvFade
 Not measured yet: D5 (the centroid in two bytes, +-0.124 tile) and D7 (a podium and its tower on two centroids).
 
 **Decided 2026-12-20 (the user: "好的，请继续" to the proposal):** the foot 10 m deep as a constant (GlobeVector.sdsl),
-the switch removed; E2 not now; D5 and D7 measured only if the user sees them.
+the switch removed; E2 not now; D5 and D7 measured only if the user sees them. The user looked in vvvv on 2026-12-21 (the band gone,
+section 7).
