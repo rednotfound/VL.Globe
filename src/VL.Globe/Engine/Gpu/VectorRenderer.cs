@@ -332,7 +332,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     Lift, linearize: true, flat: false,
                     _shadowEffect.Effect is null ? null : _shadowEffect, _shadowEffectMS.Effect is null ? null : _shadowEffectMS);
             // after the draw, which reads the effect's parameter names
-            LightInfo = (!sceneLight ? "the default light (DirectionalLight's defaults) - " : $"the Environment's light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
+            LightInfo = (!sceneLight ? "the default light (DirectionalLight's defaults, no Globe) - " : $"the light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
                 + (_keys.Count == 0 ? "" : _keys.ContainsKey("GlobeVector.GvLight") ? "; GvLight in the effect" : "; GvLight NOT in the compiled effect");
             // last, over the tiles, the vector layers and the labels (ROADMAP 4f step 2)
             // by the eye's own height, in double: CameraToCenter comes from the tile selection, which does

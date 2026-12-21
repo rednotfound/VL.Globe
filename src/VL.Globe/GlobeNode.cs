@@ -168,7 +168,7 @@ public sealed partial class GlobeNode : IDisposable
 
     /// <param name="input">What to draw on the surface: a layer from OpenStreetMap, XyzTiles, VectorTiles, FeatureLayer or Geometry, or several from Group.</param>
     /// <param name="terrain">The heights the surface is raised by, from Terrain. Unconnected: a smooth sphere.</param>
-    /// <param name="environment">The light, from SunLight or DirectionalLight: the buildings and the scene's models are lit by it. Unconnected: DirectionalLight's defaults.</param>
+    /// <param name="environment">The light, from SunLight or DirectionalLight: the buildings and the scene's models are lit by it. Unconnected or off: a DirectionalLight at its defaults.</param>
     /// <param name="camera">The camera entity the scene is rendered with.</param>
     /// <param name="radius">The globe's radius in scene units.</param>
     /// <param name="background">The globe's colour under its layers, also while off. Transparent (unconnected): no globe, the layers alone - GlobeWindow gives a dark blue.</param>

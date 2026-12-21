@@ -47,7 +47,14 @@ GlobeWindow's inputs, in vvvv's order: what is drawn, then where from, then the 
   `tools\migrations\environment-pin.py`: Scene shown, Environment added, the four lights moved from Scene to Environment.
 - **A light is its own type, `GlobeLight`**, and fits Environment only (section 2a). Inside GlobeWindow, Environment goes
   to the Globe node's own `Environment` pin.
-- With nothing in Environment the buildings have `DirectionalLight` at its defaults (DESIGN-LIGHT.md, choice A).
+- **With nothing in Environment, or its light switched off, the globe hangs a `DirectionalLight` of its own at its
+  defaults** (the user, the same day: "不接灯的时候，不就是用我们的默认那个灯吗"). The buildings and the models in Scene
+  are lit as by that node unconnected: one rule for both. Before, only the buildings had a default; a model in Scene
+  stood in no light. Seen in vvvv with a sphere in Stride's own lit material: centre 238 grey with no light wired, 20
+  with a near-black DirectionalLight in Environment. A user's own vvvv light in Scene adds to the default; to light
+  only by it, wire a GlobeLight into Environment.
+- **Raster tiles and the hillshade are not lit by it, as in MapLibre**: in GL JS's shaders only fill-extrusion reads the
+  style's light (`u_lightpos`), and the hillshade has its own `hillshade-illumination-*`, VL.Globe's Hillshade pins.
 - Without GlobeWindow (Globe, GlobeCamera and SceneWindow wired by hand, `HowTo Build your own globe scene`), the light
   goes into the Globe node's `Environment`, models into the user's own RootScene.
 

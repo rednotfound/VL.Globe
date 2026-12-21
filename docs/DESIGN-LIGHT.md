@@ -184,4 +184,5 @@ So the design of 2026-11-24 above was built, with one change:
 **Since 2026-12-21 a light is a `GlobeLight` for the `Environment` of Globe / GlobeWindow** (docs/DESIGN-NODES-3.md,
 2a): the environment apart from the content, kept apart by type. Globe hangs the Stride light entity under its root, so
 the models in `Scene` are lit by it. The buildings are lit by that light alone: the "first directional light in the
-scene" of section A (2026-11-24) is no longer searched for.
+scene" of section A (2026-11-24) is no longer searched for. With none connected (or it switched off) Globe hangs a
+DirectionalLight of its own at its defaults, so the models in Scene are lit too (DESIGN-NODES-3.md, 2).
