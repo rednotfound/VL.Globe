@@ -60,6 +60,14 @@ internal sealed class RecentError
 
     internal void Report(string text) { _text = text; System.Threading.Interlocked.Exchange(ref _at, Environment.TickCount64); }
 
+    // 2026-12-21: a tile the server does not have (404) is an answer, not a failure - Mapterhorn's fine levels stop where
+    // its sources do, and the ask moves one level up. BruTile's HttpTileSource throws it (HttpClient.GetByteArrayAsync);
+    // reported, it turned Mapterhorn yellow for ten seconds at every start (the user, Hong Kong). VectorTileService
+    // already took a 404 as an empty tile.
+    /// <summary>True when the task failed only because the server has no such tile (404 or 204).</summary>
+    internal static bool IsMissingTile(AggregateException? x)
+        => x?.InnerException is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.NoContent };
+
     /// <summary>The failure of the last 10 seconds; empty when none. A source that recovers clears by itself.</summary>
     internal string Recent
     {
