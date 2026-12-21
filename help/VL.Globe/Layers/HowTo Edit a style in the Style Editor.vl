@@ -27,7 +27,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="VqzEk8up4OU9E5in3cuav9" Bounds="60,90,640,86" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on and give Path a new .json file of your own, outside this folder. Select MapLibreStyle (File) and press Ctrl+Shift+M: the Style Editor shows the file's layers, or offers to make it from the default style. Show, hide, recolour, widen and fade layers there; each change is written to the file and drawn at once. For everything else open the same file in Maputnik (maplibre.org/maputnik), save, press Read.">
+          <Pad Id="VqzEk8up4OU9E5in3cuav9" Bounds="60,90,640,86" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on and press Open Editor: the Style Editor window lists the style&apos;s layers. Show, hide, recolour, widen and fade them there; the map follows at once. With Path empty the changes are not kept - give Path a .json file of your own, outside this folder, and they are written there. For everything else open that file in Maputnik (maplibre.org/maputnik), save, press Read.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -41,6 +41,14 @@
               <Choice Kind="TypeFlag" Name="Path" />
             </p:TypeAnnotation>
           </Pad>
+          <Pad Id="Gh7Ns2Kd5Qw9Lb3Vx8Mt1R" Comment="Open Editor" Bounds="280,225,35,30" ShowValueBox="true" isIOBox="true" Value="False">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
+            </p:ValueBoxSettings>
+          </Pad>
           <Pad Id="O8NstCqoWSV0TURI77UOXz" Comment="Read" Bounds="400,225,35,30" ShowValueBox="true" isIOBox="true" Value="False">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
@@ -49,17 +57,18 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="153,270,140,19" Id="QTboMAPfY4O2eidzNIm70s">
+          <Node Bounds="153,270,265,19" Id="QTboMAPfY4O2eidzNIm70s">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
                 <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
               </CategoryReference>
-              <Choice Kind="ProcessAppFlag" Name="MapLibreStyle (File)" />
+              <Choice Kind="ProcessAppFlag" Name="StyleEditor" />
             </p:NodeReference>
-            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
             <Pin Id="MRyCRSM2C6vq63MxlJhFDD" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="BAtwMLhejQAxuGxtNPcTaH" Name="Path" Kind="InputPin" />
+            <Pin Id="Mf4Tq8Vb2Xn6Rk1Lc9Wp3D" Name="Open Editor" Kind="InputPin" />
             <Pin Id="Lweyd9WBNX9CqT1xmZ7o2I" Name="Read" Kind="InputPin" />
             <Pin Id="Hcfef1j8gRjCudHdfjNbjo" Name="Output" Kind="OutputPin" />
           </Node>
@@ -164,7 +173,8 @@
           <Fragment Id="K6r9vcNKkVmODqIK2ACeph" Patch="ANtApL9Eae3mI33GjTzxqv" Enabled="true" />
           <Fragment Id="Tfj5VPLr4tkL2vDNDJaKN3" Patch="HLNZ6oHTBiW0pIE3nc2bjx" Enabled="true" />
         </ProcessDefinition>
-        <Link Id="JsCQffF1OmAMbjbgm0Z9Ze" Ids="R9AuhjeLlggpYgscAnawEv,BAtwMLhejQAxuGxtNPcTaH" />
+        <Link Id="Pk2Wd6Hs9Mv3Qn7Bt4Xc8L" Ids="Gh7Ns2Kd5Qw9Lb3Vx8Mt1R,Mf4Tq8Vb2Xn6Rk1Lc9Wp3D" />
+    <Link Id="JsCQffF1OmAMbjbgm0Z9Ze" Ids="R9AuhjeLlggpYgscAnawEv,BAtwMLhejQAxuGxtNPcTaH" />
         <Link Id="NaoZcTfFxhLrU3hRcKpQeU" Ids="O8NstCqoWSV0TURI77UOXz,Lweyd9WBNX9CqT1xmZ7o2I" />
         <Link Id="QZlt9XkK6HjX1KWTBMF2Gq" Ids="Hcfef1j8gRjCudHdfjNbjo,IiLAISAKAeZvKj5ge8kHtl" />
         <Link Id="SBGQxQtRdVOCa1vddSVX3Z" Ids="FWiiOEd1rgEJx179e5uAFb,C7jvDeYOKpqD1jPs3JDXro" />

@@ -92,44 +92,89 @@ public sealed class StyleEditorFacts : IDisposable
     }
 
     [Fact]
-    public void A_missing_file_is_made_from_the_default_style()
+    public void A_missing_file_is_the_default_style_until_the_first_change_writes_it()
     {
         var path = Path.Combine(_dir, "new", "mine.json");
         var s = new StyleFileSession(path);
         Assert.False(s.Exists);
-        Assert.NotNull(s.Problem);
-        StyleFileSession.CreateFromDefault(path);
-        s.Reload();
         Assert.Null(s.Problem);
         Assert.Contains(s.Layers, l => l.Id == "water");
         Assert.True(s.Layers.Count > 50);
+        Assert.False(s.ChangedOnDisk());   // nothing written, nothing to read again
+        s.Apply(new StyleEdit("water", StyleEditKind.Visible, StyleEdits.Visibility(false)));
+        Assert.True(s.Exists);
+        Assert.False(s.ChangedOnDisk());
+        Assert.False(s.Layers.First(l => l.Id == "water").Visible);
     }
 
     [Fact]
-    public void The_file_node_reads_again_when_the_window_asks()
+    public void A_file_that_is_no_style_is_a_problem_and_left_alone()
     {
-        File.WriteAllText(File1, Style);
-        using var node = new MapLibreStyleFileNode();
-        var path = new VL.Lib.IO.Path(File1);
-        var a = node.Update(path);
-        Assert.Same(a, node.Update(path));
-        Assert.Equal(Path.GetFullPath(File1), node.FilePath);
+        File.WriteAllText(File1, "not json");
+        var s = new StyleFileSession(File1);
+        Assert.NotNull(s.Problem);
+        Assert.Equal("not json", File.ReadAllText(File1));
+    }
+
+    [Fact]
+    public void The_StyleEditor_draws_the_default_style_until_a_change_is_written_then_reads_it()
+    {
+        var scratch = Path.Combine(_dir, "scratch.json");
+        using var node = new StyleEditorNode(scratch);
+        Assert.Same(MapLibreStyleDefaultNode.Liberty, node.Update());   // no Path, no file: the default, drawn at once
+        Assert.True(node.IsScratch);
+        Assert.Equal(scratch, node.FilePath);
+
+        new StyleFileSession(node.FilePath).Apply(new StyleEdit("water", StyleEditKind.Visible, StyleEdits.Visibility(false)));
         node.RequestRead();
-        var b = node.Update(path);
-        Assert.NotSame(a, b);
-        Assert.Same(b, node.Update(path));
-        Assert.True(node.IsAlive);
-        Assert.Same(node, MapLibreStyleFileNode.Latest);
+        var a = node.Update();
+        Assert.Equal(scratch, a.Source);
+        Assert.Same(a, node.Update());
+        node.RequestRead();
+        Assert.NotSame(a, node.Update());
     }
 
     [Fact]
-    public void The_file_node_knows_a_path_that_does_not_exist_yet()
+    public void A_Path_given_later_keeps_the_scratch_edits_and_an_empty_one_is_no_file()
     {
-        using var node = new MapLibreStyleFileNode();
-        var missing = Path.Combine(_dir, "later.json");
-        Assert.Null(node.Update(new VL.Lib.IO.Path(missing)));
-        Assert.Equal(missing, node.FilePath);
-        Assert.Null(node.Update(new VL.Lib.IO.Path(_dir)) is null ? node.FilePath : "folder");   // a folder is no file
+        var scratch = Path.Combine(_dir, "scratch.json");
+        using var node = new StyleEditorNode(scratch);
+        node.Update();
+        new StyleFileSession(node.FilePath).Apply(new StyleEdit("water", StyleEditKind.Visible, StyleEdits.Visibility(false)));
+
+        var mine = Path.Combine(_dir, "kept", "mine.json");
+        var style = node.Update(new VL.Lib.IO.Path(mine));
+        Assert.False(node.IsScratch);
+        Assert.Equal(mine, style.Source);
+        Assert.Equal(File.ReadAllText(scratch), File.ReadAllText(mine));
+
+        node.Update(new VL.Lib.IO.Path(_dir));   // a folder, as an empty Path IOBox gives
+        Assert.True(node.IsScratch);
+    }
+
+    [Fact]
+    public void Open_Editor_asks_the_window_once_per_press_and_the_window_takes_that_node()
+    {
+        using var other = new StyleEditorNode(Path.Combine(_dir, "other.json"));
+        using var node = new StyleEditorNode(Path.Combine(_dir, "this.json"));
+        int presses = 0;
+        using var _ = StyleEditorNode.Requests.Subscribe(new Counter(() => presses++));
+        other.Update();
+        node.Update(openEditor: true);
+        node.Update(openEditor: true);   // held: one press
+        Assert.Equal(1, presses);
+
+        var window = new StyleEditorWindowNode();
+        window.Update(null, out var title);
+        Assert.Contains("not saved", title);
+        Assert.Null(StyleEditorNode.TakeRequested());   // taken once
+    }
+
+    sealed class Counter(Action onNext) : IObserver<bool>
+    {
+        public void OnNext(bool value) => onNext();
+        public void OnError(Exception error) { }
+        public void OnCompleted() { }
     }
 
     [Theory]
@@ -149,7 +194,7 @@ public sealed class StyleEditorFacts : IDisposable
     public void The_window_draws_a_style_and_its_selected_layer()
     {
         File.WriteAllText(File1, Style);
-        using var node = new MapLibreStyleFileNode();
+        using var node = new StyleEditorNode(Path.Combine(_dir, "unused.json"));
         node.Update(new VL.Lib.IO.Path(File1));
         var window = new StyleEditorWindowNode();
         var layer = window.Update(null, out var title);

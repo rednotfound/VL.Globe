@@ -7,9 +7,9 @@
 
     ************************ Application: the Style Editor window ************************
 
-    An editor extension, the shape of VL.HDE's Template.HDE.vl and of VL.NetTopologySuite's Geometry Editor:
-    a menu entry and shortcut (Command, Ctrl+Shift+M) open one window (WindowFactory + SkiaWindow). Its canvas
-    is StyleEditorWindow (C#), which edits the style file of the MapLibreStyle (File) node selected in the patch.
+    An editor extension, the shape of VL.HDE's Template.HDE.vl: one window (WindowFactory + SkiaWindow), opened
+    by a StyleEditor node's Open Editor (StyleEditorRequests, since 2026-12-21; until then a menu entry and
+    Ctrl+Shift+M). Its canvas is StyleEditorWindow (C#), which edits that StyleEditor's style.
     The Application sits in the root patch, outside the Canvas: inside it, it is never run (2026-11-11).
 
 -->
@@ -20,65 +20,13 @@
         </p:NodeReference>
         <Patch Id="J70kuKvDJwTFr4z0MAzM40">
           <Canvas Id="RH5G1W8Dq19mtUrfiGpeyS" CanvasType="Group">
-            <Node Bounds="269,411,65,19" Id="NPXcY7VrNE9KxT0aly0I7r">
-              <p:NodeReference LastCategoryFullName="HDE" LastDependency="VL.HDE.vl">
+            <Node Bounds="269,411,125,19" Id="Kq3Rv8Ld2Ws5Nm7Tb1Hx4P">
+              <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
                 <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
-                <Choice Kind="ProcessAppFlag" Name="Command" />
+                <Choice Kind="ProcessAppFlag" Name="StyleEditorRequests" />
               </p:NodeReference>
-              <Pin Id="C8CTCK9gL9MYzlIUdqoqN6" Name="Name" Kind="InputPin" />
-              <Pin Id="HbJq1XYMItd66L5EvcCfHt" Name="Visible" Kind="InputPin" />
-              <Pin Id="TcqJxo0k04hnTEzy5Wn5AV" Name="Shortcut" Kind="InputPin" />
-              <Pin Id="Fy5DHzyqHkKp1Lb5EbzqRX" Name="Enabled" Kind="InputPin" />
-              <Pin Id="V6XLRj3dQiovUL0rOU2FMT" Name="On Execute" Kind="OutputPin" />
+              <Pin Id="Ub6Yp2Mc9Qf4Rz8Wk3Jn5T" Name="On Open" Kind="OutputPin" />
             </Node>
-            <Pad Id="Agw4DxWUOmJFBA4utZ5NeC" Comment="Label for menu entry" Bounds="271,227,95,15" ShowValueBox="true" isIOBox="true" Value="Style Editor">
-              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="CoreLibBasics.vl">
-                <Choice Kind="TypeFlag" Name="String" />
-              </p:TypeAnnotation>
-            </Pad>
-            <Pad Id="DymmWFxQ28omIPDrz9y8dM" Comment="Enabled" Bounds="331,391,35,15" ShowValueBox="true" isIOBox="true" Value="True">
-              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-                <Choice Kind="TypeFlag" Name="Boolean" />
-                <FullNameCategoryReference ID="Primitive" />
-              </p:TypeAnnotation>
-              <p:ValueBoxSettings>
-                <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
-              </p:ValueBoxSettings>
-            </Pad>
-            <Pad Id="ROaGgrpGW3JjeNMT0wcxdt" Comment="Visibility of menu entry" Bounds="331,246,35,15" ShowValueBox="true" isIOBox="true" Value="True">
-              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-                <Choice Kind="TypeFlag" Name="Boolean" />
-                <FullNameCategoryReference ID="Primitive" />
-              </p:TypeAnnotation>
-              <p:ValueBoxSettings>
-                <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
-              </p:ValueBoxSettings>
-            </Pad>
-            <Pad Id="BGfhQJ14ThlptHmY74lKrk" Comment="Shortcut" Bounds="331,291,119,15" ShowValueBox="true" isIOBox="true" Value="Control">
-              <p:TypeAnnotation LastCategoryFullName="IO.Keyboard" LastDependency="CoreLibBasics.vl">
-                <Choice Kind="TypeFlag" Name="Keys" />
-              </p:TypeAnnotation>
-            </Pad>
-            <Node Bounds="329,352,25,19" Id="RQfiYkhnMy6ags0xCYX8LU">
-              <p:NodeReference LastCategoryFullName="System.BitsAndBytes" LastDependency="CoreLibBasics.vl">
-                <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
-                <Choice Kind="OperationCallFlag" Name="|" />
-              </p:NodeReference>
-              <Pin Id="DPB7f76GdOJhhQke3ux87s" Name="Input" Kind="InputPin" />
-              <Pin Id="B2GAEEX2WGocqDdHGmI6Lf" Name="Input 2" Kind="InputPin" />
-              <Pin Id="P9KNJ9q0chmSprO9Pwt9gT" Name="Output" Kind="OutputPin" />
-              <Pin Id="MMwMY6BkK2QimZBaHTJrDH" Name="Input 3" Kind="InputPin" />
-            </Node>
-            <Pad Id="NEtbXTtDREs0jYnVlNDqKD" Comment="Shortcut" Bounds="371,311,119,15" ShowValueBox="true" isIOBox="true" Value="Shift">
-              <p:TypeAnnotation LastCategoryFullName="IO.Keyboard" LastDependency="CoreLibBasics.vl">
-                <Choice Kind="TypeFlag" Name="Keys" />
-              </p:TypeAnnotation>
-            </Pad>
-            <Pad Id="KEr6apzK1YzcSbkmziNkYx" Comment="Shortcut" Bounds="351,331,119,15" ShowValueBox="true" isIOBox="true" Value="M">
-              <p:TypeAnnotation LastCategoryFullName="IO.Keyboard" LastDependency="CoreLibBasics.vl">
-                <Choice Kind="TypeFlag" Name="Keys" />
-              </p:TypeAnnotation>
-            </Pad>
             <Pad Id="QRclu0phoQGgp7rxS5KEHQ" Comment="Name" Bounds="326,469,72,15" ShowValueBox="true" isIOBox="true" Value="Style Editor">
               <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="CoreLibBasics.vl">
                 <Choice Kind="TypeFlag" Name="String" />
@@ -179,16 +127,9 @@
             <Fragment Id="Mdujptns4nOglficjrkxe8" Patch="UZTJjTojdBJ94sDmdSD1bS" Enabled="true" />
             <Fragment Id="QkOGeL4pjZxlr7kc0hKX7d" Patch="R2R60Ppx1fgfhBHPYkGZwR" Enabled="true" />
           </ProcessDefinition>
-          <Link Id="S9DRwZKP4xDmqH6i1yOJuL" Ids="Agw4DxWUOmJFBA4utZ5NeC,C8CTCK9gL9MYzlIUdqoqN6" />
-          <Link Id="DRsEBZw99HTnI1bI76BOrq" Ids="DymmWFxQ28omIPDrz9y8dM,Fy5DHzyqHkKp1Lb5EbzqRX" />
-          <Link Id="V0rJhTjA139jTIF38sEeRS" Ids="ROaGgrpGW3JjeNMT0wcxdt,HbJq1XYMItd66L5EvcCfHt" />
-          <Link Id="CJiiKSu6G6Y1RXQc1x29N4" Ids="BGfhQJ14ThlptHmY74lKrk,DPB7f76GdOJhhQke3ux87s" />
-          <Link Id="ECpkhl6IemrJO19LvP0Fy7" Ids="KEr6apzK1YzcSbkmziNkYx,B2GAEEX2WGocqDdHGmI6Lf" />
-          <Link Id="VK3Nis2BBdmWvmWh7HluYS" Ids="P9KNJ9q0chmSprO9Pwt9gT,TcqJxo0k04hnTEzy5Wn5AV" />
-          <Link Id="Liovor2NuW1sZ3dOqnQw2r" Ids="NEtbXTtDREs0jYnVlNDqKD,MMwMY6BkK2QimZBaHTJrDH" />
           <Link Id="TJDG34zr1a1aNop88qA9aF" Ids="VBnTxnUxQU7MRp5vexkLro,JQJNsSG1WuUOKMapPSmkgP" IsHidden="true" />
           <Link Id="I3PTuAKAZqAk3w72fpaKnh" Ids="KhlGMdlwcuBe0Wq19UiD5n,I8U3Gpl8Y391q0m8q1Au4P" IsHidden="true" />
-          <Link Id="E9i8ir0YDP2LEY3UkLmkSK" Ids="V6XLRj3dQiovUL0rOU2FMT,RUnzkoPq77WKGlcuk6EH7p" />
+          <Link Id="E9i8ir0YDP2LEY3UkLmkSK" Ids="Ub6Yp2Mc9Qf4Rz8Wk3Jn5T,RUnzkoPq77WKGlcuk6EH7p" />
           <Link Id="VSJzPpcIp7FXniYOc6lyDy" Ids="JQJNsSG1WuUOKMapPSmkgP,KhlGMdlwcuBe0Wq19UiD5n" />
           <Link Id="LFCMimsLntTrsWZPAulz00" Ids="VjIFfLGrw1TwceIrHsnOCF,Cvhgd6eVJ3ikReTTGo472w" IsHidden="true" />
           <Link Id="FqN1xtNaLqGRXG2WF0TDCB" Ids="Tvb9sgxfzzNT6yWxugnAMt,LvCl0JCisie0xj8txlc94n" IsHidden="true" />

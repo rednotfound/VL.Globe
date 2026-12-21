@@ -20,7 +20,7 @@ For use with vvvv, the visual live-programming environment for .NET: http://vvvv
 * Raster tiles: `OpenStreetMap`, or any XYZ tile service with `XyzTiles`, each with an opacity
 * Vector tiles: `VectorTiles` draws a [MapLibre style](https://maplibre.org/maplibre-style-spec/), read from a URL or a file, or OpenFreeMap's Liberty when none is given: fills, lines, circles, labels that avoid each other and follow roads, icons, and 3D buildings. Drawn on the GPU after MapLibre GL JS and checked against its render tests
 * Your own data: `Geometry` and `FeatureLayer` draw [NetTopologySuite](https://github.com/rednotfound/VL.NetTopologySuite) points, lines and polygons with a `VectorStyle`; `Graticule` draws meridians and parallels
-* Styles changed while the patch runs with `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity`, or edited in the Style Editor window (Ctrl+Shift+M)
+* Styles changed while the patch runs with `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity`, or edited in a window: `StyleEditor` opens one with its layers, and writes the changes to your style file
 * `TileCache` chooses where tiles are kept on disk, for how long, and how much
 
 ![Paris at street level: a MapLibre style's labels and icons, 3D buildings and their shadows](https://raw.githubusercontent.com/rednotfound/VL.Globe/main/docs/images/paris.jpg)

@@ -36,12 +36,12 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="NtB85HBsIRdyabqQsLa7KR" Comment="URL" Bounds="155,211,250,15" ShowValueBox="true" isIOBox="true" Value="https://tiles.openfreemap.org/styles/liberty">
+          <Pad Id="NtB85HBsIRdyabqQsLa7KR" Comment="URL" Bounds="127,208,250,15" ShowValueBox="true" isIOBox="true" Value="https://tiles.openfreemap.org/styles/liberty">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="153,240,140,19" Id="TJSa6q4olxRbIqjdqTACLc">
+          <Node Bounds="125,237,140,19" Id="TJSa6q4olxRbIqjdqTACLc">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
@@ -75,6 +75,7 @@
               <Choice Kind="ProcessAppFlag" Name="MapLibreStyle (File)" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="Vo6Zpq7ZU8OPcpvR1JBJrk" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="BqQIbqkFzqtEKLBuK1N81R" Name="Path" Kind="InputPin" />
             <Pin Id="VhuhecNfNZBPBT1N7QBC0o" Name="Read" Kind="InputPin" />
             <Pin Id="QjdUu6qUN7VcFjgXOzQhIt" Name="Output" Kind="OutputPin" />
@@ -88,7 +89,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="153,303,140,19" Id="BJul0qbH6T2iwJsJ78apPi">
+          <Node Bounds="125,300,140,19" Id="BJul0qbH6T2iwJsJ78apPi">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
@@ -97,16 +98,19 @@
               <Choice Kind="ProcessAppFlag" Name="VectorTiles" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="PmgPLQmh3smNuZ6mIRvFGL" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="Rt4WnVd8kQx2LzEa6pHcYb" Name="URL" Kind="InputPin" />
             <Pin Id="QuTrCUs1nkkev5vof0Wb4m" Name="Style" Kind="InputPin" />
+            <Pin Id="VuvQOf1uDPSLj9JnSvyVXU" Name="Vector Style" Kind="InputPin" />
             <Pin Id="NeWCjiDv66ute8muzXJzsW" Name="Name" Kind="InputPin" />
             <Pin Id="CWx72kLZL5EcReJgUBXoCF" Name="Output" Kind="OutputPin" />
             <Pin Id="Sx8jhJ6j1vB2A7UhLu5Jde" Name="Attribution" Kind="OutputPin" />
             <Pin Id="RtVWAS5UpFo1KR0E9wQP2M" Name="Success" Kind="OutputPin" />
             <Pin Id="RolQ2zwdMUrGvltCTLdXLJ" Name="Error Message" Kind="OutputPin" />
+            <Pin Id="KAiVqYuMZzNMUEeSH2mT58" Name="Cache" Kind="InputPin" />
             <Pin Id="MuCJLUCfL92QRygdEuC3bj" Name="Enabled" Kind="InputPin" />
           </Node>
-          <Pad Id="VQ4dZbH26FFoMfZeAMOusW" Bounds="490,380,260,34" ShowValueBox="true" isIOBox="true" Value="&lt; why nothing is drawn, if nothing is">
+          <Pad Id="VQ4dZbH26FFoMfZeAMOusW" Bounds="500,377,260,34" ShowValueBox="true" isIOBox="true" Value="&lt; why nothing is drawn, if nothing is">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -115,12 +119,12 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="MXNiXOLu0xxrFFQ4QBcOnC" Comment="Attribution" Bounds="223,350,127,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="MXNiXOLu0xxrFFQ4QBcOnC" Comment="Attribution" Bounds="195,347,127,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="T5WT3F9QFyU6Aw2RYNjmZz" Comment="Error Message" Bounds="290,380,143,16" ShowValueBox="true" isIOBox="true">
+          <Pad Id="T5WT3F9QFyU6Aw2RYNjmZz" Comment="Error Message" Bounds="262,377,143,16" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -133,16 +137,17 @@
               <PinReference Kind="InputPin" Name="Bound to Document" />
             </p:NodeReference>
             <Pin Id="ISbwBLntSIhMojb8xDJe3U" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="ImJ9CALmrnzpNj6bSFHcr1" Name="Bounds" Kind="InputPin" DefaultValue="592, 114, 1250, 800" />
+            <Pin Id="ImJ9CALmrnzpNj6bSFHcr1" Name="Bounds" Kind="InputPin" DefaultValue="812, 175, 1250, 800" />
             <Pin Id="TFFtrE1zxyScexNmv8lFFf" Name="Bound to Document" Kind="InputPin" DefaultValue="True" />
             <Pin Id="BtfThqv2ap5ThhPiRVvHoD" Name="Input" Kind="InputPin" />
+            <Pin Id="BBRCOGZXfVgMyHw1vI0IC9" Name="Terrain" Kind="InputPin" />
+            <Pin Id="HKlMaIFwV0GP5rMYuDrO7p" Name="Scene" Kind="InputPin" />
+            <Pin Id="BopNWfSvskaZNG9AXs5x0G" Name="Environment" Kind="InputPin" />
             <Pin Id="IoYZYMtpsCLzwfPbXrsMfK" Name="Camera" Kind="InputPin" />
             <Pin Id="FyT2kEcPVHF04NYX106UUU" Name="Title" Kind="InputPin" DefaultValue="Draw vector tiles" />
             <Pin Id="OljP7W6xNKXQRYHZme3n9u" Name="View" Kind="OutputPin" />
             <Pin Id="KtN3dZRlmqBMDUFtOFNvPk" Name="Cursor" Kind="OutputPin" />
             <Pin Id="D8Bv3RxATb8OsUoQuj4AHf" Name="Background" Kind="InputPin" />
-            <Pin Id="HKlMaIFwV0GP5rMYuDrO7p" Name="Scene" Kind="InputPin" />
-            <Pin Id="BopNWfSvskaZNG9AXs5x0G" Name="Environment" Kind="InputPin" />
             <Pin Id="A4wWnK9CFnSqApz0sQFRxl" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="E0cdzfs776LNgFeVgNFAaO" Name="Attribution" Kind="OutputPin" />
             <Pin Id="ESZczj98lhrilhppwRLPuJ" Name="Success" Kind="OutputPin" />
@@ -189,7 +194,7 @@
             </Pin>
             <Pin Id="KDRYRBEPbuD9oKXZhnS1IP" Name="Result" Kind="OutputPin" />
           </Node>
-          <Pad Id="SZcwfOYdvkPcI0kGqGH6K1" Bounds="440,343,320,20" ShowValueBox="true" isIOBox="true" Value="&lt; show the Attribution wherever the map is shown">
+          <Pad Id="SZcwfOYdvkPcI0kGqGH6K1" Bounds="412,340,320,20" ShowValueBox="true" isIOBox="true" Value="&lt; show the Attribution wherever the map is shown">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -203,8 +208,8 @@
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="IVlz1bt5MXgLzowHEAe4et" Comment="Attribution" Bounds="240,600,35,15" ShowValueBox="true" isIOBox="true" />
-          <Pad Id="ENNIJhr5MEdPsPYBlQ09Mz" Comment="Enabled" Bounds="374,160,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="IVlz1bt5MXgLzowHEAe4et" Comment="Attribution" Bounds="198,591,35,15" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="ENNIJhr5MEdPsPYBlQ09Mz" Comment="Enabled" Bounds="356,157,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>

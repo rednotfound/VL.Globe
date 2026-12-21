@@ -42,6 +42,7 @@
         'VectorStyle'            = 'GlobeStyleNodes\.VectorStyle\('
         'MapLibreStyle (URL)'    = 'new\s+[\w\.]*MapLibreStyleUrlNode\('
         'MapLibreStyle (File)'   = 'new\s+[\w\.]*MapLibreStyleFileNode\('
+'StyleEditor'            = 'new\s+[\w\.]*StyleEditorNode\('
         # Globe.Lights
         'DirectionalLight'       = 'new\s+[\w\.]*DirectionalLightNode\('
         'SunLight'               = 'new\s+[\w\.]*SunLightNode\('

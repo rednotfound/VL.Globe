@@ -10,7 +10,7 @@ occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs a
 
 **Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
 
-**Waiting on the user (2026-12-17):** a look in vvvv at Ctrl+Shift+M (the Style Editor), the help patches
+**Waiting on the user (2026-12-17; the editor a node since 12-21, DESIGN-STYLE-EDITOR step 4):** a look in vvvv at `StyleEditor`, the help patches
 `Layers\HowTo Draw vector tiles`, `HowTo Change the layers of a style`, `HowTo Edit a style in the Style Editor` and the 18
 migrated in node round 2; `main` pushed 12-17 (de77218).
 Next candidates for the style editor (docs/DESIGN-STYLE-EDITOR.md): a node per data-driven feature (one building

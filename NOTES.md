@@ -1337,3 +1337,7 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
 - **Where the light is measured:** over the ground under the EYE, not the view's centre (the two differ by the tilt's
   reach: 1.7 km from 1 km up at 60 degrees, 2.7e-4 rad of the earth's curve) - the renderer and the node's draw-time link
   both know the eye; the offscreen renderer had to be given the same default too, or its probes drew the fixtures' light.
+
+- **2026-12-21, the 0.2.0-alpha gate: an apostrophe in a help file name** (`HowTo Change a style's layers.vl`) broke the INSTALLED patch's compile - vvvvc writes `Exists('..\x.props')` and the quote ends the string. The repo's own compile passed (another path). Only `Test-Install.ps1` saw it; Test-VLPackage now refuses such names.
+- **2026-12-21: a help patch saved in vvvv with the dev package sources loses its NugetDependency `Version`** (VL.CoreLib, VL.Stride, VL.Globe). Normalize-HelpPatches warns 'declares no dependency'; put the versions back by hand.
+- **2026-12-21: the Style Editor as a node** (DESIGN-STYLE-EDITOR step 4). The window rendered once before the node's first Update, with an empty FilePath: `Path.GetFullPath('')` threw (CRIT in the log, the window still drew). FilePath starts as the scratch file.

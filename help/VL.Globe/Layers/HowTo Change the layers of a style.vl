@@ -47,12 +47,12 @@
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
             <Pin Id="UgJpcgCSOp1WIIfRt5zaFf" Name="Output" Kind="OutputPin" />
           </Node>
-          <Pad Id="TLcEmzTxHq7SJqUExFnJdl" Comment="Layer ID" Bounds="195,220,120,15" ShowValueBox="true" isIOBox="true" Value="building*">
+          <Pad Id="TLcEmzTxHq7SJqUExFnJdl" Comment="Layer ID" Bounds="275,220,120,15" ShowValueBox="true" isIOBox="true" Value="building*">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="PrQOeg24X2JWCmeNbaLlb5" Comment="Visible" Bounds="325,220,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="PrQOeg24X2JWCmeNbaLlb5" Comment="Visible" Bounds="475,220,35,35" ShowValueBox="true" isIOBox="true" Value="False">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -69,6 +69,7 @@
               <Choice Kind="ProcessAppFlag" Name="SetLayerVisible" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="E48S0KzzvNNL3jAlSBIi94" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="B2L8NTJz0yrPzlI4lKurUt" Name="Input" Kind="InputPin" />
             <Pin Id="DFBEZ4zstKs4RTNlDp7tgM" Name="Layer ID" Kind="InputPin" />
             <Pin Id="CGslhOs1eS8hfA8qJVPfID" Name="Visible" Kind="InputPin" />
@@ -76,22 +77,22 @@
             <Pin Id="KulAtcHWdJkpYbBLhHMsnT" Name="Success" Kind="OutputPin" />
             <Pin Id="OHombC5FLKP1HhdIh1oux2" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="PvyqloR1StgmYdXrUYxuXT" Comment="Error Message" Bounds="420,295,220,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="PvyqloR1StgmYdXrUYxuXT" Comment="Error Message" Bounds="395,310,57,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="VSpJxpGy5NAokSzo8Glw32" Comment="Layer ID" Bounds="195,315,120,15" ShowValueBox="true" isIOBox="true" Value="water">
+          <Pad Id="VSpJxpGy5NAokSzo8Glw32" Comment="Layer ID" Bounds="275,350,120,15" ShowValueBox="true" isIOBox="true" Value="water">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="QUXzSE47k9xEo4KHo4CXg2" Comment="Color" Bounds="325,315,70,15" ShowValueBox="true" isIOBox="true" Value="0.95, 0.45, 0.35, 1">
+          <Pad Id="QUXzSE47k9xEo4KHo4CXg2" Comment="Color" Bounds="456,350,70,15" ShowValueBox="true" isIOBox="true" Value="0.95, 0.45, 0.35, 1">
             <p:TypeAnnotation LastCategoryFullName="Color" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="RGBA" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="153,345,245,19" Id="HATeHb5vwE6c44UA64jiRN">
+          <Node Bounds="153,380,245,19" Id="HATeHb5vwE6c44UA64jiRN">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
@@ -100,6 +101,7 @@
               <Choice Kind="ProcessAppFlag" Name="SetLayerColor" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="CZWX6pXxnkxO0VHDu8WlvZ" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="KxSW3Q0jY4RdvYOC5zfY8N" Name="Input" Kind="InputPin" />
             <Pin Id="FLQnh9LIbysN0KRE4Z5xLW" Name="Layer ID" Kind="InputPin" />
             <Pin Id="QrydJAQbZA3S65vUSeQEcb" Name="Color" Kind="InputPin" />
@@ -107,22 +109,22 @@
             <Pin Id="PEI7shQBO23GaflZvzOQnH" Name="Success" Kind="OutputPin" />
             <Pin Id="LxEVrG3MqoW4h2OCzFzTK8" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="FPJH88aWS5RA4VKal5wGGj" Comment="Error Message" Bounds="420,375,220,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="FPJH88aWS5RA4VKal5wGGj" Comment="Error Message" Bounds="395,426,57,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="UnJ7dOs6Xl7WoQtOaCnEAX" Comment="Layer ID" Bounds="195,395,120,15" ShowValueBox="true" isIOBox="true" Value="road_trunk_primary">
+          <Pad Id="UnJ7dOs6Xl7WoQtOaCnEAX" Comment="Layer ID" Bounds="275,466,120,15" ShowValueBox="true" isIOBox="true" Value="road_trunk_primary">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="M28EcKqhJ2O8HD2gfknoH9" Comment="Width" Bounds="325,395,70,15" ShowValueBox="true" isIOBox="true" Value="6">
+          <Pad Id="M28EcKqhJ2O8HD2gfknoH9" Comment="Width" Bounds="464,466,70,15" ShowValueBox="true" isIOBox="true" Value="6">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Float32" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="153,425,245,19" Id="MRvdYz0QVcaYg9FgfdON2N">
+          <Node Bounds="153,520,245,19" Id="MRvdYz0QVcaYg9FgfdON2N">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
@@ -131,6 +133,7 @@
               <Choice Kind="ProcessAppFlag" Name="SetLayerWidth" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="Td5TDpkfn2pNjT68JrU8xy" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="D0CFIk29uZSwat5vt2ZV07" Name="Input" Kind="InputPin" />
             <Pin Id="FwxYACsg57ntvNBZasPM6c" Name="Layer ID" Kind="InputPin" />
             <Pin Id="SAg5nhJ5ipKq7apEfOsco4" Name="Width" Kind="InputPin" />
@@ -138,22 +141,22 @@
             <Pin Id="UwlRvnRC2WJdM8oTadW66N" Name="Success" Kind="OutputPin" />
             <Pin Id="UFOO5l81GIOso1XoJ1NYXz" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="NbN88rXV7LiCmFA7QSJElr" Comment="Error Message" Bounds="420,455,220,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="NbN88rXV7LiCmFA7QSJElr" Comment="Error Message" Bounds="395,556,57,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="QYiQCB3y8TDgdbIPefUZv5" Comment="Layer ID" Bounds="195,475,120,15" ShowValueBox="true" isIOBox="true" Value="label_*">
+          <Pad Id="QYiQCB3y8TDgdbIPefUZv5" Comment="Layer ID" Bounds="275,586,120,15" ShowValueBox="true" isIOBox="true" Value="label_*">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="HmmXSUkqIq56Zl9EIVGhlf" Comment="Opacity" Bounds="325,475,70,15" ShowValueBox="true" isIOBox="true" Value="0.4">
+          <Pad Id="HmmXSUkqIq56Zl9EIVGhlf" Comment="Opacity" Bounds="472,581,70,15" ShowValueBox="true" isIOBox="true" Value="0.4">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Float32" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="153,505,245,19" Id="UaHveviicwrPsgYp1uEPG8">
+          <Node Bounds="153,625,245,19" Id="UaHveviicwrPsgYp1uEPG8">
             <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
@@ -162,6 +165,7 @@
               <Choice Kind="ProcessAppFlag" Name="SetLayerOpacity" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="NH1GJKdH98xNjSYIElQBtx" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="PyW2Q9GKSjIJgSvsyAPOvA" Name="Input" Kind="InputPin" />
             <Pin Id="OGCKbNYfebx4BfTCn6Tc2U" Name="Layer ID" Kind="InputPin" />
             <Pin Id="EenW2jHnXw2kIHr9gnhBCw" Name="Opacity" Kind="InputPin" />
@@ -169,12 +173,12 @@
             <Pin Id="VV4NBMdFzPfD42b4SkOQ1T" Name="Success" Kind="OutputPin" />
             <Pin Id="TziHaQqscnc7l9a6hjxFQT" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="KXeV1vU0t2kyqNNhJPv5kd" Comment="Error Message" Bounds="420,535,220,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="KXeV1vU0t2kyqNNhJPv5kd" Comment="Error Message" Bounds="395,670,57,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="HHmhsd6VhGdmmONTYg29UG" Comment="Enabled" Bounds="374,612,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="HHmhsd6VhGdmmONTYg29UG" Comment="Enabled" Bounds="257,705,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -182,7 +186,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="153,665,140,19" Id="GVeLENV1rgu11B2Wi34PUV">
+          <Node Bounds="126,755,140,19" Id="GVeLENV1rgu11B2Wi34PUV">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
@@ -190,16 +194,19 @@
               </CategoryReference>
               <Choice Kind="ProcessAppFlag" Name="VectorTiles" />
             </p:NodeReference>
+            <Pin Id="M5KaddkTlvLOCcNgnjphyi" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="DaZbMeCfEiPOrY9yR5TMBm" Name="URL" Kind="InputPin" />
             <Pin Id="JxbasSBJRnGneDOoWLVrEY" Name="Style" Kind="InputPin" />
+            <Pin Id="FfTvDEtT1OcPvVh31kxaTp" Name="Vector Style" Kind="InputPin" />
             <Pin Id="UBkZLdVxedRAQc1FjZvguc" Name="Name" Kind="InputPin" />
             <Pin Id="Igi2LAERhzVYsEXax6C4Ye" Name="Output" Kind="OutputPin" />
             <Pin Id="QEskgXDN3MCeIsxwFMbx7q" Name="Attribution" Kind="OutputPin" />
             <Pin Id="VZTbUOg9kBBFw9V5dvkxHw" Name="Success" Kind="OutputPin" />
             <Pin Id="V1dE4Gs9Uk7GwGQ5fbr2u5" Name="Error Message" Kind="OutputPin" />
+            <Pin Id="AZabjwkW48MLcfQPByZm8A" Name="Cache" Kind="InputPin" />
             <Pin Id="M8gkBGeDDsszOs6D96MvM4" Name="Enabled" Kind="InputPin" />
           </Node>
-          <Node Bounds="196,705,80,19" Id="LBHK0o8GeGMydWxH5FHPY9">
+          <Node Bounds="238,835,80,19" Id="LBHK0o8GeGMydWxH5FHPY9">
             <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Coordinate" />
@@ -218,7 +225,7 @@
             </Pin>
             <Pin Id="IH1PxNBNAQZoo4M1xM3WyK" Name="Result" Kind="OutputPin" />
           </Node>
-          <Node Bounds="196,735,225,19" Id="Mj9x0Iywl0j7FiNpchhht0">
+          <Node Bounds="238,865,225,19" Id="Mj9x0Iywl0j7FiNpchhht0">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeCamera" />
@@ -240,7 +247,7 @@
             <Pin Id="BFJAwoAdju7VrJYmiHfKRM" Name="Enabled" Kind="InputPin" />
             <Pin Id="JvtGWaMo7tIIwqJDDvvn5t" Name="View" Kind="OutputPin" />
           </Node>
-          <Node Bounds="68,790,260,19" Id="IWSNZtFegqlfSurhr7MYuI">
+          <Node Bounds="68,925,260,19" Id="IWSNZtFegqlfSurhr7MYuI">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobeWindow" />
@@ -251,19 +258,20 @@
             <Pin Id="DxRX0ROjVm5xvjLNh9DDRI" Name="Bounds" Kind="InputPin" DefaultValue="592, 114, 1250, 800" />
             <Pin Id="HRc339GYI4uBzRKKoGhvk1" Name="Bound to Document" Kind="InputPin" DefaultValue="True" />
             <Pin Id="Ae1EaGRkcvNWkzHZkNVDDd" Name="Input" Kind="InputPin" />
+            <Pin Id="Qy8ZlkYPJgdLBZX1JU9EF6" Name="Terrain" Kind="InputPin" />
+            <Pin Id="GuBPj6nQStdyCcwvegMK8J" Name="Scene" Kind="InputPin" />
+            <Pin Id="RkpSV91g2ixmvQXV93J2Op" Name="Environment" Kind="InputPin" />
             <Pin Id="CEt0SpYBirHFmrYdjPKuTT" Name="Camera" Kind="InputPin" />
-            <Pin Id="UjXUAoegRQw5swWTEDA61w" Name="Title" Kind="InputPin" DefaultValue="Change a style&apos;s layers" />
+            <Pin Id="UjXUAoegRQw5swWTEDA61w" Name="Title" Kind="InputPin" DefaultValue="Change a style's layers" />
             <Pin Id="P3UdxfFJXNClB1nfYHqW39" Name="View" Kind="OutputPin" />
             <Pin Id="DeOgwAxz8c7bgBny1ReSZQ" Name="Cursor" Kind="OutputPin" />
             <Pin Id="So2pk6buT0Jsrw5krF5S7Y" Name="Background" Kind="InputPin" />
-            <Pin Id="GuBPj6nQStdyCcwvegMK8J" Name="Scene" Kind="InputPin" />
-            <Pin Id="RkpSV91g2ixmvQXV93J2Op" Name="Environment" Kind="InputPin" />
             <Pin Id="Dm2Z29S6kiGYJkPABNS23w" Name="Enabled" Kind="InputPin" DefaultValue="True" />
             <Pin Id="NiyTVufUwfgpPsmpxML9sv" Name="Attribution" Kind="OutputPin" />
             <Pin Id="JF60CSspTC31MMeEp42W1R" Name="Success" Kind="OutputPin" />
             <Pin Id="FsmMLfusDqH2knGUh4SKsw" Name="Error Message" Kind="OutputPin" />
           </Node>
-          <Pad Id="Qtdu9KNpdVGn17HGC8jFry" Comment="Attribution" Bounds="240,840,35,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="Qtdu9KNpdVGn17HGC8jFry" Comment="Attribution" Bounds="198,985,35,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

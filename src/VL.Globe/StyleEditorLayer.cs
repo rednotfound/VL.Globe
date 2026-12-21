@@ -38,7 +38,7 @@ internal sealed class StyleEditorLayer : ILayer
 
     const float TopBar = 34, FilterRow = 28, RowHeight = 22, StatusHeight = 24;
 
-    MapLibreStyleFileNode? _target;
+    StyleEditorNode? _target;
     StyleFileSession? _session;
     string? _sessionPath;
     long _lastDiskCheck;
@@ -61,7 +61,7 @@ internal sealed class StyleEditorLayer : ILayer
     readonly List<(SKRect Rect, Action Press, string Hint)> _buttons = new();
     SKRect _list, _satVal, _hueBar, _alphaBar, _widthBar, _opacityBar;
 
-    public MapLibreStyleFileNode? Target { get => _target; set => _target = value; }
+    public StyleEditorNode? Target { get => _target; set => _target = value; }
 
     public RectangleF? Bounds => null;
 
@@ -76,15 +76,15 @@ internal sealed class StyleEditorLayer : ILayer
 
     /// <summary>The window's title: the file and the document of the node.</summary>
     public string Title
-        => _target?.FilePath is { } path
-            ? "Style Editor · " + System.IO.Path.GetFileName(path) + (_target.DocumentName is { } doc ? " · " + doc : "")
-            : "Style Editor";
+        => _target is null ? "Style Editor"
+            : "Style Editor · " + (_target.IsScratch ? "not saved" : System.IO.Path.GetFileName(_target.FilePath))
+              + (_target.DocumentName is { } doc ? " · " + doc : "");
 
     // ---- the model --------------------------------------------------------------------------
 
     void Sync()
     {
-        var path = _target is { IsAlive: true } t ? t.FilePath : null;
+        var path = _target is { IsAlive: true, FilePath.Length: > 0 } t ? t.FilePath : null;
         if (path != _sessionPath)
         {
             _sessionPath = path;
@@ -137,11 +137,9 @@ internal sealed class StyleEditorLayer : ILayer
 
         DrawTopBar(canvas);
         string hint;
-        if (_target is null)
-            hint = Empty(canvas, "Select a MapLibreStyle (File) node in a patch.",
-                "To change the default style, give MapLibreStyle (File) the path of a new .json file: it can be made from the default here.");
-        else if (_session is null)
-            hint = Empty(canvas, "The selected MapLibreStyle (File) has no file on Path.", "Give it the path of a style .json, or of a new one.");
+        if (_target is null || _session is null)
+            hint = Empty(canvas, "Press Open Editor on a StyleEditor node.",
+                "Its Output goes to the Style of VectorTiles; the changes made here are drawn at once.");
         else if (_session.Problem is { } problem)
             hint = Missing(canvas, problem);
         else
@@ -150,6 +148,7 @@ internal sealed class StyleEditorLayer : ILayer
             DrawList(canvas);
             DrawDetail(canvas);
             hint = _drag != Drag.None ? "release to write it to the file"
+                : _target.IsScratch ? "not saved: give the StyleEditor a Path to keep this style"
                 : SelectedLayer is null ? "click a layer; type to filter; Ctrl+Z undoes"
                 : "changes are written to the file at once; Maputnik opens the same file for the rest";
         }
@@ -172,7 +171,7 @@ internal sealed class StyleEditorLayer : ILayer
         x = Button(canvas, x, 5 * _s, "Undo", "Ctrl+Z", _session is { CanUndo: true }, Undo, "undo the last change, in the file too");
         x = Button(canvas, x + 4 * _s, 5 * _s, "Redo", "Ctrl+Y", _session is { CanRedo: true }, Redo, "redo the change undone");
         using var title = TextPaint(Dim, 12);
-        var text = _target?.FilePath ?? "";
+        var text = _target is null ? "" : _target.IsScratch ? "not saved - give the StyleEditor a Path to keep it" : _target.FilePath;
         if (_target?.DocumentName is { } doc) text += "   ·   " + doc;
         canvas.DrawText(Ellipsis(text, title, _size.X - x - 20 * _s), x + 14 * _s, TopBar * _s / 2 + 4 * _s, title);
     }
@@ -199,7 +198,7 @@ internal sealed class StyleEditorLayer : ILayer
         using var small = TextPaint(Dim, 12);
         canvas.DrawText(line1, 20 * _s, TopBar * _s + 40 * _s, big);
         canvas.DrawText(Ellipsis(line2, small, _size.X - 40 * _s), 20 * _s, TopBar * _s + 64 * _s, small);
-        return "the window edits the style file of the MapLibreStyle (File) node selected last";
+        return "the window edits the style of the StyleEditor whose Open Editor was pressed";
     }
 
     string Missing(SKCanvas canvas, string problem)
@@ -208,22 +207,8 @@ internal sealed class StyleEditorLayer : ILayer
         using var small = TextPaint(Dim, 12);
         canvas.DrawText(Ellipsis(_session!.Path, big, _size.X - 40 * _s), 20 * _s, TopBar * _s + 40 * _s, big);
         canvas.DrawText(problem, 20 * _s, TopBar * _s + 64 * _s, small);
-        if (!_session.Exists)
-        {
-            var path = _session.Path;
-            Button(canvas, 20 * _s, TopBar * _s + 80 * _s, "Create it from the default style", "", true, () =>
-            {
-                try
-                {
-                    StyleFileSession.CreateFromDefault(path);
-                    _session.Reload();
-                    _target?.RequestRead();
-                    _note = "made from OpenFreeMap's Liberty, the style VectorTiles draws by default";
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _note = e.Message; }
-            }, "writes OpenFreeMap's Liberty (VectorTiles' default) to this path", primary: true);
-        }
-        return "a style file to edit; the default style can be the start";
+        // a file that is there and is no style: never overwritten from here (a missing one starts from the default)
+        return "the file at Path is not a style - fix it, or give Path a new file";
     }
 
     void DrawFilter(SKCanvas canvas)

@@ -43,6 +43,8 @@ internal sealed class StyleFileSession
     JsonObject? _root;
     DateTime _stamp;
 
+    bool _onDisk;   // the style shown is the file's (else the default, not written yet)
+
     public StyleFileSession(string path)
     {
         Path = System.IO.Path.GetFullPath(path);
@@ -73,7 +75,15 @@ internal sealed class StyleFileSession
         Layers = Array.Empty<StyleLayerInfo>();
         try
         {
-            if (!File.Exists(Path)) { Problem = "the file does not exist"; return; }
+            _onDisk = File.Exists(Path);
+            if (!_onDisk)
+            {
+                // 2026-12-21: no file yet is the default style, written with the first change (StyleEditor)
+                _root = JsonNode.Parse(VectorTilesStyles.DefaultStyle())!.AsObject();
+                Problem = null;
+                Describe();
+                return;
+            }
             _stamp = File.GetLastWriteTimeUtc(Path);
             if (JsonNode.Parse(File.ReadAllBytes(Path)) is not JsonObject root) { Problem = "not a style: no JSON object"; return; }
             if (root["layers"] is not JsonArray) { Problem = "not a style: no layers"; return; }
@@ -93,8 +103,8 @@ internal sealed class StyleFileSession
         try
         {
             var exists = File.Exists(Path);
-            if (!exists) return _root is not null;
-            return _root is null || File.GetLastWriteTimeUtc(Path) != _stamp;
+            if (!exists) return _onDisk;   // deleted after it was read or written
+            return !_onDisk || _root is null || File.GetLastWriteTimeUtc(Path) != _stamp;
         }
         catch (IOException) { return false; }
     }
@@ -136,7 +146,10 @@ internal sealed class StyleFileSession
 
     void Write()
     {
+        var dir = System.IO.Path.GetDirectoryName(Path);
+        if (dir is not null) Directory.CreateDirectory(dir);
         WriteAtomically(Path, _root!);
+        _onDisk = true;
         _stamp = File.GetLastWriteTimeUtc(Path);
         Version++;
         Describe();

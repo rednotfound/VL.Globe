@@ -23,8 +23,8 @@
       labels and 3D buildings follow it, the camera turns about the ground you look at, Pick and ScreenToGlobe read
       the ground, GroundHeight gives its height, GlobePositionComponent has a Height Reference. Hillshade shades the
       relief. VectorTiles draws alone with OpenFreeMap's Liberty style when no Style is wired; MapLibreStyle (URL,
-      File, Default), SetLayerVisible, SetLayerColor, SetLayerWidth, SetLayerOpacity, and the Style Editor window
-      (Ctrl+Shift+M) that writes a style file. DirectionalLight, MapLibre's light, beside SunLight. Lines and the
+      File, Default), SetLayerVisible, SetLayerColor, SetLayerWidth, SetLayerOpacity, and StyleEditor, a node whose Open
+      Editor shows its style's layers in a window and writes the changes to a style file. DirectionalLight, MapLibre's light, beside SunLight. Lines and the
       style's zoom as MapLibre GL JS takes them.
       Changes that break links in saved patches: GlobeWindow's pins are Input, Terrain, Scene, Environment, Camera,
       Title, Background, Enabled - lights go into Environment, and SunLight's output is Light (a GlobeLight), no
@@ -60,7 +60,7 @@
   </metadata>
   <files>
     <file src="VL.Globe.vl" target="" />
-    <!-- editor only: the Style Editor window (Ctrl+Shift+M); needs VL.HDE, which every vvvv carries -->
+    <!-- editor only: the Style Editor window, opened by StyleEditor's Open Editor; needs VL.HDE, which every vvvv carries -->
     <file src="VL.Globe.HDE.vl" target="" />
     <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.dll" target="lib\net10.0\" />
     <file src="src\VL.Globe\bin\Release\net10.0\VL.Globe.xml" target="lib\net10.0\" />

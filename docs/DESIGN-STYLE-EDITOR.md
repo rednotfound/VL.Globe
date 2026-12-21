@@ -20,6 +20,7 @@ from a UI. The answer given, and agreed by the user the same day:
 | 1 | Nodes that change a style's layers by id: `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity`, plus `MapLibreStyle (Default)` to start from the built-in style | built 2026-12-17 |
 | 2 | The Style Editor window (Ctrl+Shift+M): the layers of the selected `MapLibreStyle (File)`'s file, with show/hide, colour, width and opacity, written to the file | built 2026-12-17 |
 | 3 | Everything else (expressions, text, icons, filters) stays in Maputnik, then `Read` | exists |
+| 4 | The editor as a node: `StyleEditor` (Path, Open Editor, Read -> Output); Ctrl+Shift+M and the selection of a `MapLibreStyle (File)` removed | built 2026-12-21 |
 
 ## Step 1: the Set... nodes
 
@@ -138,3 +139,35 @@ used):
 
 Tests: `test\VL.Globe.Tests\VectorTiles\StyleEditorFacts.cs`. The window is drawn offscreen there to
 `%TEMP%\vlglobe-style-editor.png`.
+
+## Step 4: the editor is a node (2026-12-21)
+
+The user, at the first look in vvvv: the help patch "Edit a style in the Style Editor" could not be read.
+"如果是一个 style editor，那么我们肯定要有一个 style editor 在这个界面里面，或者说节点名字就叫做 style editor".
+The patch held only `MapLibreStyle (File)` and an empty Path; the window, behind Ctrl+Shift+M, said
+"The selected MapLibreStyle has no file on Path". Three faults, all of step 2's design:
+
+1. **Not findable.** Nothing in a patch named the editor. In vvvv a window is a node in the patch (Skia's
+   Renderer, Stride's SceneWindow); a shortcut that acts on the selection is how the editor's own tools work.
+2. **An error before the first step.** With no file the window had nothing to show.
+3. **The reader was also the editor's target**, a hidden effect on a node whose job is to read.
+
+**What replaced it.** `StyleEditor [Globe.Styles]`: `Path`, `Open Editor`, `Read` -> `Output`, a MapLibreStyle for
+VectorTiles' Style.
+- `Open Editor` (rising edge, a Bang in the help) opens the window on this node. It reaches VL.Globe.HDE.vl through
+  the hidden `StyleEditorRequests` node, an observable that replaces the menu Command; a press made before the
+  extension listens is replayed to it.
+- No file at Path: the default style (Liberty), drawn at once. The window shows its layers too, and the first change
+  writes the file. With no Path (or an empty Path IOBox, which is a folder) the changes go to a scratch file of the
+  node's own under `%TEMP%\VL.Globe\StyleEditor`, and the window says "not saved". When a Path is given and its file
+  does not exist, the scratch file is copied there.
+- A file that is there and is not a style is shown as the problem and never overwritten.
+- `MapLibreStyle (File)` is a plain reader again: no registry, no Read pressed from outside.
+
+**What it costs.** The window still opens only in vvvv's editor, not in an exported program. A WinForms window of
+our own would need the package built for net10.0-windows (VL.Skia's SkiaRenderer is in its windows build only); a
+style is decided while patching, so that was not worth it.
+
+**Checked.** StyleEditorFacts: the default until a change, the scratch file, a Path given later, a folder as Path,
+one request per press, the window taking the requested node. In vvvv: the help with Open Editor pressed on the
+first frame opened the window docked beside the patch, titled "Style Editor · not saved", 99 layers, 0 errors.
