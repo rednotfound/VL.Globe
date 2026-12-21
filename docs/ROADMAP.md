@@ -885,7 +885,10 @@ ground mesh, E2 a GPU drape, E3 buildings; each tested on its own (heights read 
 with the user, then the refactor. The Peak Tram's black band (the user's view) was a hole from the 404 bug, closed by
 E0 (REVIEW-TERRAIN section 7); E1 measured, set aside (section 6); E3's first measures (section 8): a building's foot
 10 m into the ground, as MapLibre's basement (was 2 m) - the user's go 2026-12-20; D5 and D7 not measured. Seen by the user in vvvv 2026-12-21: the band is gone. "No refactor" (section 9) was corrected the same day by an
-independent review (section 10): the drape question is open until a fair E2 at street level on a fine DEM.
+independent review (section 10); E2 then measured it (section 11): at street level on fine DEM B's fills and lines
+are within 2 m of the ground for >= 98.6 % of pixels, the drape costs 0.8-1.7 GB and 7-12 s to set widths after a zoom -
+**the user's decision 2026-12-21: B stays, no drape** (branch `experiment/e2-drape` kept, not merged). Next: D13, lines'
+width in tile units as GL JS (near roads wider).
 
 ### Step 4 — light and options
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the

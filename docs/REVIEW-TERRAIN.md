@@ -298,3 +298,68 @@ slope - inferred from `Frame` in GlobeVector.sdsl, not measured). The question i
 street-level views on a fine DEM, pitched; B, a full drape and a hybrid (fills and background draped, lines kept as
 geometry); 0.5 m bins; sharpness in pitched captures; GPU time and re-render cost while panning; 512 and 1024 px; a
 second reviewer; then the user's look.
+
+## 11. E2, measured: the drape against B at street level - B stays (2026-12-21, the user's decision)
+
+**What was built** (branch `experiment/e2-drape`, 4db20fc + 95ad6b1, not merged): `DrapePass.cs` behind
+`VLGLOBE_DRAPE` (0 off, 1 full: fills and lines draped, 2 hybrid: fills draped, lines kept as geometry). Under terrain
+the ground layers of each shown globe tile are drawn flat (`DrawFrame(flat: true)`) into a texture with mipmaps
+(`VLGLOBE_DRAPE_SIZE`, 512), one per run of draped layers (a stack, as GL JS), laid on the tile's ground grid by the
+raster pass (premultiplied). When a texture is drawn again is MapLibre's `prepareForRender` (render_to_texture.ts,
+main 2026-12): a missing one at once; one whose paint differs kept while the zoom changes, then one a frame
+(`VLGLOBE_DRAPE_BUDGET`, 1). The probe's `VLGLOBE_E2=1` times frames on the GPU by timestamps
+(`GpuFixtureRenderer.LastGpuMs`), standing and moving (25 frames zooming in, 25 panning), and counts the frames until no
+texture is stale. Run as vvvv draws: `VLGLOBE_SRGB=1` (linear blending), MSAA 4.
+
+**Eight views** at street level, pitched 60-72 degrees, eye 100-1750 m: Zurich (twice, z18 and z19.5), San Francisco
+(twice, the low one 100 m up), Nagasaki, Zermatt, Lisbon, the Mid-Levels.
+
+| | B (today) | full 512 | hybrid 512 | full 1024 |
+|---|---|---|---|---|
+| texture memory | 0 | 0.8-1.7 GB | 0.34-0.78 GB | 3.3-6.7 GB |
+| frames after a zoom stops until every width is right | 0 | 417-719 (7-12 s) | 0-23 | as 512 |
+| one frame drawing every texture again (GPU) | - | 56-130 ms | 38-120 ms | 65-140 ms |
+| pixels differing from B (> 12) | - | 1.8-6.4 % | 0.1-1.6 % | as 512 |
+| ground sharpness far / near (mean gradient, B = 1) | 1 | 0.93-0.98 / 0.91-1.02 | 0.96-1.00 / 1.00 | as 512 |
+
+- **1024 px brings nothing**: its sharpness equals 512's to two decimals (a near tile covers no more than 512 px on
+  screen), at four times the memory.
+- **The full drape's cost is the paint at the camera's zoom**: Liberty makes 3 stacks, and every zoom-dependent width
+  makes a texture stale; at MapLibre's one a frame they take 7-12 s to come right, all at once a 56-130 ms frame.
+- **Most of the full drape's difference from B is line width, not place.** B extrudes lines in screen pixels at every
+  depth (DESIGN-GPU-VECTOR.md); GL JS extrudes in tile units, so a near road is wider (`line.vertex.glsl` 80-81,
+  maplibre-gl 6.15: `dist / u_ratio` inside `projectTile`). The drape, drawing in tile units, shows GL JS's widths.
+  A difference of its own, whatever the ground layers are drawn with (D13 below).
+- **GPU time decides nothing.** Offscreen the same still frame measured 7 to 57 ms (30 frames, the GPU idling at
+  210 MHz between them); medians: B 39-56 ms, the drapes 32-48 ms, within that spread. A frame time is read in vvvv.
+- The drape's CPU time while moving (20-50 ms against B's 5-25) is this prototype's (every item mapped to every square
+  on the main thread), not the method's.
+
+**The deciding measure: B's heights from above, 0.5 m bins** (`VLGLOBE_HEIGHTS=2`, section 6's measure, a square of
+500-940 m round each view's centre). Buried and floating together:
+
+| view | eye | fills > 0.5 m | fills > 2 m | lines > 0.5 m | lines > 2 m | > 10 m |
+|---|---|---|---|---|---|---|
+| Zurich z18 | 516 m | 3.4 % | 0.2 % | 4.2 % | 0.5 % | 0 |
+| Zurich z19.5 | 452 m | 3.7 % | 0.2 % | 4.3 % | 0.6 % | 0 |
+| San Francisco z19.5 | 100 m | 3.3 % | 0.4 % | 5.6 % | 0.2 % | 0 |
+| San Francisco z18 | 174 m | 3.7 % | 0.6 % | 6.1 % | 0.1 % | 0 |
+| Nagasaki | 125 m | 0.3 % | 0 | 1.0 % | 0 | 0 |
+| Zermatt | 1746 m | 2.1 % | 0.04 % | 5.5 % | 1.4 % | 0 |
+| Lisbon | 148 m | 0.9 % | 0.2 % | 5.0 % | 0.1 % | 0 |
+| Mid-Levels | 416 m | 7.5 % | 0.3 % | 8.7 % | 0.2 % | 1 px |
+
+The rule agreed before the measure: few pixels off by more than 0.5-2 m -> B stays; fills off -> hybrid; lines off
+-> lines at a height (Mapbox's `line-z-offset`, MapLibre #9414), not a full drape. Fills and lines off by more than
+2 m are at most 0.6 % and 1.4 %; the 0.5-2 m between is covered by the ground pass's 0.75 depth-span pull, which is why
+the hybrid's picture is within 1.6 % of B's. In San Francisco's low view B's roads looked thin and broken beside the
+drape's: lines off by more than 2 m there are 0.2 % - it is the width (D13), not the ground.
+Not checked: the finest DEM zoom under each view tile by tile (Zurich and San Francisco have Mapterhorn's fine data;
+under the Mid-Levels a z14 tile answers 404).
+
+**Decided by the user 2026-12-21: B stays; no drape, full or hybrid.** The branch is kept, not merged: reopen it only
+with a view where B's heights from above (> 2 m) are well above this table. Next: D13, lines' width in tile units as
+GL JS.
+
+**D13 (new): lines keep their screen width at every depth; GL JS's widen towards the eye.** Found by E2. Not forced
+by the host.

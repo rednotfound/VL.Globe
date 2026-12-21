@@ -1295,3 +1295,16 @@ pack, and grep dist for the change** - a look on a stale dist judges the old cod
 
 Also that day: the experiments of the terrain review closed without a refactor. The reasons, what was not tested and
 when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
+
+## 2026-12-21 — E2: offscreen GPU timestamps do not rank two drawings, and a first run can load nothing
+
+- **Offscreen GPU time is not a ranking.** Timestamps round `DrawFrame` (Stride: `GraphicsDevice.Begin/End` round
+  the frame, or `TimestampFrequency` stays 0 and every time is NaN) measured the same still frame at 7 to 57 ms over
+  30 frames; the GPU idles at 210 MHz (P8) between the probe's frames and a frame's time depends on the clock it
+  catches. Wall-clock minus a readback was worse (a "frame" of -0.5 ms). Compare frame times in vvvv only.
+- **A probe that reports 0 items loaded nothing** (San Francisco took 258 s and drew an empty ground): run it again
+  before reading any number of it.
+- **Out-File into a folder that does not exist fails before the script that would create it runs** (the heights run
+  exited at once): create the folder first.
+- **A pixel difference between two drawings is not where they differ in kind**: the full drape differed from B by
+  4-6 %, mostly line width (B screen pixels, GL JS tile units - REVIEW-TERRAIN D13), not the ground. Read the crops.
