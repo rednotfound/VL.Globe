@@ -317,6 +317,24 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
+          <Node Bounds="60,1036,120,19" Id="ScQ4fN7wLk2RtY9pZx3VbM">
+            <p:NodeReference LastCategoryFullName="Globe.Lights" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Lights" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="DirectionalLight" />
+            </p:NodeReference>
+          </Node>
+          <Pad Id="Dk8hTq2WzN5vLx7RcY3mPa" Bounds="305,1029,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A light from a direction, as MapLibre's: turns with the screen or stays over the map.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
           <Pad Id="S4vsxE8KHwHaMCj39XrAGp" Bounds="680,190,430,26" ShowValueBox="true" isIOBox="true" Value="Globe - the camera">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
@@ -581,13 +599,13 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="680,1036,120,19" Id="N3XXt07TIlLsp1XNy1RWKp">
+          <Node Bounds="680,1080,120,19" Id="N3XXt07TIlLsp1XNy1RWKp">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="GlobePositionComponent" />
             </p:NodeReference>
           </Node>
-          <Pad Id="UVM9a3cRGvgRoqvExln01c" Bounds="925,1029,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Stands an entity at a longitude, latitude and height.">
+          <Pad Id="UVM9a3cRGvgRoqvExln01c" Bounds="925,1073,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Stands an entity at a longitude, latitude and height.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -596,13 +614,13 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="680,1080,120,19" Id="KbThjGdUXIJFk7guWabdU1">
+          <Node Bounds="680,1124,120,19" Id="KbThjGdUXIJFk7guWabdU1">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="ToGlobe" />
             </p:NodeReference>
           </Node>
-          <Pad Id="TMssi8kJpYHb6j9rYwuQQa" Bounds="925,1073,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A coordinate (X longitude, Y latitude) and a height to a position on the sphere.">
+          <Pad Id="TMssi8kJpYHb6j9rYwuQQa" Bounds="925,1117,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A coordinate (X longitude, Y latitude) and a height to a position on the sphere.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -611,13 +629,13 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="680,1168,120,19" Id="CW9ZD2Cdc3UuBjJoMClcS9">
+          <Node Bounds="680,1212,120,19" Id="CW9ZD2Cdc3UuBjJoMClcS9">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="FromGlobe" />
             </p:NodeReference>
           </Node>
-          <Pad Id="OWcZ9idJ3h1Zv2xC3q17oF" Bounds="925,1161,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A position on the sphere back to a coordinate and a height.">
+          <Pad Id="OWcZ9idJ3h1Zv2xC3q17oF" Bounds="925,1205,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A position on the sphere back to a coordinate and a height.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -626,7 +644,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="AZ4lnyios3drMIj69L5bkQ" Bounds="60,1060,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Layers - on disk">
+          <Pad Id="AZ4lnyios3drMIj69L5bkQ" Bounds="60,1104,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Layers - on disk">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -635,7 +653,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="60,1104,120,19" Id="CiloBq9Ggt5zwZj98xPHYF">
+          <Node Bounds="60,1148,120,19" Id="CiloBq9Ggt5zwZj98xPHYF">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
@@ -644,7 +662,7 @@
               <Choice Kind="ProcessAppFlag" Name="TileCache" />
             </p:NodeReference>
           </Node>
-          <Pad Id="S6931v0Y99QlsfdvN8wNht" Bounds="305,1097,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Where tile layers keep their tiles, and how much.">
+          <Pad Id="S6931v0Y99QlsfdvN8wNht" Bounds="305,1141,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Where tile layers keep their tiles, and how much.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

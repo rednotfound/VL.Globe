@@ -1329,6 +1329,11 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
 - **Cause:** GL JS's default light is anchored to the VIEWPORT at [1.15, 210, 30]: 210 degrees clockwise from the
   viewport's top, turned with the bearing (`fill_extrusion_program.ts` 82-87) - behind the viewer, to the left. Ours put
   (0.2875, 0.498) on east / north, fixed to the map: ahead and to the right. Liberty sets no `light` (checked).
-- **Fixed:** the light from the view's up projected on the ground (`GvViewUp`); `VLGLOBE_LIGHT_VIEWPORT=0` restores the
-  old. 31 % of Zurich's pixels lighter. Render tests unchanged (329): every fixture where a wall shows is pitched and
+- **Fixed** first in the shader (`GvViewUp`), then - the user, the same day: a light belongs in the patch as a node, not
+  in a shader - as `DirectionalLight [Globe.Lights]` (DESIGN-LIGHT.md, "Built 2026-12-21"); with no light in the scene the
+  CPU gives the buildings that node at its defaults (`VectorRenderer.DefaultLight`). The shader's own viewport branch and
+  the switch are gone. 31 % of Zurich's pixels lighter. Render tests unchanged (329): every fixture where a wall shows is pitched and
   unsupported - again only GL JS's own picture could show it.
+- **Where the light is measured:** over the ground under the EYE, not the view's centre (the two differ by the tilt's
+  reach: 1.7 km from 1 km up at 60 degrees, 2.7e-4 rad of the earth's curve) - the renderer and the node's draw-time link
+  both know the eye; the offscreen renderer had to be given the same default too, or its probes drew the fixtures' light.

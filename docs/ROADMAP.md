@@ -713,6 +713,10 @@ tiles older than 7 days (598.8 -> 429.6 MB), left the 9446 vector tiles (all you
 
 ### 6b. Light — asked by the user 2026-11-24, survey first
 
+**2026-12-21: `DirectionalLight [Globe.Lights]` built** (A's second node: MapLibre's light, anchor Viewport/Map, in
+cycles); without a light the buildings have it at its defaults - which also corrected the default light's side (it stood
+ahead and right of the viewer, MapLibre's behind and left). docs/DESIGN-LIGHT.md, "Built 2026-12-21". The user's look open.
+
 **2026-11-28: the ground halo built** (B's second half; docs/DESIGN-LIGHT.md, "Built") and seen in vvvv by
 me against a baseline of the same build; the user's look is open. Left of C: the user's models casting,
 off-view buildings casting (measure first).

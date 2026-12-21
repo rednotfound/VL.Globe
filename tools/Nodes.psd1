@@ -43,6 +43,7 @@
         'MapLibreStyle (URL)'    = 'new\s+[\w\.]*MapLibreStyleUrlNode\('
         'MapLibreStyle (File)'   = 'new\s+[\w\.]*MapLibreStyleFileNode\('
         # Globe.Lights
+        'DirectionalLight'       = 'new\s+[\w\.]*DirectionalLightNode\('
         'SunLight'               = 'new\s+[\w\.]*SunLightNode\('
         # Globe.Navigate
         'CenterOn'               = 'new\s+[\w\.]*GlobeCenterOnNode\('

@@ -152,3 +152,31 @@ every 2-3 s after loading), since at 60 fps the frame time shows nothing.
   collections at every call (NOTES.md, 2026-11-28).
 - Instrument notes: the perf line says `still` during the bench's pans, so `Summarize-Perf.py --moving` drops
   them; GlobeWindow's unused inner camera runs the bench too (it spins, drawn by nothing).
+
+## Built 2026-12-21: DirectionalLight [Globe.Lights], and the light without one
+
+Found beside GL JS's own picture (NOTES 2026-12-21): the buildings' default light stood ahead of the viewer and to the
+right, fixed to the map; MapLibre's [1.15, 210, 30] with anchor viewport stands behind the viewer, to the left (the style
+spec: azimuth clockwise from the top of the viewport, or from north with anchor map). The fix went first into the shader;
+the user stopped it there: "所有的逻辑...都得 follow 一个节点编辑器 VVVV 的这种思考方式" - a light is a node in the patch.
+So the design of 2026-11-24 above was built, with one change:
+
+| pin | default | |
+|---|---|---|
+| `Azimuth` | 0.5833 (210 degrees) | around, clockwise, in cycles: from the top of the screen (Viewport) or north (Map) |
+| `Polar Angle` | 0.0833 (30 degrees) | down from overhead, in cycles |
+| `Anchor` | Viewport | `GlobeLightAnchor` Viewport / Map, MapLibre's `light.anchor` |
+| `Color`, `Intensity`, `Cast Shadows`, `Enabled` | white, 1, **off**, on | as SunLight; shadows off: MapLibre's light casts none, and the default must equal the light without a node |
+| -> `Entity` | | into the Scene, as SunLight and vvvv's DirectionalLight |
+
+- **No `Camera` pin** (the change): the direction is set at draw time by a `TransformLink` on the light's entity that
+  finds GlobeCamera's frame in the scene - GlobePositionComponent's way. Without GlobeCamera (vvvv's OrbitCamera) it is
+  measured at longitude 0, latitude 0 with north at the top.
+- **The radial 1.15 is not a pin**: it is GL JS's shading constant, kept in the shader for every directional light.
+- **No light in the scene = this node at its defaults** (the user's choice A): `VectorRenderer.DefaultLight` turns the
+  same angles into a direction with the same function (`GlobeLight.Towards`), white, Stride's 1 (= GL JS 0.5), no
+  shadows. The shader keeps a fixed fallback only for MapLibre's render-test fixtures, which have no view.
+- Held by `DirectionalLightFacts` (MapLibre's default at heading 0; Viewport turns and Map stays at heading 90; the
+  fallback equals the node at three views) and by a probe: the offscreen picture with the CPU default against the
+  shader-side light of the same morning, Zurich: 1 pixel of 1 022 120 differs by more than 12. Seen in vvvv
+  (`HowTo Light the buildings from a direction`, Tokyo Station): the walls facing the viewer lit.

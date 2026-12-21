@@ -157,7 +157,8 @@ internal static class GpuFixtureRenderer
             cl.Clear(depth, DepthStencilClearOptions.DepthBuffer | DepthStencilClearOptions.Stencil, 1, 0);
             if (globeTiles != null) DrawGlobeTileDepth(gpu, cl, globeTiles, frame.Eye!.Value, frame.Radius, view, projection, terrain);
             // one frame: every label placed in it; with a light, its shadows as vvvv draws them
-            var renderer = new VectorRenderer { FadeDuration = 0, Light = light };
+            // no light given: the one vvvv's Draw uses when the scene has none (DirectionalLight's defaults, from this view)
+            var renderer = new VectorRenderer { FadeDuration = 0, Light = light ?? VectorRenderer.DefaultLight(view, frame.Eye) };
             renderer.DrawFrame(cl, gpu.Context, gpu.Effect, gpu.SymbolEffect, gpu.CircleEffect, view, projection, height, frame, renderer.Lift, linearize: srgb, flat: false,
                 shadowEffect: gpu.ShadowEffect, shadowEffectMS: gpu.ShadowEffectMS);
             if (fog && VectorRenderer.FogOf(frame) is { } f)

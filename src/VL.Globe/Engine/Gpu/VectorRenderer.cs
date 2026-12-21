@@ -93,7 +93,6 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
 
     public volatile Frame? Current;
 
-    internal static readonly bool LightAtViewport = Environment.GetEnvironmentVariable("VLGLOBE_LIGHT_VIEWPORT") != "0";
 
     /// <summary>Lines as wide on the ground at every depth and the zoom at the view's centre, as GL JS (D13, D14); VLGLOBE_LINE_CENTRE=0: as before.</summary>
     internal static readonly bool LinesAtCentreDefault = Environment.GetEnvironmentVariable("VLGLOBE_LINE_CENTRE") != "0";
@@ -151,6 +150,20 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     internal readonly record struct SceneLight(Vector3 TowardsLight, Vector3 Color, float Intensity, bool Shadows = false);
 
     /// <summary>The scene's first directional light: towards it in the globe's axes, its sRGB colour, GL JS's intensity (Stride's 1 = 0.5).</summary>
+    /// <summary>No light in the scene: DirectionalLight [Globe.Lights] at its defaults, from this view.</summary>
+    // The user's choice A (2026-12-21): the buildings without a light look exactly as with that node, unchanged - the same
+    // function turns the node's angles into a direction (GlobeLight.Towards), Stride's intensity 1 = GL JS's 0.5, white,
+    // no shadows. The eye: GlobeCamera's (camera-relative, the view rotation only), else the view's own translation.
+    internal static SceneLight DefaultLight(Matrix view, D3? eye)
+    {
+        var inverse = Matrix.Invert(view);
+        var e = eye ?? new D3(inverse.TranslationVector.X, inverse.TranslationVector.Y, inverse.TranslationVector.Z);
+        var up = inverse.Up;
+        var towards = GlobeLight.Towards(DirectionalLightNode.DefaultAzimuth, DirectionalLightNode.DefaultPolarAngle,
+            GlobeLightAnchor.Viewport, e, new D3(up.X, up.Y, up.Z));
+        return new SceneLight(towards, Vector3.One, 0.5f);
+    }
+
     internal static SceneLight? ReadLight(RenderContext context, out string info)
     {
         // the visibility group being drawn, else the scene instance's groups (whichever holds the lights)
@@ -289,13 +302,15 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             if (_effect.Effect is null || _symbolEffect.Effect is null || _circleEffect.Effect is null || _fogEffect.Effect is null) return;   // still compiling
             var view = context.RenderContext.RenderView;
             Light = ReadLight(context.RenderContext, out var lightInfo);
+            bool sceneLight = Light is not null;
+            Light ??= DefaultLight(view.View, frame.Eye);
             _timer.Begin(context.CommandList, context.GraphicsDevice);
             if (frame.Items.Count > 0)
                 DrawFrame(context.CommandList, context.GraphicsContext, _effect, _symbolEffect, _circleEffect, view.View, view.Projection, view.ViewSize.Y, frame,
                     Lift, linearize: true, flat: false,
                     _shadowEffect.Effect is null ? null : _shadowEffect, _shadowEffectMS.Effect is null ? null : _shadowEffectMS);
             // after the draw, which reads the effect's parameter names
-            LightInfo = (Light is null ? "the default light - " : $"the scene's directional light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
+            LightInfo = (!sceneLight ? "the default light (DirectionalLight's defaults) - " : $"the scene's directional light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
                 + (_keys.Count == 0 ? "" : _keys.ContainsKey("GlobeVector.GvLight") ? "; GvLight in the effect" : "; GvLight NOT in the compiled effect");
             // last, over the tiles, the vector layers and the labels (ROADMAP 4f step 2)
             // by the eye's own height, in double: CameraToCenter comes from the tile selection, which does
@@ -462,9 +477,6 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         Set(parameters, "GvRadius", frame.Radius);
         Set(parameters, "GvPixel", pixel);
         Set(parameters, "GvLineCentre", frame.LinesAtCentre ? frame.CameraToCenter : 0f);
-        // GL JS's default light turns with the viewport (VLGLOBE_LIGHT_VIEWPORT=0: fixed to the map, as before 2026-12-21)
-        var viewUp = Matrix.Invert(view).Up;
-        Set(parameters, "GvViewUp", new Vector4(viewUp, LightAtViewport ? 1f : 0f));
         Set(parameters, "GvLift", lift);
         Set(parameters, "GvLinearize", linearize ? 1f : 0f);
         Set(parameters, "GvFlat", flat ? 1f : 0f);
