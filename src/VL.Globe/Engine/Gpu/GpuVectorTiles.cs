@@ -191,6 +191,8 @@ internal sealed class GpuVectorTiles : IDisposable
     /// <summary>Tiles being built now; with <see cref="Frame"/>, for drawing a view offscreen in a test.</summary>
     internal int Building => _running;
     internal VectorRenderer.Frame? Frame => _renderer.Current;
+    /// <summary>The light of Globe's Environment pin, for the buildings.</summary>
+    internal GlobeLight? EnvironmentLight { set => _renderer.EnvironmentLight = value; }
 
     // counted as they change, not summed every frame
     public string Status => (_styles.Count == 0 ? "" :

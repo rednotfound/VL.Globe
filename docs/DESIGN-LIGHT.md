@@ -181,6 +181,7 @@ So the design of 2026-11-24 above was built, with one change:
   shader-side light of the same morning, Zurich: 1 pixel of 1 022 120 differs by more than 12. Seen in vvvv
   (`HowTo Light the buildings from a direction`, Tokyo Station): the walls facing the viewer lit.
 
-**Since 2026-12-21 a light goes into GlobeWindow's `Environment`** (docs/DESIGN-NODES-3.md): the environment apart from
-the content, as every geographic engine surveyed keeps it. It is the same Stride light entity, added to the window's
-RootScene, so the models in `Scene` are lit by it and a light wired into Scene still works.
+**Since 2026-12-21 a light is a `GlobeLight` for the `Environment` of Globe / GlobeWindow** (docs/DESIGN-NODES-3.md,
+2a): the environment apart from the content, kept apart by type. Globe hangs the Stride light entity under its root, so
+the models in `Scene` are lit by it. The buildings are lit by that light alone: the "first directional light in the
+scene" of section A (2026-11-24) is no longer searched for.

@@ -67,8 +67,9 @@ public class SunPositionFacts
     {
         var node = new SunLightNode();
         var t = Utc(2024, 6, 20, 20, 51);
-        var entity = node.Update(t, intensity: 2f);
-        Assert.Same(entity, node.Update(t, intensity: 2f));   // one entity, kept
+        var output = node.Update(t, intensity: 2f);
+        Assert.Same(output, node.Update(t, intensity: 2f));   // one light, kept
+        var entity = output.Entity;
         var light = entity.Get<LightComponent>();
         Assert.IsType<LightDirectional>(light.Type);
         Assert.Equal(2f, light.Intensity);

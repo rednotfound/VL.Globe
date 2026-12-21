@@ -142,7 +142,7 @@
             <Pin Id="G4ypueVkMzlZLrNZBSsrZE" Name="Intensity" Kind="InputPin" />
             <Pin Id="HarFNFan7oKxwOVVYtiXnU" Name="Cast Shadows" Kind="InputPin" />
             <Pin Id="CqWwdsqoWyrCxeTbt9Hugm" Name="Enabled" Kind="InputPin" />
-            <Pin Id="KAPBWNe23690on16C9ln4C" Name="Entity" Kind="OutputPin" />
+            <Pin Id="KAPBWNe23690on16C9ln4C" Name="Light" Kind="OutputPin" />
           </Node>
           <Pad Id="H1qiNZPJsaw6yIQJY8yEYs" Bounds="760,300,330,34" ShowValueBox="true" isIOBox="true" Value="&lt; into Environment: the buildings and your own models in Scene are lit by the same sun">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">

@@ -8,26 +8,40 @@ using VL.Globe.Engine.Camera;
 
 namespace VL.Globe;
 
-// Lights as vvvv's own are (docs/DESIGN-LIGHT.md): a Stride entity with a LightComponent, wired into the
-// scene beside the models - Stride lights the user's models by it, and the Globe's buildings read the
-// same light back from the scene's light collection (VectorRenderer). Category Globe.Lights as
-// Stride.Lights; pins in the order of vvvv's DirectionalLight: what sets the direction, Color,
-// Intensity, Enabled last. Intensity is Stride's (1, as vvvv's DirectionalLight); the buildings take 1
-// as GL JS's 0.5.
+// Lights (docs/DESIGN-LIGHT.md, docs/DESIGN-NODES-3.md): a Stride entity with a LightComponent, handed out as a
+// GlobeLight for the Environment pin of Globe/GlobeWindow. The type is the point (the user, 2026-12-21: a light that fits
+// both Scene and Environment is two ways to do one thing): a GlobeLight links to Environment only, as deck.gl's lights
+// are effects and not layers, and Cesium's scene.light takes a Light. Globe hangs the entity under its own, so Stride
+// lights the user's models in Scene by it, and the buildings are lit by this light and no other. Category Globe.Lights
+// as Stride.Lights; pins in the order of vvvv's DirectionalLight: what sets the direction, Color, Intensity, Enabled
+// last. Intensity is Stride's (1, as vvvv's DirectionalLight); the buildings take 1 as GL JS's 0.5.
+
+/// <summary>A light for the Environment of Globe or GlobeWindow: the buildings and the models in Scene are lit by it.</summary>
+public sealed class GlobeLight
+{
+    internal GlobeLight(Entity entity) => Entity = entity;
+
+    /// <summary>The Stride light entity Globe puts into its scene.</summary>
+    internal Entity Entity { get; }
+
+    public override string ToString() => "GlobeLight " + Entity.Name;
+}
 
 /// <summary>The sun as a directional light, where it stands at a date and time.</summary>
-/// <remarks>Put Entity into GlobeWindow's Environment: your models in Scene are lit too. Unconnected Date Time follows the clock.</remarks>
+/// <remarks>Connect Light to Environment of GlobeWindow or Globe: your models in Scene are lit too. Unconnected Date Time follows the clock.</remarks>
 [ProcessNode(Name = "SunLight", Category = "Globe.Lights")]
 public sealed class SunLightNode
 {
     readonly LightDirectional _type = new();
     readonly LightComponent _light;
     readonly Entity _entity = new("Sun");
+    readonly GlobeLight _output;
 
     public SunLightNode()
     {
         _light = new LightComponent { Type = _type };
         _entity.Add(_light);
+        _output = new GlobeLight(_entity);
     }
 
     /// <param name="dateTime">The moment, in UTC (a local time is converted). Unconnected: now.</param>
@@ -37,8 +51,8 @@ public sealed class SunLightNode
     /// <param name="enabled">Off: the scene has no sun.</param>
     // Cast Shadows (Mapbox's cast-shadows) on by default (2026-11-24, the user: "我对影子很在意"): it is
     // Stride's own switch on the light, so Stride shadows the user's models too and the Globe its buildings
-    [return: Pin(Name = "Entity")]
-    public Entity Update(DateTime? dateTime = null, Color4? color = null, float intensity = 1f, bool castShadows = true, bool enabled = true)
+    [return: Pin(Name = "Light")]
+    public GlobeLight Update(DateTime? dateTime = null, Color4? color = null, float intensity = 1f, bool castShadows = true, bool enabled = true)
     {
         if (_type.Shadow.Enabled != castShadows) _type.Shadow.Enabled = castShadows;
         var c = color ?? Color4.White;
@@ -47,7 +61,7 @@ public sealed class SunLightNode
         _light.Intensity = Math.Max(0, intensity);
         _light.Enabled = enabled;
         _entity.Transform.Rotation = Towards(SunPosition.Direction(dateTime ?? DateTime.UtcNow));
-        return _entity;
+        return _output;
     }
 
     /// <summary>The rotation that turns a light's -Z (the way Stride's light travels) away from <paramref name="towardsLight"/>.</summary>
@@ -83,7 +97,7 @@ public enum GlobeLightAnchor
 }
 
 /// <summary>A directional light given as MapLibre gives it: around from the screen's top or from north, down from straight up.</summary>
-/// <remarks>Put Entity into GlobeWindow's Environment. At its defaults it is the light the buildings have without one.</remarks>
+/// <remarks>Connect Light to Environment of GlobeWindow or Globe. At its defaults it is the light the buildings have without one.</remarks>
 [ProcessNode(Name = "DirectionalLight", Category = "Globe.Lights")]
 public sealed class DirectionalLightNode
 {
@@ -93,6 +107,7 @@ public sealed class DirectionalLightNode
     readonly LightComponent _light;
     readonly Entity _entity = new("Light");
     readonly GlobeLightLink _link;
+    readonly GlobeLight _output;
 
     public DirectionalLightNode()
     {
@@ -101,6 +116,7 @@ public sealed class DirectionalLightNode
         _type.Shadow.Enabled = false;
         _link = new GlobeLightLink(_entity);
         _entity.Transform.TransformLink = _link;
+        _output = new GlobeLight(_entity);
     }
 
     /// <param name="azimuth">Where the light comes from, clockwise, in cycles: 0 the top of the screen (Viewport) or north (Map).</param>
@@ -112,8 +128,8 @@ public sealed class DirectionalLightNode
     /// <param name="enabled">Off: the scene has no such light.</param>
     // Cast Shadows off by default, unlike SunLight: at its defaults this node is the light the buildings have without
     // one, which casts none (MapLibre's light casts none either)
-    [return: Pin(Name = "Entity")]
-    public Entity Update(float azimuth = DefaultAzimuth, float polarAngle = DefaultPolarAngle, GlobeLightAnchor anchor = GlobeLightAnchor.Viewport,
+    [return: Pin(Name = "Light")]
+    public GlobeLight Update(float azimuth = DefaultAzimuth, float polarAngle = DefaultPolarAngle, GlobeLightAnchor anchor = GlobeLightAnchor.Viewport,
         Color4? color = null, float intensity = 1f, bool castShadows = false, bool enabled = true)
     {
         if (_type.Shadow.Enabled != castShadows) _type.Shadow.Enabled = castShadows;
@@ -125,7 +141,7 @@ public sealed class DirectionalLightNode
         _link.Azimuth = azimuth;
         _link.PolarAngle = polarAngle;
         _link.Anchor = anchor;
-        return _entity;
+        return _output;
     }
 }
 
@@ -141,7 +157,7 @@ internal sealed class GlobeLightLink(Entity entity) : TransformLink
         var frame = FindFrame();
         // without GlobeCamera (vvvv's OrbitCamera): measured at longitude 0, latitude 0, the screen's top north
         var (eye, up) = frame?.View is { } view ? (frame.Eye, view.Pose().up) : (new D3(0, 0, 1), new D3(0, 1, 0));
-        matrix = Matrix.RotationQuaternion(SunLightNode.Towards(GlobeLight.Towards(Azimuth, PolarAngle, Anchor, eye, up)));
+        matrix = Matrix.RotationQuaternion(SunLightNode.Towards(GlobeLightDirection.Towards(Azimuth, PolarAngle, Anchor, eye, up)));
     }
 
     GlobeCameraFrame? FindFrame()
@@ -154,7 +170,7 @@ internal sealed class GlobeLightLink(Entity entity) : TransformLink
     }
 }
 
-internal static class GlobeLight
+internal static class GlobeLightDirection
 {
     /// <summary>Towards a light at an azimuth and polar angle (cycles) over the ground under the eye, in the globe's axes.</summary>
     /// <param name="viewUp">The screen's top in the globe's axes (Viewport): its part along the ground is the azimuth's 0.</param>

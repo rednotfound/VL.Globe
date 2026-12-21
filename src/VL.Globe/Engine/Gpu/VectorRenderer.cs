@@ -152,18 +152,39 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
     /// <summary>The scene's first directional light: towards it in the globe's axes, its sRGB colour, GL JS's intensity (Stride's 1 = 0.5).</summary>
     /// <summary>No light in the scene: DirectionalLight [Globe.Lights] at its defaults, from this view.</summary>
     // The user's choice A (2026-12-21): the buildings without a light look exactly as with that node, unchanged - the same
-    // function turns the node's angles into a direction (GlobeLight.Towards), Stride's intensity 1 = GL JS's 0.5, white,
+    // function turns the node's angles into a direction (GlobeLightDirection.Towards), Stride's intensity 1 = GL JS's 0.5, white,
     // no shadows. The eye: GlobeCamera's (camera-relative, the view rotation only), else the view's own translation.
     internal static SceneLight DefaultLight(Matrix view, D3? eye)
     {
         var inverse = Matrix.Invert(view);
         var e = eye ?? new D3(inverse.TranslationVector.X, inverse.TranslationVector.Y, inverse.TranslationVector.Z);
         var up = inverse.Up;
-        var towards = GlobeLight.Towards(DirectionalLightNode.DefaultAzimuth, DirectionalLightNode.DefaultPolarAngle,
+        var towards = GlobeLightDirection.Towards(DirectionalLightNode.DefaultAzimuth, DirectionalLightNode.DefaultPolarAngle,
             GlobeLightAnchor.Viewport, e, new D3(up.X, up.Y, up.Z));
         return new SceneLight(towards, Vector3.One, 0.5f);
     }
 
+    /// <summary>The light Globe's Environment pin was given (a GlobeLight); null when none, or switched off.</summary>
+    public volatile GlobeLight? EnvironmentLight;
+
+    // Since 2026-12-21 (docs/DESIGN-NODES-3.md) the buildings are lit by the Environment's light and no other: no search of
+    // the scene's light collection for its first directional light. The direction is the entity's world matrix, as
+    // Stride's LightProcessor reads it for the user's models - computed this frame by TransformProcessor, before Draw.
+    internal static SceneLight? FromEnvironment(GlobeLight? environment, out string info)
+    {
+        if (environment?.Entity.Get<global::Stride.Engine.LightComponent>() is not { } light) { info = "no light in Environment"; return null; }
+        if (!light.Enabled || light.Intensity <= 0 || light.Type is not global::Stride.Rendering.Lights.LightDirectional directional)
+        { info = "the Environment's light is off"; return null; }
+        var travels = Vector3.TransformNormal(-Vector3.UnitZ, environment.Entity.Transform.WorldMatrix);
+        if (travels.LengthSquared() < 1e-12f) { info = "the Environment's light has no direction yet"; return null; }
+        var srgb = directional.Color is global::Stride.Rendering.Colors.ColorRgbProvider rgb ? rgb.Value : new Color3(1, 1, 1);
+        bool shadows = directional.Shadow is { Enabled: true };
+        info = environment.Entity.Name + (shadows ? ", shadows on" : ", shadows off");
+        return new SceneLight(-Vector3.Normalize(travels), new Vector3(srgb.R, srgb.G, srgb.B), Math.Clamp(0.5f * light.Intensity, 0f, 1f), shadows);
+    }
+
+    // Before 2026-12-21: the scene's first directional light (vvvv's own lights included). Kept for the probes and tests
+    // that read a scene; the buildings no longer use it.
     internal static SceneLight? ReadLight(RenderContext context, out string info)
     {
         // the visibility group being drawn, else the scene instance's groups (whichever holds the lights)
@@ -301,7 +322,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
             _shadowEffectMS!.UpdateEffect(context.GraphicsDevice);
             if (_effect.Effect is null || _symbolEffect.Effect is null || _circleEffect.Effect is null || _fogEffect.Effect is null) return;   // still compiling
             var view = context.RenderContext.RenderView;
-            Light = ReadLight(context.RenderContext, out var lightInfo);
+            var environment = EnvironmentLight;
+            Light = FromEnvironment(environment, out var lightInfo);
             bool sceneLight = Light is not null;
             Light ??= DefaultLight(view.View, frame.Eye);
             _timer.Begin(context.CommandList, context.GraphicsDevice);
@@ -310,7 +332,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     Lift, linearize: true, flat: false,
                     _shadowEffect.Effect is null ? null : _shadowEffect, _shadowEffectMS.Effect is null ? null : _shadowEffectMS);
             // after the draw, which reads the effect's parameter names
-            LightInfo = (!sceneLight ? "the default light (DirectionalLight's defaults) - " : $"the scene's directional light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
+            LightInfo = (!sceneLight ? "the default light (DirectionalLight's defaults) - " : $"the Environment's light, towards ({Light.Value.TowardsLight.X:F1}, {Light.Value.TowardsLight.Y:F1}, {Light.Value.TowardsLight.Z:F1}) - ") + lightInfo
                 + (_keys.Count == 0 ? "" : _keys.ContainsKey("GlobeVector.GvLight") ? "; GvLight in the effect" : "; GvLight NOT in the compiled effect");
             // last, over the tiles, the vector layers and the labels (ROADMAP 4f step 2)
             // by the eye's own height, in double: CameraToCenter comes from the tile selection, which does

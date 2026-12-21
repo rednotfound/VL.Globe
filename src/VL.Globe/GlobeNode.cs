@@ -168,6 +168,7 @@ public sealed partial class GlobeNode : IDisposable
 
     /// <param name="input">What to draw on the surface: a layer from OpenStreetMap, XyzTiles, VectorTiles, FeatureLayer or Geometry, or several from Group.</param>
     /// <param name="terrain">The heights the surface is raised by, from Terrain. Unconnected: a smooth sphere.</param>
+    /// <param name="environment">The light, from SunLight or DirectionalLight: the buildings and the scene's models are lit by it. Unconnected: DirectionalLight's defaults.</param>
     /// <param name="camera">The camera entity the scene is rendered with.</param>
     /// <param name="radius">The globe's radius in scene units.</param>
     /// <param name="background">The globe's colour under its layers, also while off. Transparent (unconnected): no globe, the layers alone - GlobeWindow gives a dark blue.</param>
@@ -190,7 +191,7 @@ public sealed partial class GlobeNode : IDisposable
         // vvvv's order (2026-11-23, the user: "vvvv gamma的节点有自己的要求和传统的"): the main inputs first,
         // configuration between, Enabled last - as 237 of the 289 patched nodes with an Enabled pin in
         // vvvv 7.4's packs, and the Gray Book's "Main input left".
-        GlobeLayer? input = null, GlobeTerrain? terrain = null, Entity? camera = null, float radius = 1f, Color4 background = default,
+        GlobeLayer? input = null, GlobeTerrain? terrain = null, GlobeLight? environment = null, Entity? camera = null, float radius = 1f, Color4 background = default,
         [Pin(Visibility = VL.Model.PinVisibility.Optional)] float screenHeight = 0f, int maxZoom = 19, float screenSpaceError = 1.41f, int maxRequestsInFlight = 6, float fadeDuration = 0.3f,
         // On, as SceneWindow's and Skia's Renderer's Enabled are (the user, 2026-11-23: off, nobody can tell
         // whether the window is working). What is fetched is each layer's matter; help patches still ship
@@ -207,6 +208,7 @@ public sealed partial class GlobeNode : IDisposable
         // One Input (docs/DESIGN-NODES.md): its layers in order, each a GPU layer drawn over the ones before
         // it - tile layers, vector tiles, shapes (ROADMAP 6c). The globe under them is its Background colour.
         var layers = ShapesOnTheGpu(input?.Leaves().ToList() ?? new List<GlobeLayer>());
+        SetEnvironment(environment);
         try
         {
             var activeTerrain = enabled && terrain is { Enabled: true } ? terrain : null;

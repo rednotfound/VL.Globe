@@ -111,7 +111,7 @@
             <Pin Id="JuZkKLMKPgNZF7l62huDcg" Name="Intensity" Kind="InputPin" />
             <Pin Id="RrF8zxlmp9Ohuk0w0p5ZaL" Name="Cast Shadows" Kind="InputPin" />
             <Pin Id="Vxr6hGOYla2YL2HTO3lhqM" Name="Enabled" Kind="InputPin" />
-            <Pin Id="Pn3griJwq8X6jfe6TmzX3Q" Name="Entity" Kind="OutputPin" />
+            <Pin Id="Pn3griJwq8X6jfe6TmzX3Q" Name="Light" Kind="OutputPin" />
           </Node>
           <Node Bounds="196,400,225,19" Id="DsP84WJqKUmZRMtEhqQ2Eu">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">

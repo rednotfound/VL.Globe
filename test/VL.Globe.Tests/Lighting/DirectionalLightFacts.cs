@@ -25,7 +25,7 @@ public class DirectionalLightFacts
         var scene = new Scene();
         var frame = new GlobeCameraFrame { View = view, Eye = view.Pose().eye };
         scene.Entities.Add(new Entity { frame });
-        var light = node.Update();
+        var light = node.Update().Entity;
         scene.Entities.Add(light);
         return (light, frame);
     }
@@ -75,5 +75,25 @@ public class DirectionalLightFacts
             Assert.False(fallback.Shadows);
             Assert.False(light.Get<LightComponent>().Type is LightDirectional { Shadow.Enabled: true });
         }
+    }
+
+    // The buildings are lit by the Environment's light and no other (docs/DESIGN-NODES-3.md): its direction as Stride's
+    // LightProcessor reads the entity, its colour, GL JS's intensity; none, or switched off: the default light
+    [Fact]
+    public void The_buildings_take_the_Environments_light_as_Stride_takes_it()
+    {
+        var node = new DirectionalLightNode();
+        var (entity, _) = InScene(node, At(heading: 37));
+        var output = node.Update(azimuth: 0.1f, polarAngle: 0.2f, color: new Color4(1, 0.5f, 0.25f, 1), intensity: 1.5f, castShadows: true);
+        var travels = Travels(entity);   // the world matrix, as TransformProcessor updates it before the draw
+        var lit = VectorRenderer.FromEnvironment(output, out _);
+        Assert.NotNull(lit);
+        Near(-travels, lit!.Value.TowardsLight, "direction", 1e-5f);
+        Assert.Equal(new Vector3(1, 0.5f, 0.25f), lit.Value.Color);
+        Assert.Equal(0.75f, lit.Value.Intensity);
+        Assert.True(lit.Value.Shadows);
+        node.Update(enabled: false);
+        Assert.Null(VectorRenderer.FromEnvironment(output, out _));
+        Assert.Null(VectorRenderer.FromEnvironment(null, out _));
     }
 }

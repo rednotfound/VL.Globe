@@ -36,7 +36,7 @@ Two things every one of these engines does:
 | **Input** | data-driven content: everything that is a dataset in map coordinates, flat or 3D | inside the layer, from the data's longitude and latitude | OpenStreetMap, XyzTiles, VectorTiles, Geometry, FeatureLayer, Graticule, Hillshade; later 3D visualisation layers (section 4) |
 | **Terrain** | the ground's shape | - | Mapterhorn, XyzTerrain |
 | **Scene** | single Stride objects you patch yourself: a model, a plane, a rocket, a particle emitter | `GlobePositionComponent` on the entity (Cesium for Unreal's globe anchor); absolute scene coordinates for things not on the earth | Stride's Model, Sphere, particle systems, with GlobePositionComponent; several through Stride's `Group` |
-| **Environment** | what lights and surrounds the content: lights now; sky, atmosphere, fog, effects later | - | SunLight, DirectionalLight [Globe.Lights]; vvvv's own lights work too |
+| **Environment** | what lights and surrounds the content: lights now; sky, atmosphere, fog, effects later | - | SunLight, DirectionalLight [Globe.Lights] (a `GlobeLight`, section 2a) |
 
 GlobeWindow's inputs, in vvvv's order: what is drawn, then where from, then the window.
 
@@ -45,12 +45,30 @@ GlobeWindow's inputs, in vvvv's order: what is drawn, then where from, then the 
 - `Scene` is no longer an optional pin: it is shown on every GlobeWindow, as is `Environment`.
 - Moving a pin keeps saved links (they are by pin id); the help patches were migrated by
   `tools\migrations\environment-pin.py`: Scene shown, Environment added, the four lights moved from Scene to Environment.
-- Inside GlobeWindow, Environment is a fifth child of the window's RootScene. A light is still a Stride light entity, so
-  Stride lights the models in Scene by it too, and the buildings read it from the scene's light collection. A light wired
-  into Scene still works the same way; Environment is the place the help patches and the docs teach.
+- **A light is its own type, `GlobeLight`**, and fits Environment only (section 2a). Inside GlobeWindow, Environment goes
+  to the Globe node's own `Environment` pin.
 - With nothing in Environment the buildings have `DirectionalLight` at its defaults (DESIGN-LIGHT.md, choice A).
-- Without GlobeWindow (Globe, GlobeCamera and SceneWindow wired by hand, `HowTo Build your own globe scene`), lights and
-  models go into the user's own RootScene, as in any vvvv scene.
+- Without GlobeWindow (Globe, GlobeCamera and SceneWindow wired by hand, `HowTo Build your own globe scene`), the light
+  goes into the Globe node's `Environment`, models into the user's own RootScene.
+
+### 2a. One way in: the light is a type (the user, the same day)
+
+After the first cut, a light still fitted both Scene and Environment: it was a Stride `Entity`, and so is what Scene
+takes. The user: "light 又可以放在 scene pin，又可以放在 environment pin，一般是不太有这样的设计". The engines surveyed
+keep the two apart by TYPE. deck.gl's lights are effects, not layers. Cesium's `scene.light` takes a Light. vvvv does
+the same itself: SceneWindow's `Post Effects` takes post effects only, and Skia's Renderer takes `ILayer`.
+
+- `SunLight` and `DirectionalLight` output **`Light`, a `GlobeLight`**: a thin wrapper of the Stride light entity, so
+  vvvv refuses the link into Scene.
+- `Globe` and `GlobeWindow` take it on **`Environment`**. Globe hangs the entity under its own root, so it is in the
+  scene: Stride lights the user's models in Scene by it, and its shadows cast as before.
+- **The buildings are lit by the Environment's light and no other.** The scene's light collection is no longer searched
+  for a first directional light (`VectorRenderer.FromEnvironment`; `ReadLight` is kept for probes only). vvvv's own
+  DirectionalLight in Scene lights the user's models, not the map. One rule, no guess.
+- Link-breaking: the lights' output changed from `Entity` to `Light`. The help patches were migrated by
+  `tools\migrations\globe-light-type.py`. No sibling repository uses VL.Globe's lights (searched).
+- Held by `DirectionalLightFacts.The_buildings_take_the_Environments_light_as_Stride_takes_it`, and seen in vvvv: the sun
+  help logged "buildings lit by the Environment's light ... Sun, shadows on".
 
 ### Which pin? The question a user asks
 
