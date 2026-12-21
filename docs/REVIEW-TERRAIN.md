@@ -198,3 +198,52 @@ Not measured yet: D5 (the centroid in two bytes, +-0.124 tile) and D7 (a podium 
 **Decided 2026-12-20 (the user: "好的，请继续" to the proposal):** the foot 10 m deep as a constant (GlobeVector.sdsl),
 the switch removed; E2 not now; D5 and D7 measured only if the user sees them. The user looked in vvvv on 2026-12-21 (the band gone,
 section 7).
+
+## 9. Why no refactor follows - what was tested, what was not, when to reopen (2026-12-21)
+
+The review of 12-19 suspected the architecture: real geometry raised vertex by vertex (D1) instead of GL JS's drape,
+cut coarsely (D2), buildings footed on each corner (D3). The refactor of section 4 was to follow if the experiments
+showed it was needed. They did not. This section is the reasoning, so that the question is not opened again from
+the same symptoms without new numbers.
+
+**1. Every symptom the user reported had a cause that was not the architecture.**
+- The 12-19 views (labels under the ridge, buildings shooting up, tilted roofs, sunk roads): bugs, fixed that day
+  (section 1).
+- The Peak Tram's black band: the 404 bug (section 7) - nothing was drawn there, 11167 px of clear colour; after the fix
+  6 px; the user looked in vvvv on 12-21: gone. Section 2 had guessed D2 (the coarse cut); the guess was wrong.
+
+**2. The architecture's suspected weakness was measured, and is small where the user works.** E1's measure (section 6)
+reads the GPU's own heights straight from above: the ground layers' depth minus the ground mesh's, per pixel. It was
+checked against a cut known to be bad (16 cells: buried > 2 m at the Peak 0.2 % -> 21.6 %), so it can go red.
+In Hong Kong, Chongqing and San Francisco at most 0.3 % of the pixels are off the ground by more than 2 m, and at most
+0.1 % anywhere by more than 10 m. A cut four times finer cost 2.7 - 4.7x the GPU memory (Matterhorn 108 -> 505 MB, Repulse
+Bay 181 -> 491 MB) and changed Hong Kong not at all.
+
+**3. The drape (E2) would fix what is left only in the Alps, at the price of a second architecture.** Its gain is
+fills and lines exactly on the ground; on the numbers of point 2 there is almost nothing to gain at street level in
+the cities measured. Its costs, from GL JS's own code (section 5): a texture of 2048 px per terrain tile, re-drawn
+when a tile or the zoom under it changes; lines blurred in near pitched views (listed in RESEARCH-TERRAIN); and
+the depth of the ground layers, which vvvv's shared scene needs (D4, the one difference the host forces), would have
+to be rebuilt. The user decided "E2 not now" on these grounds (12-20).
+
+**4. The buildings needed one constant.** E3 (section 8): real gaps under walls at most 0.04 % of the picture (Chongqing);
+the foot 10 m into the ground as MapLibre's basement closes them; a control run (2 m against 2 m) changed 0 px. The tile
+edge (D6) gives MapLibre's result through GvClip (read in the code, not counted in pixels).
+
+**Not tested - the limits of this decision:**
+- **E2 was never built or measured.** "Not now" is an inference from E1's numbers and GL JS's costs, not a test.
+- **The Alps are not good**: at the Matterhorn lines float > 2 m on 7.3 % and are buried on 3.0 % of their pixels; a finer
+  cut moves that to 5.9 / 1.8 %. The error is in the lines' heights from the vector tile's DEM table (D8), not the cut;
+  not measured further.
+- The height measure looks from above: it counts heights, not what a pitched view shows (a road hidden by a ridge in
+  front of it is correct; shimmer, z-fighting, aliasing are not counted).
+- Section 4 asked for a second agent's review of each experiment and for frame times (`GpuTimer`): neither was done.
+- D5 (the centroid in two bytes) and D7 (a podium and its tower) not measured; the transient step while a 404 climbs not
+  measured.
+- Seven views. Other cities (steep and dense: Lisbon, Valparaiso, La Paz) not drawn.
+
+**Reopen the drape (E2) or a refactor only with new numbers:** a view the user reports where roads or fills visibly
+leave the ground, drawn offscreen (Probe-View) and measured from above with `VLGLOBE_HEIGHTS=2`; if its pixels off by
+more than 2 m are well above the table of section 6 and a finer cut does not fix it, build E2 behind a switch and
+measure it as section 4 says. Before suspecting the architecture for a hole or band, check the data first (section 7:
+the DEM tiles asked and loaded under the view).

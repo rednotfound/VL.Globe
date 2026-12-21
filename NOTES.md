@@ -1284,3 +1284,14 @@ is loaded, so the step - and the hole - can show for a moment after loading. Map
 `tile_manager.ts` `_updateRetainedTiles` adds a parent only once the child `wasRequested()`, i.e. errored or loaded;
 `terrain_tile_manager.ts` `getSourceTile(.., searchForDEM)` walks to any loaded parent DEM; skirts `'auto'` = a fifth
 of the tile width). Not measured how long it lasts in vvvv.
+
+## 2026-12-21 — the help patch opened on a stale dist: the 10 m foot was not in it
+
+Opening `Example Hong Kong in 3D` for the user's look, `dist\VL.Globe\shaders\GlobeVector.sdsl` still had the 2 m
+foot (`elevation - 2`): 75da4ca was committed after the last `build.ps1`, and Probe-View and the tests run from the
+source tree, not from dist. vvvv was closed at once (my pid, WM_CLOSE), `build.ps1` and `pack.ps1` run, the dist
+shader read back (`elevation - 10`), then opened again. **Before any look in vvvv after a source change, build and
+pack, and grep dist for the change** - a look on a stale dist judges the old code.
+
+Also that day: the experiments of the terrain review closed without a refactor. The reasons, what was not tested and
+when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
