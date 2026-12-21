@@ -15,7 +15,11 @@ same evening (`Test-Install.ps1 -Published -Version 0.1.0-alpha`: signed, the fo
 patches compile; the installed dll and README are byte for byte those of `b5adfe5`). Tag `v0.1.0-alpha` on `b5adfe5` and the
 GitHub release (prerelease) made the same evening, on the maintainer's go. The tree is at the working version `0.1.1-alpha`.
 
-## 0.2.0-alpha - prepared 2026-12-21, waiting on the maintainer
+## 0.2.0-alpha - published 2026-12-21
+
+Merged into main and pushed (fe5cb6f), uploaded by the maintainer, installed back from nuget.org alone (signed, every help patch compiled), tag `v0.2.0-alpha` and its GitHub release (prerelease). The tree is at 0.2.1-alpha.
+
+### How it was prepared
 
 The maintainer chose the number on 2026-12-21 ("按 0.2.0-alpha 开始准备发布吧"): a new host (vvvv 8.0 only),
 terrain (ROADMAP's 0.2) and links that break in saved patches - a minor step in 0.x, not 0.1.1; not 1.0 while
