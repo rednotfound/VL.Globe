@@ -246,7 +246,13 @@ internal sealed class GpuVectorTiles : IDisposable
         // about as many at every height. It was the fog's end; the fog is off (VectorRenderer.Fog), the
         // reach stays - past it the buildings still end (a fade there is ROADMAP 4f's next step).
         var eyeUnit = eye is { } ev ? (ev * (1.0 / radius)).ToVector3() : default;
-        double reach = eye is { } er ? FloorReach * (er.Length - radius) / radius : 0;
+        // The eye's height above the GROUND under it (REVIEW-TERRAIN section 12): above sea level, a view over the Alps
+        // reached 2-3 km too far and loaded finer tiles there for nothing. VLGLOBE_LINE_CENTRE=0: above sea level, as before.
+        double groundM = 0;
+        if (eye is { } eg && Terrain is { } floorTerrain && VectorRenderer.LinesAtCentreDefault)
+            groundM = floorTerrain.Pyramid.HeightAt(Math.Atan2(eg.X, eg.Z) * 180 / Math.PI, Math.Asin(Math.Clamp(eg.Y / eg.Length, -1, 1)) * 180 / Math.PI, 22)
+                * floorTerrain.Source.Exaggeration;
+        double reach = eye is { } er ? FloorReach * Math.Max(er.Length - radius - groundM / GlobeCoordinates.EarthRadius * radius, 1e-12) / radius : 0;
         bool InReach(TileKey g) => reach > 0 && TileSelector.DistanceToTile(g, eyeUnit) < reach;
         // the buildings fade out over the reach's last part, so they do not end in a line - off
         result.ExtrusionFade = BuildingFade && reach > 0 ? new Vector2((float)(FadeFrom * reach * radius), (float)(reach * radius)) : default;

@@ -523,7 +523,9 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         ShadowPass.Fit? shadowFit = null;
         if (Light is { Shadows: true } sun && frame.Eye is { } shadowEye && !flat && (shadowEffect is not null || shadowEffectMS is not null)
             && frame.Items.Exists(x => x.Pass == Pass.ExtrusionDepth))
-            shadowFit = ShadowPass.FitFor(view, projection, shadowEye, frame.Radius, sun.TowardsLight);
+            // above the ground under the eye, not sea level (REVIEW-TERRAIN section 12; VLGLOBE_LINE_CENTRE=0: sea level)
+            shadowFit = ShadowPass.FitFor(view, projection, shadowEye, frame.Radius, sun.TowardsLight,
+                LinesAtCentreDefault && frame.Ground is { } shadowGround ? shadowGround(shadowEye.ToVector3()) : 0);
         if (shadowFit is { } castFit)
         {
             CastShadows(commandList, graphicsContext, effect, frame, castFit);

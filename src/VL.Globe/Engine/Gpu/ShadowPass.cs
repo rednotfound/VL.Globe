@@ -48,10 +48,11 @@ internal sealed class ShadowPass : IDisposable
     /// </summary>
     // view: the camera's view (camera-relative: a rotation; absolute: the eye is its inverse's translation).
     // eye: the eye in absolute scene units (double). Metres -> scene units by radius / EarthRadius.
-    internal static Fit? FitFor(Matrix view, Matrix projection, D3 eye, float radius, Vector3 towardsLight)
+    // groundM: the ground's height under the eye, metres (0 without terrain): the reach goes with the height above it
+    internal static Fit? FitFor(Matrix view, Matrix projection, D3 eye, float radius, Vector3 towardsLight, double groundM = 0)
     {
         double unitsPerMetre = radius / GlobeCoordinates.EarthRadius;
-        double heightM = (eye.Length - radius) / unitsPerMetre;
+        double heightM = (eye.Length - radius) / unitsPerMetre - groundM;
         if (heightM > 15000 || heightM < -100) return null;
         var up = (eye * (1 / eye.Length)).ToVector3();
         if (Vector3.Dot(up, towardsLight) < 0.02f) return null;   // the sun at or below the horizon here
