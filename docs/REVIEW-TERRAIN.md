@@ -201,6 +201,8 @@ section 7).
 
 ## 9. Why no refactor follows - what was tested, what was not, when to reopen (2026-12-21)
 
+*Corrected the same day by section 10: three of its reasons do not hold; the question is open again.*
+
 The review of 12-19 suspected the architecture: real geometry raised vertex by vertex (D1) instead of GL JS's drape,
 cut coarsely (D2), buildings footed on each corner (D3). The refactor of section 4 was to follow if the experiments
 showed it was needed. They did not. This section is the reasoning, so that the question is not opened again from
@@ -247,3 +249,52 @@ leave the ground, drawn offscreen (Probe-View) and measured from above with `VLG
 more than 2 m are well above the table of section 6 and a finer cut does not fix it, build E2 behind a switch and
 measure it as section 4 says. Before suspecting the architecture for a hole or band, check the data first (section 7:
 the DEM tiles asked and loaded under the view).
+
+## 10. A second look, by three independent agents: section 9 corrected (2026-12-21)
+
+The user asked why MapLibre's drape looks good and ours was judged bad, and whether the fault is the method or our
+implementation. Three agents worked in parallel without each other's or my conclusions: MapLibre and Mapbox from their
+source and issues; other engines and papers; and a review of our own code. Their reports (with a citation for each
+claim) were written to the session's scratch folder; what follows is what changes the picture.
+
+**The premise of the question.** We never built GL JS's drape. What the user judged on 11-24 was a CPU painter
+(section 3). There is no "our drape" to compare with MapLibre's.
+
+**Section 9 was wrong in three places:**
+1. *"A drape would have to rebuild the ground layers' depth (D4)."* False. Fills, lines and rasters only read depth
+   (`DepthStencilStates.DepthRead`, VectorRenderer.cs, the fill, line and raster pipelines); the depth the user's
+   entities meet is the opaque ground mesh's. A drape changes nothing there. What stays either way is the lift and the
+   0.75 depth-span pull: a drape in this host is still a transparent pass over the opaque mesh, as the raster layers are.
+2. *"A second architecture."* Overstated. Half of a drape exists: every raster layer is already a pass on the globe
+   tile's ground grid, sampling a texture through a rectangle with anisotropic filtering (GpuVectorTiles.cs). The other
+   half largely exists: `DrawFrame(flat: true)` draws the same buckets flat (the MapLibre render-test path, 329 passing),
+   and ShadowPass.cs renders into a texture inside the renderer. A draped vector layer is a raster layer whose texture
+   we draw ourselves. Estimated ~1000 lines behind a switch (the reviewer's inference).
+3. *"Heights within 2 m for 99.7 % in cities"* favours B by the choice of views: Mapterhorn stops at z12 in Hong Kong
+   (~18 m a DEM pixel), so a cut of ~35 m spans one or two DEM pixels and cannot be far off. The one view on fine data,
+   the Matterhorn, is the bad row. No view was at street level on a fine DEM (Zurich, San Francisco, Tokyo), and only
+   the > 2 m and > 10 m bins were reported, where at street distance 0.5 m decides what is seen.
+
+**Why MapLibre looks good:** it never brings the camera to street level (default max pitch 60, zoom 22 ~ tens of metres
+up), and that is where a drape is weakest. Its own record is mixed: until PR #7549 (2026-05) the texture cache hit
+0.2 % (after: 94.6 %, at twice the GPU memory); a maintainer, #7363 (2026-03): "the terrain performance was never
+good"; one texture stack per run of draped layers - OpenFreeMap Liberty, our default, makes 3 from z16 (#8377,
+~235 MiB a stack for 11 tiles at 2048 px); open #4703 and #9335 are both low and highly pitched views. Mapbox caps
+the drape at 1024 px, draws draped layers before everything else (fills end under symbols, #11829), and since v3.5
+draws elevated lines as geometry (`line-z-offset`, not draped). MapLibre opened #9414 on 2026-12-20 to add lines at a
+height - with z-fighting near the ground and translucent lines' depth among its open tasks, the very problems B has.
+
+**What the other engines do** (report B): every mature engine ships two paths for one data model, draped and real
+geometry with a height reference (Cesium HeightReference, ArcGIS elevationInfo, Google AltitudeMode, osgEarth,
+deck.gl). Cesium moved from shadow volumes (fill-rate bound, #9533) to a per-tile GPU vector lookup for vector tiles
+in 2026 (#13325, #13577): segments in textures, coverage computed in the terrain's pixel shader - a drape without a
+resolution limit; osgEarth added the same in November 2026. Vaaraniemi 2014 measured: on a 5 m DEM geometry costs less
+for identical quality; on 0.8-1 m DEMs geometry "cannot provide adequate quality".
+
+**Where that leaves the decision:** B is not broken where it was measured, and the drape is not proven better; neither
+was tested where they differ - street level on a fine DEM, pitched. The drape's known weakness is exactly there (blur,
+memory, re-rendering while moving); B's is there too (z-fighting, lines in the tangent plane of the sphere, not the
+slope - inferred from `Frame` in GlobeVector.sdsl, not measured). The question is open and is decided by a fair E2:
+street-level views on a fine DEM, pitched; B, a full drape and a hybrid (fills and background draped, lines kept as
+geometry); 0.5 m bins; sharpness in pitched captures; GPU time and re-render cost while panning; 512 and 1024 px; a
+second reviewer; then the user's look.
