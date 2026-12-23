@@ -15,7 +15,7 @@ public class BuildingOverlapProbe(ITestOutputHelper output)
     {
         var hash = (Environment.GetEnvironmentVariable("VLGLOBE_VIEW") ?? "#17.34/22.28200/114.15228/117.2/34.9").TrimStart('#').Split('/');
         double lat = double.Parse(hash[1], System.Globalization.CultureInfo.InvariantCulture), lon = double.Parse(hash[2], System.Globalization.CultureInfo.InvariantCulture);
-        using var service = new VectorTileService(Environment.GetEnvironmentVariable("VLGLOBE_STYLE") ?? @"D:\2026_Projects\vl-globe\help\VL.Globe\Assets\liberty-3d.json");
+        using var service = new VectorTileService(Environment.GetEnvironmentVariable("VLGLOBE_STYLE") ?? Path.Combine(VL.Globe.Tests.MapLibre.RenderHarness.RepoRoot(), "help", "VL.Globe", "Assets", "liberty-3d.json"));
         service.Start();
         for (int i = 0; i < 300 && service.Document is null; i++) Thread.Sleep(100);
         var style = service.Document!;

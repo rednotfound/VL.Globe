@@ -100,7 +100,7 @@ New-Item -ItemType Directory $OutputDirectory -Force | Out-Null
 
 # The sibling package that MAKES geometry. Help patches here may consume it (this package's nuspec
 # depends on it); its dist\feed carries the nupkg restore needs and its dist\ the folder vvvv needs.
-$NtsRepo = 'D:\2026_Projects\vl-nettopologysuite'
+$NtsRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # the repository beside this one
 
 # (2): restore walks up from the generated .csproj and finds this. nuget.org is listed as well
 # because the generated project also references Mapsui and NetTopologySuite themselves, which our

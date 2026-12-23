@@ -69,7 +69,7 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $Vvvvc    = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1') -Compiler
 $Vvvv     = Split-Path $Vvvvc -Parent
 $NuGet    = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1') -NuGet   # 8.0 ships none
-$SiblingFeed = 'D:\2026_Projects\vl-nettopologysuite\dist\feed'
+$SiblingFeed = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite\dist\feed'   # the repository beside this one
 
 foreach ($tool in @($NuGet, $Vvvvc)) {
     if (-not (Test-Path $tool)) { Write-Host "not found: $tool" -ForegroundColor Red; exit 1 }

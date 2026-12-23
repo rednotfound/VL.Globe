@@ -6,7 +6,7 @@
     must never run while the user is using the machine: it refuses when the top-level window at the
     target point is not the renderer (a full-screen game covered the screen once, 2026-11-09, and the
     events would have gone into it). Never launches or closes vvvv. Pair with
-    D:\2026_Projects\vl-overworld\tools\Capture-Renderer.ps1 to photograph the result.
+    tools\Capture-Renderer.ps1 of the vl-overworld repository beside this one to photograph the result.
     Positions are fractions of the client area.
 .EXAMPLE
     .\tools\Drive-Renderer.ps1 -Title 'Build your own globe scene' -Action wheel -Notches 4 -AtX 0.6 -AtY 0.4

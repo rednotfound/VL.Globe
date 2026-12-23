@@ -54,7 +54,7 @@ $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 $Vvvv     = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1')
-$NtsRepo  = 'D:\2026_Projects\vl-nettopologysuite'
+$NtsRepo  = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # the repository beside this one
 
 if (-not (Test-Path $Vvvv)) {
     Write-Host "vvvv not found at $Vvvv" -ForegroundColor Red

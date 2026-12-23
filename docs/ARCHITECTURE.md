@@ -2,7 +2,7 @@
 
 What exists on 2026-12-13 (0.1 plus terrain, 0.2 steps 1-3), and why it is built that way. The plan for what comes next is
 [ROADMAP.md](ROADMAP.md); the failures that shaped this are [../NOTES.md](../NOTES.md); the scope
-decision is `D:\2026_Projects\vl-overworld\docs\GLOBE-SCOPE-PROPOSAL.md` (§3–§5 the surface, §9 the
+decision is `docs\GLOBE-SCOPE-PROPOSAL.md` in the repository beside this one, `vl-overworld` (§3–§5 the surface, §9 the
 camera revision, both decided by the user).
 
 ## What the package is
