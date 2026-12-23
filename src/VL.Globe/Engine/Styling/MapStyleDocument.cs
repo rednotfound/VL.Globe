@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using VL.Globe.Engine.Tiles;
 
 namespace VL.Globe.Engine.Styling;
 
@@ -517,7 +518,7 @@ internal static class GeoJson
         // a geometry without coordinates is skipped, as GL JS does
         if (!g.TryGetProperty("coordinates", out var c) || c.ValueKind != JsonValueKind.Array) return;
         var f = new StyleFeature { Properties = props, Id = id };
-        var parts = new List<List<(double, double)[]>>();
+        var parts = new List<List<(double X, double Y)[]>>();
         switch (type)
         {
             case "Point": f.Kind = StyleFeature.Shape.Point; parts.Add(new() { new[] { Pos(c) } }); break;
@@ -528,8 +529,56 @@ internal static class GeoJson
             case "MultiPolygon": f.Kind = StyleFeature.Shape.Polygon; foreach (var p in c.EnumerateArray()) parts.Add(p.EnumerateArray().Select(Line).ToList()); break;
             default: throw new StyleUnsupportedException($"GeoJSON {type}");
         }
-        f.SetParts(parts);
-        into.Add(f);
+        Wrap(f, parts, into);
+    }
+
+    // Longitudes past +-180 are how MapLibre's own example draws a line across the antimeridian (lng + 360); geojson-vt
+    // (wrap.js) cuts what lies in a neighbouring world copy and shifts it back, and so does this: each part clipped to
+    // every world copy it reaches and moved into 0..1 (docs/DESIGN-DATAVIZ.md 3c). A feature inside one world is kept as it is.
+    static void Wrap(StyleFeature f, List<List<(double X, double Y)[]>> parts, List<StyleFeature> into)
+    {
+        double min = double.MaxValue, max = double.MinValue;
+        foreach (var part in parts) foreach (var ring in part) foreach (var p in ring) { if (p.X < min) min = p.X; if (p.X > max) max = p.X; }
+        if (parts.Count == 0 || (min >= 0 && max <= 1)) { f.SetParts(parts); into.Add(f); return; }
+        if (!double.IsFinite(min) || !double.IsFinite(max) || max - min > 16) return;   // not a longitude
+        for (int k = (int)Math.Floor(min); k <= (int)Math.Ceiling(max) - 1; k++)
+        {
+            var copy = new List<List<(double X, double Y)[]>>();
+            foreach (var part in parts)
+            {
+                switch (f.Kind)
+                {
+                    case StyleFeature.Shape.Point:
+                        foreach (var ring in part) foreach (var p in ring)
+                            if (p.X >= k && p.X < k + 1) copy.Add(new() { new[] { (p.X - k, p.Y) } });
+                        break;
+                    case StyleFeature.Shape.Line:
+                        foreach (var ring in part)
+                            foreach (var piece in TileClip.ClipLine(ring, k, -1, k + 1, 2)) copy.Add(new() { Shift(piece, k) });
+                        break;
+                    default:
+                        var rings = new List<(double X, double Y)[]>();
+                        foreach (var ring in part)
+                        {
+                            if (TileClip.ClipRing(ring, k, -1, k + 1, 2) is { } r) rings.Add(Shift(r, k));
+                            else if (rings.Count == 0) break;   // the outer ring outside this copy: its holes too
+                        }
+                        if (rings.Count > 0) copy.Add(rings);
+                        break;
+                }
+            }
+            if (copy.Count == 0) continue;
+            var c = new StyleFeature { Kind = f.Kind, Properties = f.Properties, Id = f.Id };
+            c.SetParts(copy);
+            into.Add(c);
+        }
+    }
+
+    static (double X, double Y)[] Shift((double X, double Y)[] ring, int k)
+    {
+        var r = new (double X, double Y)[ring.Length];
+        for (int i = 0; i < ring.Length; i++) r[i] = (ring[i].X - k, ring[i].Y);
+        return r;
     }
 
     static (double, double) Pos(JsonElement p) => ((p[0].GetDouble() + 180) / 360, TileGeometry.MercatorY(p[1].GetDouble()));

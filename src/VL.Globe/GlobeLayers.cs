@@ -159,6 +159,97 @@ public sealed class GlobeLayer
     // "2 of 5 not drawn: empty" - VL.Mapsui's shape of a partial failure (Outcome.NotDrawn there)
     internal static string NotDrawn(int some, int all, string why)
         => some == 0 ? "" : some == all && all == 1 ? $"not drawn: {why}" : $"{some} of {all} not drawn: {why}";
+
+    // The latitude Web Mercator ends at; vector shapes stop there (docs/DESIGN-DATAVIZ.md 3c: filling to the pole later).
+    internal const double MaxLatitude = 85.0511287798066;
+
+    // What a shape layer can draw of one geometry (docs/DESIGN-DATAVIZ.md 3b, the user 2026-12-23: what cannot be drawn
+    // is said, never fixed in silence). The SRID as VL.Mapsui reads it (GeometryLayerNode): 0 and 4326 are longitude and
+    // latitude, 3857 is converted here, any other is refused - Reproject belongs to VL.PROJ, not to a layer. An invalid
+    // geometry (NTS IsValid: a self-crossing ring, a NaN) is not drawn, its triangles would be guesswork. A shape reaching
+    // past MaxLatitude is drawn up to it and counted, so the cut is said.
+    internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar)
+    {
+        reason = ""; polar = false;
+        if (g is null || g.IsEmpty) { reason = "empty"; return null; }
+        // 0 and NTS's own default -1 (a GeometryFactory or WKTReader made without one) say "unknown": taken as lon/lat
+        switch (g.SRID)
+        {
+            case <= 0: case 4326: break;
+            case 3857: g = WebMercator.ToLonLat(g); break;
+            default: reason = $"EPSG:{g.SRID} not supported"; return null;
+        }
+        if (!g.IsValid) { reason = "invalid"; return null; }
+        var e = g.EnvelopeInternal;
+        polar = e.MaxY > MaxLatitude || e.MinY < -MaxLatitude;
+        return g;
+    }
+
+    // Prepare once per content, not per frame: Update runs every frame and IsValid is n log n, while upstream static nodes
+    // (FromWKT) hand new equal objects each frame. Compared as VL.NetTopologySuite's SpatialIndex does: the same object
+    // first, then SRID and EqualsExact (Z is not drawn, so not compared).
+    List<Geometry?>? _preparedFrom;
+    (List<Geometry> Drawn, List<int> Index, string Message) _prepared;
+
+    internal (List<Geometry> Drawn, List<int> Index, string Message) PrepareOnce(List<Geometry?> all)
+    {
+        if (_preparedFrom is { } last && last.Count == all.Count)
+        {
+            bool same = true;
+            for (int i = 0; i < all.Count && same; i++)
+                same = ReferenceEquals(last[i], all[i])
+                    || (last[i] is { } a && all[i] is { } b && a.SRID == b.SRID && a.EqualsExact(b));
+            if (same) return _prepared;
+        }
+        _preparedFrom = all;
+        return _prepared = Prepare(all);
+    }
+
+    // The geometries a layer draws (converted where needed) and its Error Message: one clause per reason, in order.
+    internal static (List<Geometry> Drawn, List<int> Index, string Message) Prepare(IReadOnlyList<Geometry?> all)
+    {
+        var drawn = new List<Geometry>(all.Count);
+        var index = new List<int>(all.Count);
+        var reasons = new List<(string Why, int Count)>();
+        int polar = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (Drawable(all[i], out var why, out bool p) is { } g) { drawn.Add(g); index.Add(i); if (p) polar++; continue; }
+            int k = reasons.FindIndex(r => r.Why == why);
+            if (k < 0) reasons.Add((why, 1)); else reasons[k] = (why, reasons[k].Count + 1);
+        }
+        var clauses = reasons.Select(r => NotDrawn(r.Count, all.Count, r.Why)).ToList();
+        if (polar > 0)
+            clauses.Add((polar == 1 && all.Count == 1 ? "" : $"{polar} of {all.Count} ")
+                + $"beyond {MaxLatitude:0.##} degrees latitude: drawn up to it");
+        return (drawn, index, string.Join("; ", clauses));
+    }
+}
+
+// EPSG:3857 metres to longitude and latitude in degrees (EPSG:4326), on a copy.
+internal static class WebMercator
+{
+    const double R = 6378137.0;
+
+    internal static Geometry ToLonLat(Geometry g)
+    {
+        var copy = g.Copy();
+        copy.Apply(new MetresToDegrees());
+        copy.SRID = 4326;
+        return copy;
+    }
+
+    sealed class MetresToDegrees : ICoordinateSequenceFilter
+    {
+        public void Filter(CoordinateSequence seq, int i)
+        {
+            double x = seq.GetX(i), y = seq.GetY(i);
+            seq.SetX(i, x / R * 180 / Math.PI);
+            seq.SetY(i, Math.Atan(Math.Sinh(y / R)) * 180 / Math.PI);
+        }
+        public bool Done => false;
+        public bool GeometryChanged => true;
+    }
 }
 
 /// <summary>A grid of meridians and parallels on the globe.</summary>
@@ -264,28 +355,33 @@ public sealed class GlobeFeatureLayerNode : IDisposable
     {
         _layer.Attribution = attribution ?? "";
         // the features Pick can hand back: the ones whose geometry is drawn, in the same order
-        var all = features?.ToList();
-        var kept = all?.Where(f => f?.Geometry is { IsEmpty: false }).Select(f => f!).ToList();
-        int noGeometry = (all?.Count ?? 0) - (kept?.Count ?? 0), noLook = 0;
+        var all = features?.ToList() ?? new List<IFeature>();
+        // each feature's geometry as the layer can draw it (SRID, validity, the poles: GlobeLayer.Drawable); the feature
+        // itself is kept as given, so Pick hands back the user's own
+        var (geometries, index, prepared) = _layer.PrepareOnce(all.Select(f => f?.Geometry).ToList());
+        var kept = index.Select(i => all[i]).ToList();
+        int noLook = 0;
         List<FeatureLook>? looks = null;
-        if (style is { IsDataDriven: true } && kept is not null)
+        if (style is { IsDataDriven: true })
         {
             // a data-driven style: each feature's look; one without (its attribute missing) is not drawn, and counted
             var faded = GlobeLayer.Faded(style, opacity);
             looks = new List<FeatureLook>(kept.Count);
             var drawn = new List<IFeature>(kept.Count);
-            foreach (var f in kept)
-                if (faded.LookOf(f) is { } look) { looks.Add(look); drawn.Add(f); }
+            var drawnGeometries = new List<Geometry>(kept.Count);
+            for (int i = 0; i < kept.Count; i++)
+                if (faded.LookOf(kept[i]) is { } look) { looks.Add(look); drawn.Add(kept[i]); drawnGeometries.Add(geometries[i]); }
             noLook = kept.Count - drawn.Count;
             kept = drawn;
+            geometries = drawnGeometries;
         }
-        _layer.Set(kept?.Select(f => f.Geometry), style, enabled, name, opacity);
+        _layer.Set(geometries, style, enabled, name, opacity);
         _layer.Looks = looks;
         _layer.Features = kept;
         var message = string.Join("; ", new[]
         {
-            GlobeLayer.NotDrawn(noGeometry, all?.Count ?? 0, "no geometry"),
-            GlobeLayer.NotDrawn(noLook, all?.Count ?? 0, style?.Needs ?? ""),
+            prepared.Replace("not drawn: empty", "not drawn: no geometry"),
+            GlobeLayer.NotDrawn(noLook, all.Count, style?.Needs ?? ""),
         }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
@@ -319,12 +415,13 @@ public sealed class GlobeGeometryLayerNode : IDisposable
         IEnumerable<Geometry>? geometries = null, GlobeVectorStyle? style = null, float opacity = 1f, string name = "Geometry", string attribution = "", bool enabled = true)
     {
         _layer.Attribution = attribution ?? "";
-        var all = geometries?.ToList();
-        _layer.Set(all, style, enabled, name, opacity);
+        var all = geometries?.ToList() ?? new List<Geometry>();
+        var (drawn, _, prepared) = _layer.PrepareOnce(all.Cast<Geometry?>().ToList());
+        _layer.Set(drawn, style, enabled, name, opacity);
         // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
         // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering
         var message = style is { IsDataDriven: true } ? "the style reads attributes; geometries have none - use FeatureLayer"
-            : GlobeLayer.NotDrawn((all?.Count ?? 0) - _layer.Geometries.Count, all?.Count ?? 0, "empty");
+            : prepared;
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
     }

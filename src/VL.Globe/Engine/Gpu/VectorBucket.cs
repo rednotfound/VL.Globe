@@ -944,6 +944,49 @@ internal static partial class VectorBucketBuilder
                 }
         }
 
+        // A polygon's outline is not drawn along the edge of the world: the cut at +-180 degrees (RFC 7946's cut parts,
+        // and the world copies GeoJson.Wrap makes) and the cut at Mercator's +-85.05 degrees are not edges of the shape
+        // (docs/DESIGN-DATAVIZ.md 3c). The ring is stroked as open runs between such segments.
+        bool OnWorldEdge((double X, double Y) a, (double X, double Y) b)
+        {
+            const double e = 1e-6;
+            double left = -_key.X * Extent, right = (_n - _key.X) * Extent, top = -_key.Y * Extent, bottom = (_n - _key.Y) * Extent;
+            static bool Both(double u, double v, double at) => Math.Abs(u - at) < e * Extent && Math.Abs(v - at) < e * Extent;
+            return Both(a.X, b.X, left) || Both(a.X, b.X, right) || Both(a.Y, b.Y, top) || Both(a.Y, b.Y, bottom);
+        }
+
+        bool HasWorldEdge(List<(double X, double Y)> ring)
+        {
+            for (int i = 0; i + 1 < ring.Count; i++) if (OnWorldEdge(ring[i], ring[i + 1])) return true;
+            return false;
+        }
+
+        readonly List<(double X, double Y)> _run = new();
+
+        void OutlineOffTheEdge(List<(double X, double Y)> ring, string join, string cap, double miterLimit, double roundLimit)
+        {
+            // segments of the closed ring, starting after the first edge segment, so a run never wraps over the start
+            int m = ring.Count - 1;
+            if (m < 1) return;
+            int start = 0;
+            while (start < m && !OnWorldEdge(ring[start], ring[start + 1])) start++;
+            _run.Clear();
+            for (int s = 1; s <= m; s++)
+            {
+                int i = (start + s) % m, j = i + 1;
+                if (OnWorldEdge(ring[i], ring[j])) { Flush(); continue; }
+                if (_run.Count == 0) _run.Add(ring[i]);
+                _run.Add(ring[j]);
+            }
+            Flush();
+
+            void Flush()
+            {
+                if (_run.Count >= 2) LineTessellator.TessellateExtruded(_run, false, join, "butt", miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line);
+                _run.Clear();
+            }
+        }
+
         // a line's points, one list a builder (it was a new one a feature)
         readonly List<(double X, double Y)> _linePoints = new();
 
@@ -968,7 +1011,8 @@ internal static partial class VectorBucketBuilder
                         points.Add(p);
                     }
                     _line.Clear();
-                    LineTessellator.TessellateExtruded(points, isPolygon, join, cap, miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line);
+                    if (isPolygon && HasWorldEdge(points)) OutlineOffTheEdge(points, join, cap, miterLimit, roundLimit);
+                    else LineTessellator.TessellateExtruded(points, isPolygon, join, cap, miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line);
                     _seen.Clear();
                     foreach (var v in _line)
                     {

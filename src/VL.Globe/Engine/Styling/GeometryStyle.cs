@@ -85,19 +85,33 @@ internal static class GeometryStyle
             case Point p: sb.Append("{\"type\":\"Point\",\"coordinates\":"); Pos(sb, p.Coordinate); sb.Append('}'); break;
             case LineString l: sb.Append("{\"type\":\"LineString\",\"coordinates\":"); Line(sb, l.Coordinates); sb.Append('}'); break;
             case Polygon p: sb.Append("{\"type\":\"Polygon\",\"coordinates\":"); Rings(sb, p); sb.Append('}'); break;
+            // the parts of a Multi* or a collection that are empty are left out: an empty Point has no Coordinate
+            // (it threw here), an empty ring would be a polygon of nothing (docs/research/SHAPE-COVERAGE.md)
             case MultiPoint mp: sb.Append("{\"type\":\"MultiPoint\",\"coordinates\":"); Line(sb, mp.Coordinates); sb.Append('}'); break;
             case MultiLineString ml:
+            {
                 sb.Append("{\"type\":\"MultiLineString\",\"coordinates\":[");
-                for (int i = 0; i < ml.NumGeometries; i++) { if (i > 0) sb.Append(','); Line(sb, ml.GetGeometryN(i).Coordinates); }
+                bool first = true;
+                for (int i = 0; i < ml.NumGeometries; i++)
+                    if (ml.GetGeometryN(i) is { IsEmpty: false } l) { if (!first) sb.Append(','); first = false; Line(sb, l.Coordinates); }
                 sb.Append("]}"); break;
+            }
             case MultiPolygon mpg:
+            {
                 sb.Append("{\"type\":\"MultiPolygon\",\"coordinates\":[");
-                for (int i = 0; i < mpg.NumGeometries; i++) { if (i > 0) sb.Append(','); Rings(sb, (Polygon)mpg.GetGeometryN(i)); }
+                bool first = true;
+                for (int i = 0; i < mpg.NumGeometries; i++)
+                    if (mpg.GetGeometryN(i) is Polygon { IsEmpty: false } pg) { if (!first) sb.Append(','); first = false; Rings(sb, pg); }
                 sb.Append("]}"); break;
+            }
             case GeometryCollection gc:
+            {
                 sb.Append("{\"type\":\"GeometryCollection\",\"geometries\":[");
-                for (int i = 0; i < gc.NumGeometries; i++) { if (i > 0) sb.Append(','); Write(sb, gc.GetGeometryN(i)); }
+                bool first = true;
+                for (int i = 0; i < gc.NumGeometries; i++)
+                    if (gc.GetGeometryN(i) is { IsEmpty: false } child) { if (!first) sb.Append(','); first = false; Write(sb, child); }
                 sb.Append("]}"); break;
+            }
         }
     }
 

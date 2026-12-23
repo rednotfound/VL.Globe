@@ -1342,3 +1342,16 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
 - **2026-12-21: a help patch saved in vvvv with the dev package sources loses its NugetDependency `Version`** (VL.CoreLib, VL.Stride, VL.Globe). Normalize-HelpPatches warns 'declares no dependency'; put the versions back by hand.
 - **2026-12-21: the Style Editor as a node** (DESIGN-STYLE-EDITOR step 4). The window rendered once before the node's first Update, with an empty FilePath: `Path.GetFullPath('')` threw (CRIT in the log, the window still drew). FilePath starts as the scratch file.
 - **2026-12-21: GSI's credit 国土地理院 drew as boxes** in the attribution line - `SKTypeface.Default` has no CJK and `SKPaint.DrawText` does not fall back. AttributionLayer now draws runs, each in a face that has its glyphs (`SKFontManager.MatchCharacter`). The labels were never affected (their own font atlas).
+
+## 2026-12-23 — shapes: SRID -1 is NTS's "unknown", and a restored .bak kept a stale build
+
+- **NTS's default SRID is -1, not 0.** A `GeometryFactory()` or `WKTReader()` made without one gives -1; VL.NetTopologySuite's
+  own factory gives 0. The first SRID check (`case 0: case 4326`) refused every WKTReader geometry in the tests as
+  "EPSG:-1 not supported". Any SRID <= 0 now means unknown and is drawn as longitude/latitude (GlobeLayer.Drawable).
+- **A mutation test restored with `mv x.bak x` left a stale build**: mv keeps the backup's older timestamp, older than the
+  DLL built from the mutation, so the next `dotnet test` did not rebuild and a restored check "failed". Touch the files
+  after restoring (or copy, not move).
+- What was found and fixed in the shape path that day (docs/research/SHAPE-COVERAGE.md): an empty Point inside a
+  collection threw while writing GeoJSON; the SRID was never read (3857 metres drawn as degrees); invalid polygons
+  vanished in triangulation without a word; longitudes past +-180 were never drawn; polygon outlines were stroked along
+  the +-180 and 85.05 degree cuts. Tests: ShapeCoverageFacts, each negative-tested.
