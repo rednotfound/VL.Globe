@@ -146,7 +146,45 @@ patch moves between the two packages:
 - Classification (quantile, Jenks) is not a pin: Min/Max and evenly spaced Colors are MapLibre's level; a patch that
   wants quantiles computes the breaks (a help can show it).
 
-## 6. Order of work, once decided
+## 6. Decided by the user, 2026-12-23
+
+| question | answer |
+|---|---|
+| ellipsoid or sphere | the WGS84 ellipsoid, Karney (GeographicLib.NET) |
+| where measurement and `Densify (Geodesic)` live | VL.NetTopologySuite (branch `feature/geodesic` there) |
+| great circles | an operation node, `Densify (Geodesic)`; FeatureLayer unchanged |
+| style by value, this round | `StyleByValue`, plus `StyleByCategory` and height by value (`Extrusion`) |
+
+## 7. Style by value as built (2026-12-23)
+
+One style type stays: `GlobeVectorStyle`, with two internal, optional functions of a feature (a look, a height). The
+three nodes are process nodes handing out the same object while their inputs hold, compared by content (a static
+`VectorStyle` makes an equal record every frame). FeatureLayer computes each feature's look on the CPU and writes it
+into the feature's GeoJSON properties (`f`, `l`, `w`, `r`, `h`); the style GeometryStyle writes reads them with
+`["get", ...]` - the GPU path every vector layer takes, nothing new in the shaders. Polygons with a height are a
+`fill-extrusion` layer, lit and shadowed as buildings.
+
+| node | inputs | output | unconnected |
+|---|---|---|---|
+| `StyleByValue [Globe.Styles]` | Attribute, Min, Max, Min Style, Max Style, Colors | Result | ColorBrewer YlOrRd, outline in the fill's colour |
+| `StyleByCategory [Globe.Styles]` | Attribute, Values, Colors, Style | Result | Tableau 10 per value; others in Style's fill |
+| `Extrusion [Globe.Styles]` | Input, Attribute, Scale | Output (fluent: style in, style out) | default style; Scale 1 = metres |
+
+The review (vvvv-node-design section 1a):
+- What each changes besides its output: nothing. FeatureLayer, which reads it, leaves features without a number
+  undrawn and counts them in its Error Message (VL.Mapsui's rule); `Geometry` with such a style says it has no attributes.
+- Pins: StyleByValue's are VL.Mapsui's, in its order; StyleByCategory's values and colours pair as ForEach (the shorter
+  decides); no Enabled (a style is a value, as VectorStyle). Link-keeping: all new, FeatureLayer's Style pin unchanged.
+- One difference from VL.Mapsui, a default: with no style wired Mapsui's StyleByValue draws nothing, ours a ramp.
+- VL.Mapsui gets `StyleByCategory` (and `Extrusion` has no 2D meaning there) in its next round.
+
+Tests: `StyleByValueFacts` (15: ramps, blends, missing values, opacity, identity, categories, extrusion, the JSON and
+its buckets), `StyleByValueDrawFacts` (2, read back from the GPU: two colours and nothing for the third; a tall
+square covers more than a flat one) - both negative-tested. Help: `Layers\HowTo Style by a value` (VL.Mapsui's
+patch, its layout kept, the nodes swapped), `HowTo Style by a category`, `HowTo Raise features by a value`, each
+opened in vvvv (0 errors).
+
+## 8. Order of work, once decided
 
 1. Section 5 first: it touches only VL.Globe and a path that exists (properties into GeoJSON, expressions out).
 2. Section 3 and 4 together: one dependency, one file of geodesic maths, in the package decided above; tests against

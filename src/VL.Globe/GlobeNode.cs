@@ -247,7 +247,7 @@ public sealed partial class GlobeNode : IDisposable
                 {
                     entry.gpu?.Vector?.Dispose();
                     var service = new Engine.VectorTiles.VectorTileService("shapes:" + l.Name,
-                        System.Text.Encoding.UTF8.GetBytes(Engine.Styling.GeometryStyle.Json(l.Geometries, l.Style)));
+                        System.Text.Encoding.UTF8.GetBytes(Engine.Styling.GeometryStyle.Json(l.Geometries, l.Style, l.Looks)));
                     service.Start();
                     entry = (signature, new GlobeLayer { Name = l.Name, Vector = service });
                     _gpuShapes[l] = entry;

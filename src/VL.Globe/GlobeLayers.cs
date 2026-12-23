@@ -29,7 +29,49 @@ namespace VL.Globe;
 public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float LineWidth)
 {
     internal static readonly GlobeVectorStyle Default = new(new Color4(1, 0, 0, 0.3f), new Color4(1, 0, 0, 1), 2f);
+
+    // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
+    // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
+    // hold, so these delegates keep their identity (the layer rebuilds on a change of its looks, not of the delegate).
+    // FeatureLayer computes the looks on the CPU and writes them into each feature's GeoJSON properties; the GPU's
+    // style reads them back with ["get", ...] - deck.gl's accessors, on the one draw path every vector layer takes.
+    /// <summary>Each feature's look; null when the feature has none (not drawn). Unset: every feature in the colours above.</summary>
+    internal Func<IFeature, FeatureLook?>? ByFeature { get; init; }
+    /// <summary>Each polygon's height in metres; null when the feature has none (not drawn). Unset: flat.</summary>
+    internal Func<IFeature, double?>? Height { get; init; }
+    /// <summary>Why a feature has no look, for Error Message: "no number in 'pop'".</summary>
+    internal string Needs { get; init; } = "";
+    /// <summary>The layer's Opacity, applied to the looks ByFeature gives (FillColor and LineColor carry it already).</summary>
+    internal float Fade { get; init; } = 1;
+
+    internal bool IsDataDriven => ByFeature is not null || Height is not null;
+
+    /// <summary>The look of <paramref name="feature"/>, or null when it is not drawn.</summary>
+    internal FeatureLook? LookOf(IFeature feature)
+    {
+        FeatureLook look;
+        if (ByFeature is { } by)
+        {
+            if (by(feature) is not { } l) return null;
+            look = l with { Fill = Faded(l.Fill, Fade), Line = Faded(l.Line, Fade) };
+        }
+        else look = new FeatureLook(FillColor, LineColor, LineWidth);
+        if (Height is { } height)
+        {
+            if (height(feature) is not { } metres) return null;
+            look = look with { Height = metres };
+        }
+        return look;
+    }
+
+    static Color4 Faded(Color4 c, float o) => new(c.R, c.G, c.B, c.A * o);
+
+    // a hand-written ToString: the generated one would print the delegates
+    public override string ToString() => IsDataDriven ? "VectorStyle (by feature)" : $"VectorStyle {FillColor} {LineColor} {LineWidth}";
 }
+
+/// <summary>One feature's look: its fill and line colour, line width in pixels, and for an extruded polygon its height in metres.</summary>
+internal readonly record struct FeatureLook(Color4 Fill, Color4 Line, float Width, double? Height = null);
 
 /// <summary>Something drawn on the globe's surface: tiles, features or vector tiles, or a group of them. For Globe's or GlobeWindow's Input.</summary>
 public sealed class GlobeLayer
@@ -54,6 +96,8 @@ public sealed class GlobeLayer
     internal IReadOnlyList<Geometry> Geometries = Array.Empty<Geometry>();
     // FeatureLayer's features, one for each of Geometries (Pick hands them back); null for Geometry
     internal IReadOnlyList<IFeature>? Features;
+    // a data-driven style's look of each of Geometries (GlobeVectorStyle.LookOf); null when the style is plain
+    internal IReadOnlyList<FeatureLook>? Looks;
     internal GlobeVectorStyle Style = GlobeVectorStyle.Default;
     internal bool Enabled = true;
     internal string Name = "";
@@ -86,6 +130,7 @@ public sealed class GlobeLayer
         h.Add(Geometries.Count);
         foreach (var g in Geometries)
             foreach (var c in g.Coordinates) { h.Add(c.X); h.Add(c.Y); }
+        if (Looks is { } looks) foreach (var l in looks) h.Add(l);
         return h.ToHashCode();
     }
 
@@ -95,6 +140,7 @@ public sealed class GlobeLayer
         Style = Faded(style ?? GlobeVectorStyle.Default, opacity);
         Enabled = enabled;
         Name = name ?? "";
+        Looks = null;
     }
 
     // a shape layer's Opacity: its fill's and line's alpha times it (the style's own alpha kept underneath)
@@ -106,6 +152,7 @@ public sealed class GlobeLayer
         {
             FillColor = new Color4(style.FillColor.R, style.FillColor.G, style.FillColor.B, style.FillColor.A * o),
             LineColor = new Color4(style.LineColor.R, style.LineColor.G, style.LineColor.B, style.LineColor.A * o),
+            Fade = style.Fade * o,
         };
     }
 
@@ -219,9 +266,28 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         // the features Pick can hand back: the ones whose geometry is drawn, in the same order
         var all = features?.ToList();
         var kept = all?.Where(f => f?.Geometry is { IsEmpty: false }).Select(f => f!).ToList();
+        int noGeometry = (all?.Count ?? 0) - (kept?.Count ?? 0), noLook = 0;
+        List<FeatureLook>? looks = null;
+        if (style is { IsDataDriven: true } && kept is not null)
+        {
+            // a data-driven style: each feature's look; one without (its attribute missing) is not drawn, and counted
+            var faded = GlobeLayer.Faded(style, opacity);
+            looks = new List<FeatureLook>(kept.Count);
+            var drawn = new List<IFeature>(kept.Count);
+            foreach (var f in kept)
+                if (faded.LookOf(f) is { } look) { looks.Add(look); drawn.Add(f); }
+            noLook = kept.Count - drawn.Count;
+            kept = drawn;
+        }
         _layer.Set(kept?.Select(f => f.Geometry), style, enabled, name, opacity);
+        _layer.Looks = looks;
         _layer.Features = kept;
-        Outcome.Set(_warning.Show(GlobeLayer.NotDrawn((all?.Count ?? 0) - (kept?.Count ?? 0), all?.Count ?? 0, "no geometry")), out success, out errorMessage);
+        var message = string.Join("; ", new[]
+        {
+            GlobeLayer.NotDrawn(noGeometry, all?.Count ?? 0, "no geometry"),
+            GlobeLayer.NotDrawn(noLook, all?.Count ?? 0, style?.Needs ?? ""),
+        }.Where(m => m.Length > 0));
+        Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
     }
 
@@ -240,7 +306,7 @@ public sealed class GlobeGeometryLayerNode : IDisposable
     // tests: no editor to warn in
     internal GlobeGeometryLayerNode() => _warning = new NodeWarning(null);
 
-    /// <param name="success">False when some geometries are null or empty.</param>
+    /// <param name="success">False when some geometries are null or empty, or the style reads attributes.</param>
     /// <param name="errorMessage">How many were not drawn and why; empty when all were.</param>
     /// <param name="geometries">The shapes to draw, in longitude and latitude.</param>
     /// <param name="style">How to draw them. Unconnected gives a default style.</param>
@@ -255,7 +321,11 @@ public sealed class GlobeGeometryLayerNode : IDisposable
         _layer.Attribution = attribution ?? "";
         var all = geometries?.ToList();
         _layer.Set(all, style, enabled, name, opacity);
-        Outcome.Set(_warning.Show(GlobeLayer.NotDrawn((all?.Count ?? 0) - _layer.Geometries.Count, all?.Count ?? 0, "empty")), out success, out errorMessage);
+        // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
+        // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering
+        var message = style is { IsDataDriven: true } ? "the style reads attributes; geometries have none - use FeatureLayer"
+            : GlobeLayer.NotDrawn((all?.Count ?? 0) - _layer.Geometries.Count, all?.Count ?? 0, "empty");
+        Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
     }
 

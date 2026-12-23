@@ -18,22 +18,36 @@ internal static class GeometryStyle
 {
     static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
-    /// <summary>A MapLibre style drawing <paramref name="geometries"/> (longitude, latitude) in <paramref name="style"/>.</summary>
-    public static string Json(IReadOnlyList<Geometry> geometries, GlobeVectorStyle style)
+    /// <summary>A MapLibre style drawing <paramref name="geometries"/> (longitude, latitude) in <paramref name="style"/>, or each in its own look.</summary>
+    // looks (a data-driven style, docs/DESIGN-GIS-1.md section 5): one for each geometry, written into its properties -
+    // f fill, l line colour, w line width, r a point's radius, h an extruded polygon's height - and read back by the
+    // paint with ["get", ...], which the GPU draws per feature (VectorBucket's ColorPerFeature, WidthPerFeature).
+    public static string Json(IReadOnlyList<Geometry> geometries, GlobeVectorStyle style, IReadOnlyList<FeatureLook>? looks = null)
     {
         var sb = new StringBuilder();
         sb.Append("{\"version\":8,\"sources\":{\"shapes\":{\"type\":\"geojson\",\"data\":{\"type\":\"FeatureCollection\",\"features\":[");
-        bool first = true;
-        foreach (var g in geometries)
+        bool first = true, extruded = false;
+        for (int i = 0; i < geometries.Count; i++)
         {
+            var g = geometries[i];
             if (g is null || g.IsEmpty) continue;
             if (!first) sb.Append(',');
             first = false;
-            sb.Append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":");
+            sb.Append("{\"type\":\"Feature\",\"properties\":{");
+            if (looks is not null && i < looks.Count)
+            {
+                var k = looks[i];
+                sb.Append("\"f\":\"").Append(Rgba(k.Fill)).Append("\",\"l\":\"").Append(Rgba(k.Line))
+                  .Append("\",\"w\":").Append(Math.Max(0, k.Width).ToString("R", C))
+                  .Append(",\"r\":").Append(Math.Max(2, k.Width * 2).ToString("R", C));
+                if (k.Height is { } h) { sb.Append(",\"h\":").Append(Math.Max(0, h).ToString("R", C)); extruded = true; }
+            }
+            sb.Append("},\"geometry\":");
             Write(sb, g);
             sb.Append('}');
         }
         sb.Append("]}}},\"layers\":[");
+        if (looks is not null) { Layers(sb, extruded, style.Fade); sb.Append("]}"); return sb.ToString(); }
         string fill = Rgba(style.FillColor), line = Rgba(style.LineColor);
         string width = style.LineWidth.ToString(C);
         sb.Append($"{{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{{\"fill-color\":\"{fill}\",\"fill-antialias\":false}}}},");
@@ -41,6 +55,23 @@ internal static class GeometryStyle
         sb.Append($"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"circle-color\":\"{line}\",\"circle-radius\":{Math.Max(2, style.LineWidth * 2).ToString(C)}}}}}");
         sb.Append("]}");
         return sb.ToString();
+    }
+
+    // A data-driven style's layers: the same three as a plain one with the paint read from each feature; with heights,
+    // polygons as fill-extrusion instead of a fill and its outline (MapLibre's buildings: fill-extrusion has no outline,
+    // and its opacity is the layer's only - the fill colour is drawn opaque, faded by the layer's Opacity).
+    static void Layers(StringBuilder sb, bool extruded, float fade)
+    {
+        if (extruded)
+            sb.Append("{\"id\":\"extrusion\",\"type\":\"fill-extrusion\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],")
+              .Append("\"paint\":{\"fill-extrusion-color\":[\"get\",\"f\"],\"fill-extrusion-height\":[\"get\",\"h\"],\"fill-extrusion-opacity\":")
+              .Append(Math.Clamp(fade, 0, 1).ToString("R", C)).Append("}},");
+        else
+            sb.Append("{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{\"fill-color\":[\"get\",\"f\"],\"fill-antialias\":false}},");
+        string lines = extruded ? "[\"==\",[\"geometry-type\"],\"LineString\"]" : "[\"!=\",[\"geometry-type\"],\"Point\"]";
+        sb.Append("{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":").Append(lines)
+          .Append(",\"paint\":{\"line-color\":[\"get\",\"l\"],\"line-width\":[\"get\",\"w\"]},\"layout\":{\"line-join\":\"round\",\"line-cap\":\"round\"}},");
+        sb.Append("{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]}}");
     }
 
     // the draped path's colours (GlobeNode.ToSk): the channels as they are, 0..255

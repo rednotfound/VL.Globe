@@ -40,6 +40,9 @@
         'XyzTerrain'             = 'new\s+[\w\.]*XyzTerrainNode\('
         # Globe.Styles
         'VectorStyle'            = 'GlobeStyleNodes\.VectorStyle\('
+        'StyleByValue'           = 'new\s+[\w\.]*GlobeStyleByValueNode\('
+        'StyleByCategory'        = 'new\s+[\w\.]*GlobeStyleByCategoryNode\('
+        'Extrusion'              = 'new\s+[\w\.]*GlobeExtrusionNode\('
         'MapLibreStyle (URL)'    = 'new\s+[\w\.]*MapLibreStyleUrlNode\('
         'MapLibreStyle (File)'   = 'new\s+[\w\.]*MapLibreStyleFileNode\('
 'StyleEditor'            = 'new\s+[\w\.]*StyleEditorNode\('

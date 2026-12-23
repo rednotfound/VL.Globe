@@ -13,6 +13,9 @@
 		<VLDocument link="Layers\HowTo Choose a vector tile style.vl" tags="vectorTiles,mapLibreStyle,style,openfreemap,versatiles,carto,positron,dark,voyager,liberty,bright,geometry,shapes,over,group,url" />
 		<VLDocument link="Layers\HowTo Stack tile layers.vl" tags="xyzTiles,openStreetMap,group,layers,opacity,tiles,stack,blend,xyz,url,opentopomap,raster,imagery,basemap,attribution" />
 		<VLDocument link="Layers\HowTo Draw shapes on the globe.vl" tags="geometry,featureLayer,vectorStyle,layers,line,polygon,wkt,netTopologySuite,nts,draw,vector,drape,attribution" />
+		<VLDocument link="Layers\HowTo Style by a value.vl" tags="styleByValue,featureLayer,vectorStyle,choropleth,thematic,attribute,value,number,ramp,colors,gradient,min,max,data-driven" />
+		<VLDocument link="Layers\HowTo Style by a category.vl" tags="styleByCategory,featureLayer,vectorStyle,category,categorical,unique,values,match,attribute,colors,fallback,data-driven" />
+		<VLDocument link="Layers\HowTo Raise features by a value.vl" tags="extrusion,extrude,height,3d,choropleth,styleByValue,featureLayer,attribute,value,scale,polygon,raise,data-driven" />
 		<VLDocument link="Layers\HowTo Keep tiles on disk.vl" tags="tileCache,cache,disk,folder,size,limit,clear,offline,tiles,vectorTiles,openStreetMap,xyzTiles,storage" />
 		<VLDocument link="Layers\HowTo Draw a graticule.vl" tags="graticule,grid,meridian,parallel,latitude,longitude,lines,layer" />
 	</Topic>

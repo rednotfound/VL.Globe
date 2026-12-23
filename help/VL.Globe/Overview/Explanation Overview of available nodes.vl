@@ -290,25 +290,16 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="IC4tm5DMTi4Oa4hesqfjxO" Bounds="60,948,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Lights">
-            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
-              <Choice Kind="TypeFlag" Name="String" />
-            </p:TypeAnnotation>
-            <p:ValueBoxSettings>
-              <p:fontsize p:Type="Int32">12</p:fontsize>
-              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
-            </p:ValueBoxSettings>
-          </Pad>
-          <Node Bounds="60,992,120,19" Id="SnvXqIBlPrHhzs1OV09Brn">
-            <p:NodeReference LastCategoryFullName="Globe.Lights" LastDependency="VL.Globe.vl">
+          <Node Bounds="60,930,120,19" Id="CuAQquIuDxeK4dDyzH4FQe">
+            <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
-              <CategoryReference Kind="Category" Name="Lights" NeedsToBeDirectParent="true">
+              <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
                 <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
               </CategoryReference>
-              <Choice Kind="ProcessAppFlag" Name="SunLight" />
+              <Choice Kind="ProcessAppFlag" Name="StyleByValue" />
             </p:NodeReference>
           </Node>
-          <Pad Id="D58XRXGvlwmqNbKrg1o0wM" Bounds="305,985,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; The sun at a date and time: lights the buildings, casts shadows.">
+          <Pad Id="GJ9K1RKrQw4dIM24amqUvA" Bounds="305,923,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Colours each feature by a number, between two styles or along Colors.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -317,7 +308,70 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="60,1036,120,19" Id="ScQ4fN7wLk2RtY9pZx3VbM">
+          <Node Bounds="60,974,120,19" Id="FCp7bPbz80Jd8SxXWxg4Y7">
+            <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="StyleByCategory" />
+            </p:NodeReference>
+          </Node>
+          <Pad Id="REFm2JCstEQdXCZ0kXHYl3" Bounds="305,967,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Colours each feature by its category; others in the style's colour.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="60,1018,120,19" Id="VRHZY9VWslxo8Dge0cBL4I">
+            <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="Extrusion" />
+            </p:NodeReference>
+          </Node>
+          <Pad Id="SzYWu6mDjwMeYZtnbV1hSD" Bounds="305,1011,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Raises polygons to a height read from an attribute.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Pad Id="IC4tm5DMTi4Oa4hesqfjxO" Bounds="60,1080,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Lights">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">12</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="60,1124,120,19" Id="SnvXqIBlPrHhzs1OV09Brn">
+            <p:NodeReference LastCategoryFullName="Globe.Lights" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Lights" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="SunLight" />
+            </p:NodeReference>
+          </Node>
+          <Pad Id="D58XRXGvlwmqNbKrg1o0wM" Bounds="305,1117,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; The sun at a date and time: lights the buildings, casts shadows.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="60,1168,120,19" Id="ScQ4fN7wLk2RtY9pZx3VbM">
             <p:NodeReference LastCategoryFullName="Globe.Lights" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Lights" NeedsToBeDirectParent="true">
@@ -326,7 +380,7 @@
               <Choice Kind="ProcessAppFlag" Name="DirectionalLight" />
             </p:NodeReference>
           </Node>
-          <Pad Id="Dk8hTq2WzN5vLx7RcY3mPa" Bounds="305,1029,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A light from a direction, as MapLibre's: turns with the screen or stays over the map.">
+          <Pad Id="Dk8hTq2WzN5vLx7RcY3mPa" Bounds="305,1161,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; A light from a direction, as MapLibre's: turns with the screen or stays over the map.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -644,7 +698,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="AZ4lnyios3drMIj69L5bkQ" Bounds="60,1104,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Layers - on disk">
+          <Pad Id="AZ4lnyios3drMIj69L5bkQ" Bounds="60,1236,430,26" ShowValueBox="true" isIOBox="true" Value="Globe.Layers - on disk">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -653,7 +707,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="60,1148,120,19" Id="CiloBq9Ggt5zwZj98xPHYF">
+          <Node Bounds="60,1280,120,19" Id="CiloBq9Ggt5zwZj98xPHYF">
             <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
@@ -662,7 +716,7 @@
               <Choice Kind="ProcessAppFlag" Name="TileCache" />
             </p:NodeReference>
           </Node>
-          <Pad Id="S6931v0Y99QlsfdvN8wNht" Bounds="305,1141,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Where tile layers keep their tiles, and how much.">
+          <Pad Id="S6931v0Y99QlsfdvN8wNht" Bounds="305,1273,300,40" ShowValueBox="true" isIOBox="true" Value="&lt; Where tile layers keep their tiles, and how much.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
