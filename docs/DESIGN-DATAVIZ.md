@@ -115,7 +115,7 @@ VL.Globe takes, so FromGeoJSON links into FeatureLayer as it is.
 |---|---|
 | style nodes (symbol, image symbol, label, by geometry, line dash/cap/join) | **not a copy of VL.Mapsui's**: designed for our needs after MapLibre's (or another library's) definitions, each difference from VL.Mapsui listed and argued |
 | SRID | as VL.Mapsui: 0 and 4326 are lon/lat, 3857 converted inside, any other refused on the node and in Error Message ("connect Reproject to 4326" in the tooltip); no silent reprojection |
-| what cannot be drawn | reported, never fixed silently (invalid polygons counted in Error Message); a test per geometry kind (Multi*, nested collections, holes, Z, empty); the empty-point crash fixed |
+| what cannot be drawn | reported, never fixed silently. **Revised the same day (Q9):** invalid geometries are drawn as they are and counted ("N of M invalid: drawn as they are, may look wrong"), as MapLibre and QGIS draw them - Natural Earth's own USA and Sudan are self-crossing and were dropped; a NaN coordinate is not drawn; a test per geometry kind (Multi*, nested collections, holes, Z, empty); the empty-point crash fixed |
 | Z | dropped, every shape on the ground, said in the tooltip; heights through Extrusion; Z placement left to the 3D layer kinds |
 | labels and icons | through the engine's existing symbol placement (screen-facing, collision, hidden behind terrain), as the basemap's |
 | GeoJSON | a help patch FromGeoJSON -> FeatureLayer; VL.Globe depends on VL.NetTopologySuite.GeoJSON 0.0.4-alpha |
