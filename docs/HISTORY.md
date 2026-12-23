@@ -143,3 +143,12 @@ out of the repository since 2026-12-13).
   correction about the drape, and experiments before a refactor - the user: "我们下来还是严谨一些".
   Committed on `main` (53695e0), not pushed.
 - **12-21, 0.2.0-alpha prepared**: the light became nodes in Environment (DirectionalLight, GlobeLight, a default light for buildings and models), then the release gate. Test-Install caught an apostrophe in a help file name that broke the installed patch's compile; renamed, and the package check now refuses such names.
+- **12-21, the user's look at the help**, one patch at a time: the Style Editor example was not understood ("如果是一个
+  style editor，那么我们肯定要有一个 style editor 在这个界面里面") - the editor became the node `StyleEditor` (Path,
+  Open Editor, Read -> Output; Ctrl+Shift+M removed; DESIGN-STYLE-EDITOR step 4). Mapterhorn turned yellow at start:
+  a 404 for a tile the server lacks was counted as a failure (fixed). GSI's credit 国土地理院 drew as boxes in the
+  attribution line: the line now falls back to a system font per character. The user tidied three Layers helps and
+  added Hillshade to the GSI help.
+- **12-21, 0.2.0-alpha published**: merged and pushed (fe5cb6f), uploaded by the user, installed back from nuget.org
+  (signed, every help patch compiled), tag and GitHub release; the tree moved on to `0.2.1-alpha` (837c746, pushed).
+  490 tests, 24 help patches.

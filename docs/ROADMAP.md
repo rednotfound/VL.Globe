@@ -4,9 +4,17 @@ Written 2026-11-09 at the end of the session that built the package. Revised 202
 camera-relative session. **Re-planned 2026-11-21 around releases**, from the research in
 [RESEARCH-0.1.md](RESEARCH-0.1.md) and two decisions by the user (below).
 
+**Where it stands, 2026-12-21: 0.2 is published as `0.2.0-alpha`** (nuget.org, tag `v0.2.0-alpha`, GitHub release;
+docs/RELEASE.md) - terrain, hillshade, the style editor as the node `StyleEditor`, lights in Environment; vvvv 8.0 only.
+`main` 837c746 is pushed; the working version is `0.2.1-alpha`. The user looked at every help patch in vvvv the same
+day; what that found was fixed before the release (RELEASE.md). Nothing waits on the user. Next, by the user's
+direction: GIS features before visual polish. The paragraphs below are the record of how 0.2 got here; where one says
+"not pushed" or "waiting", that has since been done.
+
 **Terrain review, 2026-12-19** (committed on `main` 53695e0, not pushed): labels on terrain fixed (fxc's asin, sRGB text,
 occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs as Mapbox); then the review
 **docs/REVIEW-TERRAIN.md** - next: its experiments E0-E3, tested one by one, a decision with the user, the refactor.
+Done 2026-12-21: E2 decided by the user, B stays and there is no drape (REVIEW-TERRAIN section 11); D13/D14, D5/D7 done.
 
 **Node round 2, 2026-12-17** (branch `design/node-round-2`, docs/DESIGN-NODES-2.md): VectorTiles draws with no style (URL + optional Style), errors on the node itself and as Success / Error Message everywhere, one Coordinate per place, angles in cycles; 18 help patches migrated by script. Merged into `main` 2026-12-17, not pushed.
 
@@ -22,14 +30,14 @@ under OpenStreetMap "特别平". A prototype of MapLibre's hillshade layer on te
 in Hong Kong. The user chose B the same day: `Hillshade [Globe.Layers]` with a Terrain input of its own (the window's
 Mapterhorn shares its tiles; alone it shades a smooth globe), help `Terrain\HowTo Shade the relief`, seen in vvvv by me
 (0 errors). Waiting on the user: their look in vvvv, and the blend - MapLibre's "over" or a Multiply that keeps the map
-readable (DESIGN-HILLSHADE section 4): `Blend Mode` pin built, Normal by default. Over a VectorTiles style its `Slot`
+readable (DESIGN-HILLSHADE section 4): `Blend Mode` pin built, Multiply2x by default (the user's choice, later the same week). Over a VectorTiles style its `Slot`
 Middle draws it inside the style, under the roads, buildings and labels (section 8, Mapbox's slot; the first try, an
 `Under Roads` pin on VectorTiles, had no precedent and was dropped). Help `Terrain\HowTo Shade the relief under the roads`.
 Next: a style's own `hillshade` layer (its `raster-dem` source).
 
 **Style editor, step 1, 2026-12-17** (merged into `main`, docs/DESIGN-STYLE-EDITOR.md): `SetLayerVisible`, `SetLayerColor`, `SetLayerWidth`, `SetLayerOpacity` change a style's layers by id, `MapLibreStyle (Default)` gives the built-in style to start from; step 2 built the same day: the Style Editor window (Ctrl+Shift+M) edits the style file of the selected `MapLibreStyle (File)`; the Set... nodes stay for changes while a patch runs. Merged the same day before it: node round 2 and the default style (Liberty) on `main`, not pushed.
 
-**2026-12-21: 0.2 prepared for release as `0.2.0-alpha`** (docs/RELEASE.md): terrain, hillshade, the style editor, lights in Environment; vvvv 8.0 only. The upload is the maintainer's.
+**2026-12-21: 0.2 released as `0.2.0-alpha`** (docs/RELEASE.md): terrain, hillshade, the style editor, lights in Environment; vvvv 8.0 only. Uploaded by the maintainer, installed back from nuget.org, tagged, GitHub release made; the tree is at `0.2.1-alpha`.
 
 **Where it stands, 2026-12-13:** 0.1 published as `0.1.0-alpha` (2026-11-28, vvvv 7.4); 0.2 terrain steps 1-3
 done and merged into `main`, step 4 open; the working version `0.1.1-alpha` moved to **vvvv gamma 8.0** the same
