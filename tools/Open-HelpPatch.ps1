@@ -55,6 +55,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 $Vvvv     = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1')
 $NtsRepo  = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # the repository beside this one
+$ProjRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-proj'               # VL.PROJ, for the Geodesic nodes (2026-12-23)
 
 if (-not (Test-Path $Vvvv)) {
     Write-Host "vvvv not found at $Vvvv" -ForegroundColor Red
@@ -109,6 +110,11 @@ $wanted = @(
     @{ Name = 'deps (BruTile)'; Path = (Join-Path $RepoRoot 'deps') }
 )
 if (Test-SameDotNet (Join-Path $NtsRepo 'dist')) { $wanted += @{ Name = 'VL.NetTopologySuite'; Path = (Join-Path $NtsRepo 'dist') } }
+# VL.PROJ's local build and its deps (GeographicLib.NET) when it is there; without it vvvv takes the published one
+if ((Test-Path (Join-Path $ProjRepo 'dist\VL.PROJ')) -and (Test-SameDotNet (Join-Path $ProjRepo 'dist'))) {
+    $wanted += @{ Name = 'VL.PROJ'; Path = (Join-Path $ProjRepo 'dist') }
+    if (Test-Path (Join-Path $ProjRepo 'deps')) { $wanted += @{ Name = 'deps (VL.PROJ)'; Path = (Join-Path $ProjRepo 'deps') } }
+}
 
 $missing = @($wanted | Where-Object { -not (Test-Path $_.Path) })
 if ($missing) {

@@ -101,6 +101,9 @@ New-Item -ItemType Directory $OutputDirectory -Force | Out-Null
 # The sibling package that MAKES geometry. Help patches here may consume it (this package's nuspec
 # depends on it); its dist\feed carries the nupkg restore needs and its dist\ the folder vvvv needs.
 $NtsRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # the repository beside this one
+# And the one that measures on the earth (VL.PROJ's Geodesic nodes, 2026-12-23): its local build when there is one,
+# else the published package from nuget.
+$ProjRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-proj'
 
 # (2): restore walks up from the generated .csproj and finds this. nuget.org is listed as well
 # because the generated project also references Mapsui and NetTopologySuite themselves, which our
@@ -121,6 +124,9 @@ $ntsSameDotNet = Test-SameDotNet (Join-Path $NtsRepo 'dist')
 $sources = @("    <add key=`"mapsui-dist`" value=`"$Feed`" />")
 $ntsFeed = Join-Path $NtsRepo 'dist\feed'
 if ($ntsSameDotNet -and (Test-Path $ntsFeed)) { $sources += "    <add key=`"nts-dist`" value=`"$ntsFeed`" />" }
+$projSameDotNet = Test-SameDotNet (Join-Path $ProjRepo 'dist')
+$projFeed = Join-Path $ProjRepo 'dist\feed'
+if ($projSameDotNet -and (Test-Path $projFeed)) { $sources += "    <add key=`"proj-dist`" value=`"$projFeed`" />" }
 @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -137,6 +143,7 @@ $($sources -join "`n")
 # found", or 25 ambiguous Point candidates). Same list as tools\Open-HelpPatch.ps1.
 $repositories = @($Dist, $Deps)
 if ($ntsSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $NtsRepo $sub } }
+if ($projSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $ProjRepo $sub } }
 $repositories = ($repositories | Where-Object { Test-Path $_ }) -join ';'
 
 $patches = @(Get-ChildItem (Join-Path $RepoRoot 'help') -Filter '*.vl' -Recurse -File |

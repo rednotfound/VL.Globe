@@ -16,6 +16,7 @@
 		<VLDocument link="Layers\HowTo Style by a value.vl" tags="styleByValue,featureLayer,vectorStyle,choropleth,thematic,attribute,value,number,ramp,colors,gradient,min,max,data-driven" />
 		<VLDocument link="Layers\HowTo Style by a category.vl" tags="styleByCategory,featureLayer,vectorStyle,category,categorical,unique,values,match,attribute,colors,fallback,data-driven" />
 		<VLDocument link="Layers\HowTo Raise features by a value.vl" tags="extrusion,extrude,height,3d,choropleth,styleByValue,featureLayer,attribute,value,scale,polygon,raise,data-driven" />
+		<VLDocument link="Layers\HowTo Draw great-circle lines.vl" tags="great,circle,geodesic,densify,proj,flight,route,arc,shortest,path,distance,length,antimeridian,line,geometry" />
 		<VLDocument link="Layers\HowTo Keep tiles on disk.vl" tags="tileCache,cache,disk,folder,size,limit,clear,offline,tiles,vectorTiles,openStreetMap,xyzTiles,storage" />
 		<VLDocument link="Layers\HowTo Draw a graticule.vl" tags="graticule,grid,meridian,parallel,latitude,longitude,lines,layer" />
 	</Topic>
