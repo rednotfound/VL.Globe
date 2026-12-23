@@ -120,6 +120,22 @@ VL.Globe takes, so FromGeoJSON links into FeatureLayer as it is.
 | labels and icons | through the engine's existing symbol placement (screen-facing, collision, hidden behind terrain), as the basemap's |
 | GeoJSON | a help patch FromGeoJSON -> FeatureLayer; VL.Globe depends on VL.NetTopologySuite.GeoJSON 0.0.4-alpha |
 
+## 3c. Decided, round 3 (the user, 2026-12-23) - the foundation's nodes
+
+Facts: [research/STYLE-PROPS-ANTIMERIDIAN.md](research/STYLE-PROPS-ANTIMERIDIAN.md) (MapLibre/deck.gl/VL.Mapsui properties,
+the antimeridian and the poles, what a point style is called).
+
+| node / question | decision | differs from VL.Mapsui |
+|---|---|---|
+| `MarkerStyle` | Shape (Circle, Square, Triangle, Diamond, Cross, X, Star; Circle), Size (diameter, 10), Units (Pixels/Metres; Pixels), Fill Color, Outline Color, Outline Width (0), Rotation (cycles, clockwise); every shape drawn in the shader (SDF), no image. Named as ArcGIS/QGIS/Leaflet do: most libraries call it a marker, point or symbol, and only the circle-only ones say "circle" (the user doubted "CircleStyle") | Mapsui: SymbolStyle, 3 shapes, Scale x 32 px |
+| `IconStyle` | Image (SKImage, from vvvv's ImageReader), Size (x the image, 1), Rotation (cycles, clockwise as MapLibre's icon-rotate), Anchor (Center), Offset (px), Allow Overlap (off); faces the screen, collision as the basemap's | Mapsui: SymbolStyle (Image), no Offset / Allow Overlap |
+| `LabelStyle` | Style (under the labels), Attribute, Size (14), Color (black), Halo Color (white .9), Halo Width (2), Offset (px), Allow Overlap (off); CJK through the engine's fonts. A halo by default (MapLibre has none) so labels read on any map; Offset in px, not ems | Mapsui: Size 12, Background Color, no Allow Overlap |
+| `VectorStyle` | + Line Dash (in line widths), Line Cap (Butt), Line Join (Round; MapLibre's default is Miter) | same as Mapsui |
+| `StyleByGeometry` | Point, Line, Polygon | same |
+| antimeridian | longitudes past +-180 (MapLibre's own example) and RFC-cut parts both drawn right, no outline along the cut; a jump over 180 degrees is NOT turned into the short way (it would break rings closed along +-180 such as Natural Earth's Antarctica) - an option later if wanted | - |
+| poles | vectors stop at +-85.05 degrees as now; parts beyond are reported in Error Message; filling to the pole later (MapLibre's globe has the same open issue, #6072) | - |
+| order of work | 1 correctness (a test per geometry kind, the empty-point crash, SRID, errors reported, antimeridian), 2 GeoJSON help, 3 VectorStyle line pins, 4 MarkerStyle, 5 IconStyle, 6 LabelStyle, 7 StyleByGeometry; each seen in vvvv; any decision the design does not cover is asked first | - |
+
 ## 4. The open design question under everything: how data enters a layer
 
 - **deck.gl:** `data` plus accessors.
