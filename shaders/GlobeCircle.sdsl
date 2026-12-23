@@ -28,6 +28,8 @@ shader GlobeCircle : ShaderBase
         stage float GcOpacity;
         stage float GcStrokeWidth;
         stage float GcStrokeOpacity;
+        stage float GcMarker;           // VL.Globe's MarkerStyle: MarkerShape's number, 0 MapLibre's circle
+        stage float GcRotation;         // the marker's rotation, clockwise from the screen's up, in cycles
         stage float GcColorV;
         stage float GcStrokeColorV;
         stage float GcRadiusV;
@@ -121,7 +123,9 @@ shader GlobeCircle : ShaderBase
         // (scaled with the map) or the centre's w (not)
         float2 extrude = float2(streams.GcExtrudeIn);
         float2 toClip = float2(2 / GcViewport.x, -2 / GcViewport.y) * GcDevicePixelRatio;
-        clip.xy += extrude * (radius + strokeWidth) * toClip * (GcScaleWithMap > 0.5 ? GcCameraToCenter : clip.w);
+        // a marker's quad holds its shape turned any way: a square's corner is sqrt 2 of its half side out; 1 px to blend
+        float extent = GcMarker > 0.5 ? radius * 1.4143 + strokeWidth + 1 : radius + strokeWidth;
+        clip.xy += extrude * extent * toClip * (GcScaleWithMap > 0.5 ? GcCameraToCenter : clip.w);
         streams.ShadingPosition = hidden ? float4(-2, -2, -2, 1) : clip;
         float antialiasBlur = -max(1.0 / GcDevicePixelRatio / (radius + strokeWidth), blur);
         streams.GcData = float3(extrude, antialiasBlur);
@@ -130,7 +134,77 @@ shader GlobeCircle : ShaderBase
         streams.GcShape = float2(radius, strokeWidth);
     }
 
+    // MarkerStyle's shapes as distance functions (Inigo Quilez's 2D distance functions, iquilezles.org/articles/distfunctions2d),
+    // y up, negative inside; r half the size: every shape fits a square of the size, its box centred on the point
+    float MarkerDistance(float2 p, float r, float kind)
+    {
+        if (kind < 1.5)   // square
+        {
+            float2 d = abs(p) - r;
+            return length(max(d, 0)) + min(max(d.x, d.y), 0);
+        }
+        if (kind < 2.5)   // triangle, pointing up: equilateral, as wide as the size
+        {
+            const float k = 1.7320508;
+            p.y += r / (2 * k);
+            p.x = abs(p.x) - r;
+            p.y = p.y + r / k;
+            if (p.x + k * p.y > 0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2;
+            p.x -= clamp(p.x, -2 * r, 0);
+            return -length(p) * sign(p.y);
+        }
+        if (kind < 3.5)   // diamond
+            return (abs(p.x) + abs(p.y) - r) * 0.70710678;
+        if (kind < 5.5)   // cross; X is the cross turned an eighth. Arms a quarter of the size wide
+        {
+            if (kind > 4.5) p = float2(p.x + p.y, p.y - p.x) * 0.70710678;
+            p = abs(p);
+            if (p.y > p.x) p = p.yx;
+            float2 b = float2(r, r * 0.25);
+            float2 q = p - b;
+            float m = max(q.y, q.x);
+            float2 w = m > 0 ? q : float2(b.y - p.x, -m);
+            return sign(m) * length(max(w, 0));
+        }
+        // star, five points, one up
+        const float2 k1 = float2(0.809016994375, -0.587785252292);
+        const float2 k2 = float2(-0.809016994375, -0.587785252292);
+        p.x = abs(p.x);
+        p -= 2 * max(dot(k1, p), 0) * k1;
+        p -= 2 * max(dot(k2, p), 0) * k2;
+        p.x = abs(p.x);
+        p.y -= r;
+        float2 ba = 0.45 * float2(-k1.y, k1.x) - float2(0, 1);
+        float h = clamp(dot(p, ba) / dot(ba, ba), 0, r);
+        return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+    }
+
     stage override void PSMain()
+    {
+        if (GcMarker > 0.5)
+        {
+            float radius = streams.GcShape.x, strokeWidth = streams.GcShape.y;
+            float extent = radius * 1.4143 + strokeWidth + 1;
+            float2 q = streams.GcData.xy * extent;
+            q.y = -q.y;   // the extrusion's y is down the screen
+            // the shape turned clockwise: the point turned the other way into the shape's frame
+            float a = GcRotation * 6.283185307, s = sin(a), c = cos(a);
+            q = float2(q.x * c - q.y * s, q.x * s + q.y * c);
+            float d = MarkerDistance(q, radius, GcMarker);
+            float w = max(fwidth(d), 0.0001);
+            float inside = saturate(0.5 - d / w);
+            float outline = strokeWidth < 0.01 ? inside : saturate(0.5 - (d - strokeWidth) / w);
+            float4 mc = streams.GcFill * inside + streams.GcStroke * (outline - inside);
+            if (mc.a < 0.5 / 255.0) discard;
+            streams.ColorTarget = mc;
+        }
+        else
+        {
+            streams.ColorTarget = CircleColor();
+        }
+    }
+
+    float4 CircleColor()
     {
         float2 extrude = streams.GcData.xy;
         float extrudeLength = length(extrude);
@@ -141,6 +215,6 @@ shader GlobeCircle : ShaderBase
         float4 c = opacityT * lerp(streams.GcFill, streams.GcStroke, colorT);
         const float epsilon = 0.5 / 255.0;
         if (c.r < epsilon && c.g < epsilon && c.b < epsilon && c.a < epsilon) discard;
-        streams.ColorTarget = c;
+        return c;
     }
 };

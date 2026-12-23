@@ -11,13 +11,13 @@ namespace VL.Globe.Tests.Gpu;
 public class StyleByValueDrawFacts
 {
     static readonly GeometryFactory F = new();
-    const double W = 200, H = 150, FovY = Math.PI / 4;
+    internal const double W = 200, H = 150, FovY = Math.PI / 4;
 
     static Geometry Box(double w, double s, double e, double n) =>
         F.CreatePolygon(new[] { new Coordinate(w, s), new Coordinate(e, s), new Coordinate(e, n), new Coordinate(w, n), new Coordinate(w, s) });
 
     // the layer drawn by the globe's path at the view of the hash, read back (RGBA)
-    static byte[] Draw(GlobeLayer layer, string hash)
+    internal static byte[] Draw(GlobeLayer layer, string hash)
     {
         var v = new GlobeView { MinHeight = 1, Width = W, Height_px = H, FovY = FovY, TiltByZoomLimit = false };
         v.ProjX = 1 / Math.Tan(FovY / 2) / (W / H); v.ProjY = 1 / Math.Tan(FovY / 2);

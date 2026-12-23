@@ -26,8 +26,34 @@ namespace VL.Globe;
 // OpenStreetMap and XyzTiles too (TileSources.cs) - as in Mapsui, MapLibre, OpenLayers and deck.gl, the
 // basemap being the bottom one.
 
+/// <summary>How shapes are drawn: the output of VectorStyle, MarkerStyle and the nodes that vary a style by attribute.</summary>
+// One public type for every style node and every Style pin (docs/DESIGN-DATAVIZ.md, the user 2026-12-23), as VL.Mapsui's
+// IStyle. Inside, a layer draws one form: a VectorStyle whose points may be markers (Resolve).
+public abstract record GlobeStyle
+{
+    // a MarkerStyle alone styles the points; lines and polygons in VectorStyle's defaults (the user, 2026-12-23)
+    internal static GlobeVectorStyle Resolve(GlobeStyle? style) => style switch
+    {
+        GlobeVectorStyle v => v,
+        GlobeMarkerStyle m => GlobeVectorStyle.Default with { Marker = m },
+        _ => GlobeVectorStyle.Default,
+    };
+}
+
+/// <summary>The shape of a marker.</summary>
+public enum MarkerShape { Circle, Square, Triangle, Diamond, Cross, X, Star }
+
+/// <summary>How points are drawn: a shape of a size in pixels, facing the screen.</summary>
+// Drawn by the GPU's circle path with the shape's distance function in the shader (GlobeCircle.sdsl), no image
+// (docs/DESIGN-DATAVIZ.md 3c). Pixels only, facing the screen: the user, 2026-12-23, "如果是marker的话，其实大小不应该依照
+// 地面吧，应该是屏幕像素尺寸" - a size on the ground is a buffered polygon.
+public sealed record GlobeMarkerStyle(MarkerShape Shape, float Size, Color4 FillColor, Color4 OutlineColor, float OutlineWidth, float Rotation) : GlobeStyle
+{
+    public override string ToString() => $"MarkerStyle {Shape} {Size}";
+}
+
 /// <summary>How a vector layer is drawn: fill, line colour and width in pixels, the line's dashes, ends and corners.</summary>
-public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float LineWidth)
+public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float LineWidth) : GlobeStyle
 {
     internal static readonly GlobeVectorStyle Default = new(new Color4(1, 0, 0, 0.3f), new Color4(1, 0, 0, 1), 2f);
 
@@ -38,6 +64,8 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     internal IReadOnlyList<float> LineDash { get; init; } = Array.Empty<float>();
     internal SKStrokeCap LineCap { get; init; } = SKStrokeCap.Butt;
     internal SKStrokeJoin LineJoin { get; init; } = SKStrokeJoin.Round;
+    /// <summary>The points drawn as this marker; null: as small circles in the line colour.</summary>
+    internal GlobeMarkerStyle? Marker { get; init; }
 
     // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
     // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
@@ -64,7 +92,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
             if (by(feature) is not { } l) return null;
             look = l with { Fill = Faded(l.Fill, Fade), Line = Faded(l.Line, Fade) };
         }
-        else look = new FeatureLook(FillColor, LineColor, LineWidth);
+        else look = PlainLook(feature.Geometry);
         if (Height is { } height)
         {
             if (height(feature) is not { } metres) return null;
@@ -75,6 +103,12 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
 
     static Color4 Faded(Color4 c, float o) => new(c.R, c.G, c.B, c.A * o);
 
+    // a point's look is the marker's when there is one: fill, outline colour, outline width, size
+    internal FeatureLook PlainLook(Geometry? geometry)
+        => Marker is { } m && geometry is IPuntal
+            ? new FeatureLook(m.FillColor, m.OutlineColor, m.OutlineWidth, Size: m.Size)
+            : new FeatureLook(FillColor, LineColor, LineWidth);
+
     // a hand-written ToString: the generated one would print the delegates
     public override string ToString() => IsDataDriven ? "VectorStyle (by feature)" : $"VectorStyle {FillColor} {LineColor} {LineWidth}";
 
@@ -83,7 +117,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     // stay compared by reference (the style nodes hand out the same instance while their inputs hold).
     public bool Equals(GlobeVectorStyle? other) => other is not null && FillColor == other.FillColor && LineColor == other.LineColor
         && LineWidth == other.LineWidth && LineCap == other.LineCap && LineJoin == other.LineJoin
-        && LineDash.SequenceEqual(other.LineDash) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
+        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
         && Needs == other.Needs && Fade == other.Fade;
 
     public override int GetHashCode()
@@ -91,13 +125,13 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
         var h = new HashCode();
         h.Add(FillColor); h.Add(LineColor); h.Add(LineWidth); h.Add(LineCap); h.Add(LineJoin);
         foreach (var d in LineDash) h.Add(d);
-        h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
+        h.Add(Marker); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
         return h.ToHashCode();
     }
 }
 
-/// <summary>One feature's look: its fill and line colour, line width in pixels, and for an extruded polygon its height in metres.</summary>
-internal readonly record struct FeatureLook(Color4 Fill, Color4 Line, float Width, double? Height = null);
+/// <summary>One feature's look: its fill and line colour, line width in pixels, for an extruded polygon its height in metres, for a marker its size in pixels.</summary>
+internal readonly record struct FeatureLook(Color4 Fill, Color4 Line, float Width, double? Height = null, float Size = 0);
 
 /// <summary>Something drawn on the globe's surface: tiles, features or vector tiles, or a group of them. For Globe's or GlobeWindow's Input.</summary>
 public sealed class GlobeLayer
@@ -160,10 +194,10 @@ public sealed class GlobeLayer
         return h.ToHashCode();
     }
 
-    internal void Set(IEnumerable<Geometry?>? geometries, GlobeVectorStyle? style, bool enabled, string? name, float opacity = 1f)
+    internal void Set(IEnumerable<Geometry?>? geometries, GlobeStyle? style, bool enabled, string? name, float opacity = 1f)
     {
         Geometries = geometries?.Where(g => g is { IsEmpty: false }).Select(g => g!).ToList() ?? new List<Geometry>();
-        Style = Faded(style ?? GlobeVectorStyle.Default, opacity);
+        Style = Faded(GlobeStyle.Resolve(style), opacity);
         Enabled = enabled;
         Name = name ?? "";
         Looks = null;
@@ -178,6 +212,11 @@ public sealed class GlobeLayer
         {
             FillColor = new Color4(style.FillColor.R, style.FillColor.G, style.FillColor.B, style.FillColor.A * o),
             LineColor = new Color4(style.LineColor.R, style.LineColor.G, style.LineColor.B, style.LineColor.A * o),
+            Marker = style.Marker is { } m ? m with
+            {
+                FillColor = new Color4(m.FillColor.R, m.FillColor.G, m.FillColor.B, m.FillColor.A * o),
+                OutlineColor = new Color4(m.OutlineColor.R, m.OutlineColor.G, m.OutlineColor.B, m.OutlineColor.A * o),
+            } : null,
             Fade = style.Fade * o,
         };
     }
@@ -367,12 +406,29 @@ public static class GlobeStyleNodes
     /// <param name="lineCap">How a line's ends are drawn, and its dashes' ends.</param>
     /// <param name="lineJoin">How a line's corners are drawn.</param>
     [return: Pin(Name = "Output")]
-    public static GlobeVectorStyle VectorStyle(Color4? fillColor = null, Color4? lineColor = null, float lineWidth = 2f,
+    public static GlobeStyle VectorStyle(Color4? fillColor = null, Color4? lineColor = null, float lineWidth = 2f,
         IEnumerable<float>? lineDash = null, SKStrokeCap lineCap = SKStrokeCap.Butt, SKStrokeJoin lineJoin = SKStrokeJoin.Round)
-        => new(fillColor ?? GlobeVectorStyle.Default.FillColor, lineColor ?? GlobeVectorStyle.Default.LineColor, Math.Max(0, lineWidth))
+        => new GlobeVectorStyle(fillColor ?? GlobeVectorStyle.Default.FillColor, lineColor ?? GlobeVectorStyle.Default.LineColor, Math.Max(0, lineWidth))
         {
             LineDash = Dashes(lineDash), LineCap = lineCap, LineJoin = lineJoin,
         };
+
+    // docs/DESIGN-DATAVIZ.md 3c: ArcGIS's SimpleMarkerSymbol, QGIS's simple marker and Leaflet's marker name it; the shapes
+    // are QGIS's commonest seven. Fill red as VectorStyle's points; the outline outside the shape, as MapLibre's circle-stroke.
+    /// <summary>Points drawn as a shape - circle, square, triangle, diamond, cross, X or star - of a size in pixels.</summary>
+    /// <remarks>For FeatureLayer and Geometry. The shape faces the screen and keeps its size at any height. Lines and polygons are drawn in VectorStyle's defaults.</remarks>
+    /// <param name="shape">The shape.</param>
+    /// <param name="size">Its width in pixels.</param>
+    /// <param name="fillColor">Its fill. Unconnected gives red.</param>
+    /// <param name="outlineColor">Its outline. Unconnected gives white.</param>
+    /// <param name="outlineWidth">The outline's width in pixels, around the shape; 0 draws none.</param>
+    /// <param name="rotation">Clockwise from the screen's up, in cycles: 0.25 is a quarter turn.</param>
+    [return: Pin(Name = "Output")]
+    public static GlobeStyle MarkerStyle(MarkerShape shape = MarkerShape.Circle, float size = 10f, Color4? fillColor = null, Color4? outlineColor = null,
+        float outlineWidth = 0f, float rotation = 0f)
+        => new GlobeMarkerStyle(Enum.IsDefined(shape) ? shape : MarkerShape.Circle, float.IsFinite(size) ? Math.Max(0, size) : 0,
+            fillColor ?? new Color4(1, 0, 0, 1), outlineColor ?? new Color4(1, 1, 1, 1),
+            float.IsFinite(outlineWidth) ? Math.Max(0, outlineWidth) : 0, float.IsFinite(rotation) ? rotation : 0);
 
     // A dash needs one positive length and no negative one, else the line is solid (VL.Mapsui's MakePen: an all-zero
     // pattern would draw nothing); more than eight numbers are not drawn as dashes either (the shader's limit, said in
@@ -406,8 +462,9 @@ public sealed class GlobeFeatureLayerNode : IDisposable
     /// <param name="enabled">Hides the layer while off.</param>
     [return: Pin(Name = "Output")]
     public GlobeLayer Update(out bool success, out string errorMessage,
-        IEnumerable<IFeature>? features = null, GlobeVectorStyle? style = null, float opacity = 1f, string name = "Features", string attribution = "", bool enabled = true)
+        IEnumerable<IFeature>? features = null, GlobeStyle? style = null, float opacity = 1f, string name = "Features", string attribution = "", bool enabled = true)
     {
+        var resolved = GlobeStyle.Resolve(style);
         _layer.Attribution = attribution ?? "";
         // the features Pick can hand back: the ones whose geometry is drawn, in the same order
         var all = features?.ToList() ?? new List<IFeature>();
@@ -417,10 +474,10 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         var kept = index.Select(i => all[i]).ToList();
         int noLook = 0;
         List<FeatureLook>? looks = null;
-        if (style is { IsDataDriven: true })
+        if (resolved.IsDataDriven)
         {
             // a data-driven style: each feature's look; one without (its attribute missing) is not drawn, and counted
-            var faded = GlobeLayer.Faded(style, opacity);
+            var faded = GlobeLayer.Faded(resolved, opacity);
             looks = new List<FeatureLook>(kept.Count);
             var drawn = new List<IFeature>(kept.Count);
             var drawnGeometries = new List<Geometry>(kept.Count);
@@ -436,7 +493,7 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         var message = string.Join("; ", new[]
         {
             prepared.Replace("not drawn: empty", "not drawn: no geometry"),
-            GlobeLayer.NotDrawn(noLook, all.Count, style?.Needs ?? ""),
+            GlobeLayer.NotDrawn(noLook, all.Count, resolved.Needs),
         }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
@@ -467,7 +524,7 @@ public sealed class GlobeGeometryLayerNode : IDisposable
     /// <param name="enabled">Hides the layer while off.</param>
     [return: Pin(Name = "Output")]
     public GlobeLayer Update(out bool success, out string errorMessage,
-        IEnumerable<Geometry>? geometries = null, GlobeVectorStyle? style = null, float opacity = 1f, string name = "Geometry", string attribution = "", bool enabled = true)
+        IEnumerable<Geometry>? geometries = null, GlobeStyle? style = null, float opacity = 1f, string name = "Geometry", string attribution = "", bool enabled = true)
     {
         _layer.Attribution = attribution ?? "";
         var all = geometries?.ToList() ?? new List<Geometry>();
@@ -475,7 +532,7 @@ public sealed class GlobeGeometryLayerNode : IDisposable
         _layer.Set(drawn, style, enabled, name, opacity);
         // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
         // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering
-        var message = style is { IsDataDriven: true } ? "the style reads attributes; geometries have none - use FeatureLayer"
+        var message = GlobeStyle.Resolve(style).IsDataDriven ? "the style reads attributes; geometries have none - use FeatureLayer"
             : prepared;
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
@@ -508,7 +565,7 @@ public sealed class GlobeVectorTilesNode : IDisposable
     // the service drawn until _service's style has loaded: changing a style (a Set... node) does not blank the layer
     Engine.VectorTiles.VectorTileService? _previous;
     MapLibreStyle? _loadedRead;   // the reader's value behind the style _service loads
-    (string Url, MapLibreStyle? Style, GlobeVectorStyle? Plain, string Cache) _key = ("\0", null, null, "");
+    (string Url, MapLibreStyle? Style, GlobeStyle? Plain, string Cache) _key = ("\0", null, null, "");
     int _loggedVersion = -1;
     // the default style is checked against the first tiles: none of its source layers in them = another schema
     bool _checkSchema, _fellBack;
@@ -533,7 +590,7 @@ public sealed class GlobeVectorTilesNode : IDisposable
     /// <param name="enabled">Fetches and draws while on.</param>
     [return: Pin(Name = "Output")]
     public GlobeLayer Update(out string attribution, out bool success, out string errorMessage,
-        [Pin(Name = "URL")] string url = "", MapLibreStyle? style = null, GlobeVectorStyle? vectorStyle = null,
+        [Pin(Name = "URL")] string url = "", MapLibreStyle? style = null, GlobeStyle? vectorStyle = null,
         string name = "VectorTiles", GlobeTileCache? cache = null, bool enabled = false)
     {
         cache ??= GlobeTileCache.Default;
@@ -548,7 +605,7 @@ public sealed class GlobeVectorTilesNode : IDisposable
             // three looks, in order (2026-12-17): the Style wired; plain colours when a Vector Style is wired instead;
             // else the default style, Liberty - on the user's URL too, as long as its tiles are OpenMapTiles'
             _checkSchema = style is null && vectorStyle is null;
-            Rebuild(url, style, _checkSchema ? null : vectorStyle, cache);
+            Rebuild(url, style, _checkSchema ? null : GlobeStyle.Resolve(vectorStyle), cache);
         }
         else if (_checkSchema && !_fellBack && _service?.Document is { } shown
                  && Engine.VectorTiles.VectorTilesStyles.OtherSchema(shown, out var seen))

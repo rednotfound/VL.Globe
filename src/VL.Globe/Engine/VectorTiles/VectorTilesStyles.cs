@@ -66,7 +66,7 @@ internal static class VectorTilesStyles
     internal static byte[] PlainStyle(string url, GlobeVectorStyle style)
     {
         string fill = GeometryStyle.Rgba(style.FillColor), line = GeometryStyle.Rgba(style.LineColor);
-        string width = style.LineWidth.ToString(C), radius = Math.Max(2, style.LineWidth * 2).ToString(C);
+        string width = style.LineWidth.ToString(C);
         var root = new JsonObject
         {
             ["version"] = 8,
@@ -75,7 +75,7 @@ internal static class VectorTilesStyles
             [
               {"id":"fill","type":"fill","source":"tiles","source-layer":"*","filter":["==",["geometry-type"],"Polygon"],"paint":{"fill-color":"{{{fill}}}","fill-antialias":false}},
               {"id":"line","type":"line","source":"tiles","source-layer":"*","filter":["!=",["geometry-type"],"Point"],"paint":{"line-color":"{{{line}}}","line-width":{{{width}}}{{{GeometryStyle.LineDashJson(style)}}}},"layout":{{{{GeometryStyle.LineLook(style)}}}}},
-              {"id":"point","type":"circle","source":"tiles","source-layer":"*","filter":["==",["geometry-type"],"Point"],"paint":{"circle-color":"{{{line}}}","circle-radius":{{{radius}}}}}
+              {{{GeometryStyle.PointLayer("tiles", "*", style, false)}}}
             ]
             """),
         };

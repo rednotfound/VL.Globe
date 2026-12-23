@@ -40,6 +40,7 @@
         'XyzTerrain'             = 'new\s+[\w\.]*XyzTerrainNode\('
         # Globe.Styles
         'VectorStyle'            = 'GlobeStyleNodes\.VectorStyle\('
+        'MarkerStyle'            = 'GlobeStyleNodes\.MarkerStyle\('
         'StyleByValue'           = 'new\s+[\w\.]*GlobeStyleByValueNode\('
         'StyleByCategory'        = 'new\s+[\w\.]*GlobeStyleByCategoryNode\('
         'Extrusion'              = 'new\s+[\w\.]*GlobeExtrusionNode\('

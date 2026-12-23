@@ -14,7 +14,7 @@ namespace VL.Globe;
 // defaultSymbol, QGIS Categorized), and size by value - here a polygon's height (MapLibre fill-extrusion with
 // ["get", ...], deck.gl's getElevation x elevationScale).
 //
-// Each is a style for FeatureLayer's Style pin: one type, GlobeVectorStyle, whose look may depend on the feature. The
+// Each is a style for FeatureLayer's Style pin: one type, GlobeStyle (inside, a GlobeVectorStyle), whose look may depend on the feature. The
 // looks are computed on the CPU by FeatureLayer and drawn by the GPU path every vector layer takes (GeometryStyle).
 //
 // Process nodes for their identity, as VL.Mapsui's: the layer rebuilds when its style changes, and a new style object
@@ -36,8 +36,8 @@ public sealed class GlobeStyleByValueNode
 {
     static readonly Color4[] DefaultRamp = { Hex(0xffffb2), Hex(0xfecc5c), Hex(0xfd8d3c), Hex(0xf03b20), Hex(0xbd0026) };
 
-    GlobeVectorStyle? _style;
-    (string, double, double, GlobeVectorStyle?, GlobeVectorStyle?) _key;
+    GlobeStyle? _style;
+    (string, double, double, GlobeStyle?, GlobeStyle?) _key;
     Color4[] _colors = Array.Empty<Color4>();
 
     /// <summary>How many times the style was built: it should reach 1 and stay there.</summary>
@@ -50,7 +50,7 @@ public sealed class GlobeStyleByValueNode
     /// <param name="maxStyle">The style at Max.</param>
     /// <param name="colors">Fill colours from Min to Max, evenly spaced. Fewer than two: the fill blends between the two styles.</param>
     /// <returns>A style for FeatureLayer.</returns>
-    public GlobeVectorStyle Update(string attribute = "", double min = 0, double max = 1, GlobeVectorStyle? minStyle = null, GlobeVectorStyle? maxStyle = null,
+    public GlobeStyle Update(string attribute = "", double min = 0, double max = 1, GlobeStyle? minStyle = null, GlobeStyle? maxStyle = null,
         IEnumerable<Color4>? colors = null)
     {
         var ramp = colors?.ToArray() ?? Array.Empty<Color4>();
@@ -59,20 +59,29 @@ public sealed class GlobeStyleByValueNode
         _key = key; _colors = ramp;
         StylesBuilt++;
 
-        var lo = minStyle ?? maxStyle ?? GlobeVectorStyle.Default;
-        var hi = maxStyle ?? minStyle ?? GlobeVectorStyle.Default;
+        var lo = GlobeStyle.Resolve(minStyle ?? maxStyle);
+        var hi = GlobeStyle.Resolve(maxStyle ?? minStyle);
+        // points as markers when either end is one: fill, outline and size between the two (the size by value: a
+        // proportional symbol)
+        var mlo = lo.Marker ?? hi.Marker;
+        var mhi = hi.Marker ?? mlo;
         bool unstyled = minStyle is null && maxStyle is null;
         var fills = ramp.Length >= 2 ? ramp : unstyled ? DefaultRamp : null;
         string name = attribute ?? "";
         return _style = GlobeVectorStyle.Default with
         {
             // the lines' dashes, ends and corners from the style wired (its colours are the ramp's ends)
-            LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin,
+            LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin, Marker = mlo,
             Needs = $"no number in '{name}'",
             ByFeature = f =>
             {
                 if (StyleValues.Number(f, name) is not { } v) return null;
                 double t = max == min ? (v >= max ? 1 : 0) : Math.Clamp((v - min) / (max - min), 0, 1);
+                if (mlo is not null && mhi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
+                    return new FeatureLook(fills is not null ? StyleValues.Ramp(fills, t) : Color4.Lerp(mlo.FillColor, mhi.FillColor, (float)t),
+                        Color4.Lerp(mlo.OutlineColor, mhi.OutlineColor, (float)t),
+                        mlo.OutlineWidth + (mhi.OutlineWidth - mlo.OutlineWidth) * (float)t,
+                        Size: mlo.Size + (mhi.Size - mlo.Size) * (float)t);
                 var fill = fills is not null ? StyleValues.Ramp(fills, t) : Color4.Lerp(lo.FillColor, hi.FillColor, (float)t);
                 // with no style wired the outline is the fill's colour: the default style's red around a blue square
                 // read as a highlight (seen offscreen, StyleByValueDrawFacts, 2026-12-23)
@@ -107,8 +116,8 @@ public sealed class GlobeStyleByCategoryNode
         GlobeStyleByValueNode.Hex(0x9c755f), GlobeStyleByValueNode.Hex(0xbab0ab),
     };
 
-    GlobeVectorStyle? _style;
-    (string, GlobeVectorStyle?) _key;
+    GlobeStyle? _style;
+    (string, GlobeStyle?) _key;
     string[] _values = Array.Empty<string>();
     Color4[] _colors = Array.Empty<Color4>();
 
@@ -120,7 +129,7 @@ public sealed class GlobeStyleByCategoryNode
     /// <param name="colors">The fill colour of each of Values. Unconnected: ten distinct colours, repeated.</param>
     /// <param name="style">Lines, and the fill of every other feature. Unconnected gives a default style.</param>
     /// <returns>A style for FeatureLayer.</returns>
-    public GlobeVectorStyle Update(string attribute = "", IEnumerable<string>? values = null, IEnumerable<Color4>? colors = null, GlobeVectorStyle? style = null)
+    public GlobeStyle Update(string attribute = "", IEnumerable<string>? values = null, IEnumerable<Color4>? colors = null, GlobeStyle? style = null)
     {
         var vs = values?.Select(v => v ?? "").ToArray() ?? Array.Empty<string>();
         var cs = colors?.ToArray() ?? Array.Empty<Color4>();
@@ -129,15 +138,18 @@ public sealed class GlobeStyleByCategoryNode
         _key = key; _values = vs; _colors = cs;
         StylesBuilt++;
 
-        var basis = style ?? GlobeVectorStyle.Default;
+        var basis = GlobeStyle.Resolve(style);
         var fills = new Dictionary<string, Color4>(StringComparer.Ordinal);
         int n = cs.Length > 0 ? Math.Min(vs.Length, cs.Length) : vs.Length;
         for (int i = 0; i < n; i++) fills.TryAdd(vs[i], cs.Length > 0 ? cs[i] : Tableau10[i % Tableau10.Length]);
         string name = attribute ?? "";
         return _style = basis with
         {
-            ByFeature = f => new FeatureLook(
-                StyleValues.Text(f, name) is { } v && fills.TryGetValue(v, out var c) ? c : basis.FillColor, basis.LineColor, basis.LineWidth),
+            // a point drawn as a marker takes the category's colour as its fill, the rest from the marker
+            ByFeature = f => basis.PlainLook(f.Geometry) with
+            {
+                Fill = StyleValues.Text(f, name) is { } v && fills.TryGetValue(v, out var c) ? c : basis.PlainLook(f.Geometry).Fill,
+            },
         };
     }
 }
@@ -154,8 +166,8 @@ public sealed class GlobeStyleByCategoryNode
 [ProcessNode(Name = "Extrusion", Category = "Globe.Styles")]
 public sealed class GlobeExtrusionNode
 {
-    GlobeVectorStyle? _style;
-    (GlobeVectorStyle?, string, double) _key;
+    GlobeStyle? _style;
+    (GlobeStyle?, string, double) _key;
 
     /// <summary>How many times the style was built: it should reach 1 and stay there.</summary>
     internal int StylesBuilt { get; private set; }
@@ -164,13 +176,13 @@ public sealed class GlobeExtrusionNode
     /// <param name="attribute">The name of the numeric attribute that gives the height.</param>
     /// <param name="scale">Metres for one unit of the attribute: 1 for heights in metres, 3 for storeys.</param>
     [return: Pin(Name = "Output")]
-    public GlobeVectorStyle Update(GlobeVectorStyle? input = null, string attribute = "", double scale = 1)
+    public GlobeStyle Update(GlobeStyle? input = null, string attribute = "", double scale = 1)
     {
         var key = (input, attribute ?? "", scale);
         if (_style is not null && key.Equals(_key)) return _style;
         _key = key;
         StylesBuilt++;
-        var basis = input ?? GlobeVectorStyle.Default;
+        var basis = GlobeStyle.Resolve(input);
         string name = attribute ?? "";
         var needs = $"no number in '{name}'";
         return _style = basis with

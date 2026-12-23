@@ -643,6 +643,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                     SetCircle(circleParameters, "GcOpacity", (float)p.Opacity);
                     SetCircle(circleParameters, "GcStrokeWidth", (float)p.StrokeWidth);
                     SetCircle(circleParameters, "GcStrokeOpacity", (float)p.StrokeOpacity);
+                    SetCircle(circleParameters, "GcMarker", (float)p.Shape);
+                    SetCircle(circleParameters, "GcRotation", (float)p.Rotation);
                     float V(CirclePerFeature bit) => (p.PerFeature & bit) != 0 ? 1f : 0f;
                     SetCircle(circleParameters, "GcColorV", V(CirclePerFeature.Color));
                     SetCircle(circleParameters, "GcStrokeColorV", V(CirclePerFeature.StrokeColor));

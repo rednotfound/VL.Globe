@@ -165,7 +165,11 @@ internal sealed class VectorSource : StyleSource
 internal sealed class MapStyleDocument
 {
     public sealed record Layer(string Id, string Type, string? Source, string? SourceLayer, JsonElement? Filter,
-        JsonElement Paint, JsonElement Layout, double MinZoom, double MaxZoom);
+        JsonElement Paint, JsonElement Layout, double MinZoom, double MaxZoom)
+    {
+        /// <summary>The layer's metadata, the spec's place for what the style's author adds: VL.Globe's marker shape.</summary>
+        public JsonElement? Metadata { get; init; }
+    }
 
     public List<Layer> Layers = new();
     public Dictionary<string, StyleSource> Sources = new();
@@ -417,7 +421,8 @@ internal sealed class MapStyleDocument
                 doc.Layers.Add(new Layer(id, type, source, sourceLayer,
                     l.TryGetProperty("filter", out var f) ? f.Clone() : null, paint, layout,
                     l.TryGetProperty("minzoom", out var mn) ? mn.GetDouble() : 0,
-                    l.TryGetProperty("maxzoom", out var mx) ? mx.GetDouble() : 24));
+                    l.TryGetProperty("maxzoom", out var mx) ? mx.GetDouble() : 24)
+                { Metadata = l.TryGetProperty("metadata", out var md) && md.ValueKind == JsonValueKind.Object ? md.Clone() : null });
             }
             catch (StyleUnsupportedException e) when (lenient) { doc.Skip($"{id}: {e.Message}"); }
         }

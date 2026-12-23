@@ -20,7 +20,7 @@ public class StyleByValueFacts
 
     static readonly Color4 Black = new(0, 0, 0, 1), White = new(1, 1, 1, 1);
 
-    static GlobeLayer Layer(GlobeVectorStyle style, out bool success, out string error, params IFeature[] features)
+    static GlobeLayer Layer(GlobeStyle style, out bool success, out string error, params IFeature[] features)
         => new GlobeFeatureLayerNode().Update(out success, out error, features, style);
 
     [Fact]

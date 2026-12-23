@@ -21,7 +21,7 @@ public class LineLookFacts
     [Fact]
     public void UnconnectedTheLineIsSolidWithButtEndsAndRoundCorners()
     {
-        var style = GlobeStyleNodes.VectorStyle();
+        var style = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle());
         Assert.Empty(style.LineDash);
         Assert.Equal(SKStrokeCap.Butt, style.LineCap);
         Assert.Equal(SKStrokeJoin.Round, style.LineJoin);
@@ -34,7 +34,7 @@ public class LineLookFacts
     [Fact]
     public void ThePinsBecomeMapLibresLineProperties()
     {
-        var style = GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 1f }, lineCap: SKStrokeCap.Round, lineJoin: SKStrokeJoin.Miter);
+        var style = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 1f }, lineCap: SKStrokeCap.Round, lineJoin: SKStrokeJoin.Miter));
         var line = LineLayer(style);
         Assert.Equal(new[] { 2.0, 1.0 }, line.GetProperty("paint").GetProperty("line-dasharray").EnumerateArray().Select(e => e.GetDouble()));
         Assert.Equal("round", line.GetProperty("layout").GetProperty("line-cap").GetString());
@@ -49,28 +49,28 @@ public class LineLookFacts
     [InlineData(new float[] { 2, -1 })]
     [InlineData(new float[] { float.NaN, 1 })]
     public void APatternWithNothingToDrawIsASolidLine(float[] dash)
-        => Assert.Empty(GlobeStyleNodes.VectorStyle(lineDash: dash).LineDash);
+        => Assert.Empty(((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: dash)).LineDash);
 
     // VectorStyle is a static node: a new style with a new array every frame. A layer's signature hashes the style, so
     // compared by reference the layer would be rebuilt every frame.
     [Fact]
     public void TheSameInputsMakeAnEqualStyleEveryFrame()
     {
-        var a = GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 1f });
-        var b = GlobeStyleNodes.VectorStyle(lineDash: new List<float> { 2f, 1f });
+        var a = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 1f }));
+        var b = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: new List<float> { 2f, 1f }));
         Assert.Equal(a, b);
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
-        Assert.NotEqual(a, GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 2f }));
+        Assert.NotEqual(a, ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: new[] { 2f, 2f })));
         Assert.NotEqual(a, a with { LineCap = SKStrokeCap.Square });
     }
 
     [Fact]
     public void DataDrivenStylesKeepTheLinesLook()
     {
-        var basis = GlobeStyleNodes.VectorStyle(lineDash: new[] { 3f, 1f }, lineCap: SKStrokeCap.Square, lineJoin: SKStrokeJoin.Bevel);
+        var basis = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: new[] { 3f, 1f }, lineCap: SKStrokeCap.Square, lineJoin: SKStrokeJoin.Bevel));
         var byCategory = new GlobeStyleByCategoryNode().Update("kind", new[] { "a" }, style: basis);
         var byValue = new GlobeStyleByValueNode().Update("v", 0, 1, basis, basis);
-        foreach (var s in new[] { byCategory, byValue })
+        foreach (var s in new[] { byCategory, byValue }.Cast<GlobeVectorStyle>())
         {
             Assert.Equal(new[] { 3f, 1f }, s.LineDash);
             Assert.Equal(SKStrokeCap.Square, s.LineCap);
@@ -86,7 +86,7 @@ public class LineLookFacts
     [Fact]
     public void ADashOfMoreThanEightNumbersIsRefused()
     {
-        var style = GlobeStyleNodes.VectorStyle(lineDash: Enumerable.Repeat(1f, 10));
+        var style = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineDash: Enumerable.Repeat(1f, 10)));
         using var doc = JsonDocument.Parse(GeometryStyle.Json(new Geometry[] { Line }, style));
         var parsed = MapStyleDocument.Parse(doc.RootElement.Clone(), lenient: false);
         int line = Enumerable.Range(0, parsed.Layers.Count).First(i => parsed.Layers[i].Id == "line");

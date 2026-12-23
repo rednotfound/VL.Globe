@@ -39,7 +39,7 @@ internal static class GeometryStyle
                 var k = looks[i];
                 sb.Append("\"f\":\"").Append(Rgba(k.Fill)).Append("\",\"l\":\"").Append(Rgba(k.Line))
                   .Append("\",\"w\":").Append(Math.Max(0, k.Width).ToString("R", C))
-                  .Append(",\"r\":").Append(Math.Max(2, k.Width * 2).ToString("R", C));
+                  .Append(",\"r\":").Append((style.Marker is not null && k.Size > 0 ? k.Size / 2 : Math.Max(2, k.Width * 2)).ToString("R", C));
                 if (k.Height is { } h) { sb.Append(",\"h\":").Append(Math.Max(0, h).ToString("R", C)); extruded = true; }
             }
             sb.Append("},\"geometry\":");
@@ -47,12 +47,12 @@ internal static class GeometryStyle
             sb.Append('}');
         }
         sb.Append("]}}},\"layers\":[");
-        if (looks is not null) { Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style)); sb.Append("]}"); return sb.ToString(); }
+        if (looks is not null) { Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style)); sb.Append(PointLayer("shapes", "", style, true)).Append("]}"); return sb.ToString(); }
         string fill = Rgba(style.FillColor), line = Rgba(style.LineColor);
         string width = style.LineWidth.ToString(C);
         sb.Append($"{{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{{\"fill-color\":\"{fill}\",\"fill-antialias\":false}}}},");
         sb.Append($"{{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":[\"!=\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"line-color\":\"{line}\",\"line-width\":{width}{LineDashJson(style)}}},\"layout\":{{{LineLook(style)}}}}},");
-        sb.Append($"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"circle-color\":\"{line}\",\"circle-radius\":{Math.Max(2, style.LineWidth * 2).ToString(C)}}}}}");
+        sb.Append(PointLayer("shapes", "", style, false));
         sb.Append("]}");
         return sb.ToString();
     }
@@ -71,7 +71,7 @@ internal static class GeometryStyle
     internal static string LineDashJson(GlobeVectorStyle style)
         => style.LineDash.Count == 0 ? "" : ",\"line-dasharray\":[" + string.Join(",", style.LineDash.Select(d => d.ToString("R", C))) + "]";
 
-    static void Layers(StringBuilder sb, bool extruded, float fade, string lineLook, string dash = "")
+    static void Layers(StringBuilder sb, bool extruded, float fade, string lineLook, string dash)
     {
         if (extruded)
             sb.Append("{\"id\":\"extrusion\",\"type\":\"fill-extrusion\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],")
@@ -82,7 +82,26 @@ internal static class GeometryStyle
         string lines = extruded ? "[\"==\",[\"geometry-type\"],\"LineString\"]" : "[\"!=\",[\"geometry-type\"],\"Point\"]";
         sb.Append("{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":").Append(lines)
           .Append(",\"paint\":{\"line-color\":[\"get\",\"l\"],\"line-width\":[\"get\",\"w\"]").Append(dash).Append("},\"layout\":{").Append(lineLook).Append("}},");
-        sb.Append("{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]}}");
+    }
+
+    // The points: small circles in the line colour, or MarkerStyle's marker (docs/DESIGN-DATAVIZ.md 3c) - MapLibre's circle
+    // with its fill, stroke and radius (half the size), kept the same size on screen at any tilt (circle-pitch-scale
+    // viewport: the user, 2026-12-23, a marker is screen pixels); the shape and its rotation, which MapLibre's circle
+    // has not, in the layer's metadata, which the spec leaves to the style's author (read by GpuStyleLayer.CircleOf).
+    // perFeature: the paint read from each feature's f, l, w, r.
+    internal static string PointLayer(string source, string sourceLayer, GlobeVectorStyle style, bool perFeature)
+    {
+        var m = style.Marker;
+        string paint = m is null
+            ? perFeature ? "\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]"
+                : $"\"circle-color\":\"{Rgba(style.LineColor)}\",\"circle-radius\":{Math.Max(2, style.LineWidth * 2).ToString(C)}"
+            : (perFeature
+                ? "\"circle-color\":[\"get\",\"f\"],\"circle-radius\":[\"get\",\"r\"],\"circle-stroke-color\":[\"get\",\"l\"],\"circle-stroke-width\":[\"get\",\"w\"]"
+                : $"\"circle-color\":\"{Rgba(m.FillColor)}\",\"circle-radius\":{(m.Size / 2).ToString("R", C)},\"circle-stroke-color\":\"{Rgba(m.OutlineColor)}\",\"circle-stroke-width\":{m.OutlineWidth.ToString("R", C)}")
+              + ",\"circle-pitch-scale\":\"viewport\"";
+        string meta = m is null ? "" : $",\"metadata\":{{\"vl-globe:marker\":\"{m.Shape.ToString().ToLowerInvariant()}\",\"vl-globe:rotation\":{m.Rotation.ToString("R", C)}}}";
+        string layer = sourceLayer.Length == 0 ? "" : $",\"source-layer\":\"{sourceLayer}\"";
+        return $"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"{source}\"{layer},\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{{{paint}}}{meta}}}";
     }
 
     // the draped path's colours (GlobeNode.ToSk): the channels as they are, 0..255

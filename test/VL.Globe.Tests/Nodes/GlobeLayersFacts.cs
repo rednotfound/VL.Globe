@@ -28,7 +28,7 @@ public class GlobeLayersFacts
         Assert.Equal(a.Signature(), b.Signature());
         b.Set(new[] { Square(new TileKey(10, 910, 403)) }, null, true, "x");
         Assert.NotEqual(a.Signature(), b.Signature());
-        var c = new GlobeLayer(); c.Set(new[] { Square(T) }, GlobeStyleNodes.VectorStyle(lineWidth: 5), true, "x");
+        var c = new GlobeLayer(); c.Set(new[] { Square(T) }, ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle(lineWidth: 5)), true, "x");
         Assert.NotEqual(a.Signature(), c.Signature());     // a style change redraws too
     }
 
@@ -69,7 +69,7 @@ public class GlobeLayersFacts
     [Fact]
     public void AnUnwiredStyleIsTheDefault()
     {
-        var s = GlobeStyleNodes.VectorStyle();
+        var s = ((GlobeVectorStyle)GlobeStyleNodes.VectorStyle());
         Assert.Equal(new Color4(1, 0, 0, 1), s.LineColor);
         Assert.Equal(0.3f, s.FillColor.A, 3);
         Assert.Equal(2f, s.LineWidth);

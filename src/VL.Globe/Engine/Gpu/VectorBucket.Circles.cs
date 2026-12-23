@@ -33,8 +33,9 @@ internal struct CircleVertex
 }
 
 /// <summary>A circle layer's paint this frame at the camera's zoom, and which of it comes from the vertices.</summary>
+// Shape, Rotation: VL.Globe's MarkerStyle (docs/DESIGN-DATAVIZ.md 3c), from the layer's metadata - 0 is MapLibre's circle
 internal sealed record CirclePaint(StyleColor Color, StyleColor StrokeColor, double Radius, double Blur, double Opacity,
-    double StrokeWidth, double StrokeOpacity, bool ScaleWithMap, CirclePerFeature PerFeature);
+    double StrokeWidth, double StrokeOpacity, bool ScaleWithMap, CirclePerFeature PerFeature, int Shape = 0, double Rotation = 0);
 
 [Flags]
 internal enum CirclePerFeature { None = 0, Color = 1, StrokeColor = 2, Radius = 4, Blur = 8, Opacity = 16, StrokeWidth = 32, StrokeOpacity = 64 }
@@ -44,6 +45,10 @@ internal sealed partial class GpuStyleLayer
     public bool IsCircle => Layer.Type == "circle";
     public JsonElement? CircleRadius, CircleBlur, StrokeWidth, StrokeColor, StrokeOpacity;
     public CirclePerFeature CirclePerFeature;
+    // MarkerStyle's shape (MarkerShape's number, 0 a circle) and rotation in cycles, from the layer's metadata
+    // ("vl-globe:marker", "vl-globe:rotation", written by GeometryStyle.PointLayer); a style without them draws circles
+    public int MarkerShape;
+    public double MarkerRotation;
 
     static GpuStyleLayer CircleOf(int index, MapStyleDocument.Layer l)
     {
@@ -62,6 +67,14 @@ internal sealed partial class GpuStyleLayer
         Flag(g.Opacity, CirclePerFeature.Opacity); Flag(g.StrokeWidth, CirclePerFeature.StrokeWidth);
         Flag(g.StrokeOpacity, CirclePerFeature.StrokeOpacity);
         g.CirclePerFeature = f;
+        if (l.Metadata is { } meta)
+        {
+            if (meta.TryGetProperty("vl-globe:marker", out var shape) && shape.ValueKind == JsonValueKind.String
+                && Enum.TryParse<global::VL.Globe.MarkerShape>(shape.GetString(), ignoreCase: true, out var kind))
+                g.MarkerShape = (int)kind;
+            if (meta.TryGetProperty("vl-globe:rotation", out var turn) && turn.ValueKind == JsonValueKind.Number && double.IsFinite(turn.GetDouble()))
+                g.MarkerRotation = turn.GetDouble();
+        }
         return g;
     }
 
@@ -79,7 +92,7 @@ internal sealed partial class GpuStyleLayer
             C(Color, CirclePerFeature.Color, StyleColor.Black), C(StrokeColor, CirclePerFeature.StrokeColor, StyleColor.Black),
             N(CircleRadius, CirclePerFeature.Radius, 5), N(CircleBlur, CirclePerFeature.Blur, 0), N(Opacity, CirclePerFeature.Opacity, 1),
             N(StrokeWidth, CirclePerFeature.StrokeWidth, 0), N(StrokeOpacity, CirclePerFeature.StrokeOpacity, 1),
-            Expression.String(Get(l.Paint, "circle-pitch-scale"), ctx, "map") == "map", f);
+            Expression.String(Get(l.Paint, "circle-pitch-scale"), ctx, "map") == "map", f, MarkerShape, MarkerRotation);
         // GL JS draw_circle.ts: nothing to draw when neither the fill nor the stroke shows
         if (f == CirclePerFeature.None && paint.Opacity == 0 && (paint.StrokeWidth == 0 || paint.StrokeOpacity == 0)) return null;
         return paint;

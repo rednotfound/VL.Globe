@@ -1378,3 +1378,16 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   likely the same gap as symbol-placement/line-overscaled), and a width by zoom and feature (GL JS's per-vertex floorwidth).
 - Seen, not caused here: a thin brighter line inside the translucent station square of "HowTo Draw shapes on the globe"
   (HEAD's build shows it too) - a tile seam where two translucent fills overlap. Not yet looked into.
+
+## 2026-12-23 — MarkerStyle: one style type, shapes in the circle shader
+
+- **Widening the style nodes' type broke the tests, not the patches**: VectorStyle and the data-driven nodes now give
+  `GlobeStyle`; tests that read `.LineColor` off a node's output need a cast. Patches link by pin id and an upcast links.
+- **What MapLibre's circle has not (a shape, a rotation) goes in the layer's `metadata`**: the spec leaves it to the
+  style's author, so the generated style stays valid MapLibre. MapStyleDocument kept no metadata until now.
+- **A marker is screen pixels** (the user revised Pixels/Metres the same hour): `circle-pitch-scale` viewport, or a
+  tilted view shrinks far markers (MapLibre's default, map, scales them with the perspective).
+- **Two mutations, both caught**: the rotation turned the other way (RotationTurnsClockwise failed), the shape uniform
+  forced to the circle (10 of 13 failed). A first-run green on a new GPU test proves nothing until then.
+- The generated help opens with vvvv's `*` (changed on load) - not looked into; the user's Normalize after a GUI session
+  rewrites it anyway.
