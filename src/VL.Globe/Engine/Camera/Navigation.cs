@@ -109,12 +109,14 @@ internal static class Navigation
 
     // MapLibre's easing for flyTo and the zoom buttons: CSS "ease", cubic-bezier(0.25, 0.1, 0.25, 1)
     // (maplibre-gl-js src/util/util.ts defaultEasing).
-    public static double Ease(double t)
+    public static double Ease(double t) => CubicBezier(0.25, 0.1, 0.25, 1, t);
+
+    /// <summary>CSS's cubic-bezier(x1, y1, x2, y2) at <paramref name="t"/>, as maplibre-gl-js's util.ts bezier.</summary>
+    public static double CubicBezier(double x1, double y1, double x2, double y2, double t)
     {
         t = Math.Clamp(t, 0, 1);
         if (t == 0 || t == 1) return t;
         // x(s) = t solved by Newton, then y(s)
-        const double x1 = 0.25, y1 = 0.1, x2 = 0.25, y2 = 1;
         static double B(double s, double p1, double p2) => 3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s;
         static double dB(double s, double p1, double p2) => 3 * (1 - s) * (1 - s) * p1 + 6 * (1 - s) * s * (p2 - p1) + 3 * s * s * (1 - p2);
         double u = t;

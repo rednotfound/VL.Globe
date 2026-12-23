@@ -154,7 +154,10 @@ public sealed class GlobeCameraNode : IDisposable
 }
 
 /// <summary>Drag the globe as MapLibre GL JS drags it: zoomed out the map follows the cursor, near the ground the place you grab stays under it.</summary>
-/// <remarks>Position and Dragging come from a Mouse [Stride.Input] node: its Position in Projection and Left Pressed.</remarks>
+/// <remarks>
+/// Position and Dragging come from a Mouse [Stride.Input] node: its Position in Projection and Left Pressed.
+/// Let go while moving and the globe glides on, slowing, as MapLibre's.
+/// </remarks>
 [ProcessNode(Name = "Drag", Category = "Globe")]
 public sealed class GlobeDragNode
 {
@@ -162,18 +165,26 @@ public sealed class GlobeDragNode
     bool _was, _sawRay;
     int _frames;
     readonly ILogger _logger;
+    // inertia (Engine/Camera/Inertia.cs): the drag's frames, the glide after it
+    readonly GestureRecord _record = new();
+    DragGlide? _glide;
+    readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    double _time, _lastX, _lastY;
 
     public GlobeDragNode(NodeContext nodeContext) => _logger = nodeContext.GetLogger();
 
     /// <param name="view">From GlobeCamera.</param>
     /// <param name="position">The cursor in projection space, -1..1 - Mouse's Position in Projection.</param>
     /// <param name="dragging">True while the button is held.</param>
+    /// <param name="inertia">Glide on after a drag let go while moving.</param>
     // Not "View": an input and an output of one name made the patch generator wire GlobeCamera's View
     // into Drag's OUTPUT, and Drag received null every frame (NOTES.md 2026-11-09). VL.Mapsui's Drag
     // calls its output Result for the same reason.
     [return: Pin(Name = "Result")]
-    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false)
+    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, bool inertia = true)
     {
+        double now = _clock.Elapsed.TotalSeconds, dt = now - _time;
+        _time = now;
         if (view is null) return view;
         // Proof of life: once, the first frame a ray arrives, and once after 300 frames whatever it is
         // - so a log that shows neither says this node never ran, one that shows a zero ray says the
@@ -189,15 +200,40 @@ public sealed class GlobeDragNode
             _was = dragging;
             _logger.LogDebug("Globe Drag: {State}, cursor {P}, grabbed {Hit}", dragging ? "press" : "release", position,
                 dragging ? view.PickDir(camDir)?.ToString() ?? "space" : "-");
-            if (!dragging) GlobeViewLog.Write(_logger, view);
+            if (!dragging && _drag is not null)
+            {
+                var moved = _record.Release(now);
+                _glide = inertia ? DragGlide.Start(_drag, view, _lastX, _lastY, moved) : null;
+                if (_glide is null) GlobeViewLog.Write(_logger, view);   // else where the glide ends
+            }
         }
-        if (!dragging) { _drag = null; return view; }
+        if (!dragging)
+        {
+            _drag = null;
+            if (_glide is { Active: true } glide)
+            {
+                glide.Step(view, dt);
+                if (!glide.Active) { _glide = null; GlobeViewLog.Write(_logger, view); }
+            }
+            return view;
+        }
+        _glide = null;
         // pixels, y down, from projection space (y up)
         double x = (position.X + 1) / 2 * view.Width, y = (1 - position.Y) / 2 * view.Height_px;
         // the rule is chosen at the press (GlobeView.DragSession): zoomed out GL JS's globe pan, near the
         // ground the grab - pressed in space, the horizon's nearest point is held (GlobeView.HorizonToward)
-        if (_drag is null) { _drag = new GlobeView.DragSession(view, x, y, camDir); return view; }
-        _drag.Move(view, x, y, camDir);
+        if (_drag is null)
+        {
+            _drag = new GlobeView.DragSession(view, x, y, camDir);
+            _record.Clear();
+            _record.Record(now, 0, 0);
+        }
+        else
+        {
+            _record.Record(now, x - _lastX, y - _lastY);
+            _drag.Move(view, x, y, camDir);
+        }
+        _lastX = x; _lastY = y;
         return view;
     }
 }
@@ -205,7 +241,7 @@ public sealed class GlobeDragNode
 /// <summary>Turn and tilt the view about its centre: drag sideways to turn, up and down to tilt.</summary>
 /// <remarks>
 /// Position and Dragging come from a Mouse [Stride.Input] node: its Position in Projection and Right Pressed.
-/// Let go within 7 degrees of north and the view turns back to north.
+/// Let go while moving and the view turns on, slowing; let go within 7 degrees of north and it turns back to north.
 /// </remarks>
 // MapLibre's DragRotate handler (right button: x turns the bearing, y the pitch), chosen by the user
 // on 2026-11-21. The centre stays where it is - the view's state is centred on it (GlobeView.Tilt).
@@ -226,6 +262,8 @@ public sealed class GlobeDragRotateNode
 
     Vector2? _last;
     readonly NorthSnap _snap = new();
+    readonly GestureRecord _record = new();
+    RotateGlide? _glide;
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     double _time;
     readonly ILogger _logger;
@@ -236,8 +274,9 @@ public sealed class GlobeDragRotateNode
     /// <param name="position">The cursor in projection space, -1..1 - Mouse's Position in Projection.</param>
     /// <param name="dragging">True while the button is held - Mouse's Right Pressed.</param>
     /// <param name="speed">1 turns and tilts as fast as MapLibre: 0.8 degrees a pixel sideways, 0.5 up and down; 2 twice that.</param>
+    /// <param name="inertia">Turn and tilt on after a drag let go while moving.</param>
     [return: Pin(Name = "Result")]
-    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float speed = 1f)
+    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float speed = 1f, bool inertia = true)
     {
         double now = _clock.Elapsed.TotalSeconds, dt = now - _time;
         _time = now;
@@ -247,22 +286,34 @@ public sealed class GlobeDragRotateNode
             if (_last is not null)
             {
                 _logger.LogDebug("Globe DragRotate: release, heading {H:F1}, tilt {T:F1}", view.Heading, view.Tilt);
-                _snap.Release(view);
-                if (!_snap.Active) GlobeViewLog.Write(_logger, view);
+                var moved = _record.Release(now);
+                // a glide ending near north ends at north (RotateGlide); without one the snap turns it back
+                _glide = inertia ? RotateGlide.Start(view, moved) : null;
+                if (_glide is null) _snap.Release(view);
+                if (_glide is null && !_snap.Active) GlobeViewLog.Write(_logger, view);
             }
             _last = null;
-            if (_snap.Active && _snap.Step(view, dt) && !_snap.Active) GlobeViewLog.Write(_logger, view);
+            if (_glide is { Active: true } glide)
+            {
+                glide.Step(view, dt);
+                if (!glide.Active) { _glide = null; GlobeViewLog.Write(_logger, view); }
+            }
+            else if (_snap.Active && _snap.Step(view, dt) && !_snap.Active) GlobeViewLog.Write(_logger, view);
             return view;
         }
         _snap.Cancel();
+        _glide = null;
         if (_last is not { } last)
         {
             _logger.LogDebug("Globe DragRotate: press, cursor {P}", position);
             _last = position;
+            _record.Clear();
+            _record.Record(now, 0, 0);
             return view;
         }
         var (dh, dtilt) = Turn(position - last, view.Width, view.Height_px, speed);
         _last = position;
+        _record.Record(now, dh, dtilt);
         view.RotateBy(dh, dtilt);
         return view;
     }
