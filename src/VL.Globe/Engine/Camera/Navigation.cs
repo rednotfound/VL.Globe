@@ -136,8 +136,9 @@ internal static class Navigation
 /// </summary>
 // maplibre-gl-js src/ui/camera.ts flyTo: w is the width of the view in ground units (here the height
 // times the view's vertical extent at depth 1, which only scales w against u), u the ground distance
-// (here the great-circle arc in metres). The time is eased by defaultEasing, as MapLibre's; the duration
-// by default S / 1.2 seconds (MapLibre's speed 1.2 "screenfuls" a second), at most 10 s.
+// (here the great-circle arc in metres). The time is eased by defaultEasing, as MapLibre's. The duration is
+// the caller's: 0 is a jump, as MapLibre's duration 0 (issue #3; until 2026-12-23 0 meant S / 1.2 seconds,
+// MapLibre's rule for no duration given at all, which FlyTo never passes).
 internal sealed class Flight
 {
     const double Rho = 1.42, Rho2 = Rho * Rho;
@@ -149,7 +150,7 @@ internal sealed class Flight
 
     public double Duration { get; }
 
-    public Flight(ViewState from, ViewState to, double fovY, double durationSeconds = 0)
+    public Flight(ViewState from, ViewState to, double fovY, double durationSeconds)
     {
         _from = from; _to = to;
         _a = GlobeView.Unit(from.Longitude, from.Latitude);
@@ -174,7 +175,7 @@ internal sealed class Flight
             _S = (r1 - _r0) / Rho;
         }
         if (!double.IsFinite(_S)) _S = 0;
-        Duration = durationSeconds > 0 ? durationSeconds : Math.Min(10, _S / 1.2);
+        Duration = Math.Max(0, durationSeconds);
     }
 
     /// <summary>Where the flight is <paramref name="seconds"/> after it began; the end itself from Duration on.</summary>

@@ -28,11 +28,22 @@ public class NavigationFacts
     {
         var from = new ViewState(139.7671, 35.6812, 2000, 30, 40);
         var to = new ViewState(-0.1276, 51.5072, 5000, -60, 10);
-        var f = new Flight(from, to, Math.PI / 4);
+        var f = new Flight(from, to, Math.PI / 4, 3);
         Assert.Equal(from, f.At(0));
         Assert.Equal(to, f.At(f.Duration));
         Assert.Equal(to, f.At(f.Duration + 5));
-        Assert.InRange(f.Duration, 1, 10);
+        Assert.Equal(3, f.Duration);
+    }
+
+    // issue #3: 0 is 0. A flight half way round the world with Duration 0 is already there at its first frame.
+    [Fact]
+    public void AFlightOfDurationZeroIsAJump()
+    {
+        var from = new ViewState(139.7671, 35.6812, 2000, 30, 40);
+        var to = new ViewState(-0.1276, 51.5072, 5000, -60, 10);
+        var f = new Flight(from, to, Math.PI / 4, 0);
+        Assert.Equal(0, f.Duration);
+        Assert.Equal(to, f.At(0));
     }
 
     [Fact]
@@ -67,7 +78,7 @@ public class NavigationFacts
     {
         var from = new ViewState(10, 20, 1e6, 0, 0);
         var to = new ViewState(10, 20, 1e3, 0, 0);
-        var f = new Flight(from, to, Math.PI / 4);
+        var f = new Flight(from, to, Math.PI / 4, 2);
         Assert.True(f.Duration > 0);
         double last = double.MaxValue;
         for (int i = 0; i <= 20; i++)
