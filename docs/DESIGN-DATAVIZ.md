@@ -105,6 +105,21 @@ Each step: a node design (pins, order, defaults, what it draws, the help patch) 
 | GeoTIFF | later, perhaps a package of its own with professional tooling, not inside VL.Globe |
 | these documents | committed |
 
+## 3b. Decided, round 2 (the user, 2026-12-23)
+
+The family's producers (FromGeoJSON, GeoJSONReader (Reactive), the NTS geometry nodes, Reproject, Densify (Geodesic),
+VL.OpenStreetMap's Overpass/ReadOSM) all hand out NTS `Feature` / `Geometry` of the same NetTopologySuite 2.6.0 that
+VL.Globe takes, so FromGeoJSON links into FeatureLayer as it is.
+
+| question | decision |
+|---|---|
+| style nodes (symbol, image symbol, label, by geometry, line dash/cap/join) | **not a copy of VL.Mapsui's**: designed for our needs after MapLibre's (or another library's) definitions, each difference from VL.Mapsui listed and argued |
+| SRID | as VL.Mapsui: 0 and 4326 are lon/lat, 3857 converted inside, any other refused on the node and in Error Message ("connect Reproject to 4326" in the tooltip); no silent reprojection |
+| what cannot be drawn | reported, never fixed silently (invalid polygons counted in Error Message); a test per geometry kind (Multi*, nested collections, holes, Z, empty); the empty-point crash fixed |
+| Z | dropped, every shape on the ground, said in the tooltip; heights through Extrusion; Z placement left to the 3D layer kinds |
+| labels and icons | through the engine's existing symbol placement (screen-facing, collision, hidden behind terrain), as the basemap's |
+| GeoJSON | a help patch FromGeoJSON -> FeatureLayer; VL.Globe depends on VL.NetTopologySuite.GeoJSON 0.0.4-alpha |
+
 ## 4. The open design question under everything: how data enters a layer
 
 - **deck.gl:** `data` plus accessors.
