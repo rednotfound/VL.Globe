@@ -15,7 +15,14 @@ namespace VL.Globe.Engine.Camera;
 internal sealed class VectorPicker
 {
     /// <summary>What a pick found: the feature, the style layer and source layer it was drawn by, and where.</summary>
-    internal sealed record Hit(StyleFeature Feature, string LayerId, string? SourceLayer, TileKey Tile);
+    internal sealed record Hit(StyleFeature Feature, string LayerId, string? SourceLayer, TileKey Tile, object Source)
+    {
+        /// <summary>The feature itself, whichever style layer and tile it was found by: its id in its source layer, or without one its index in the tile.</summary>
+        // a building across a tile edge is a feature in each tile, one id (GL JS's queryRenderedFeatures keeps one by id
+        // too); a GeoJSON source is one table, whatever tile asked
+        public object Key => Feature.Id is { } id ? (Source, SourceLayer, id)
+            : (Source, Source is GeoJsonSource ? default : Tile, SourceLayer, Feature.Index);
+    }
 
     /// <summary>Where the cursor is: the ground point under it, the eye above the ground, the pixel there in metres.</summary>
     internal readonly record struct Query(double Longitude, double Latitude, double EyeLongitude, double EyeLatitude, double EyeHeight,
@@ -26,8 +33,18 @@ internal sealed class VectorPicker
     readonly LinkedList<(object source, TileKey key, Dictionary<string, FeatureTable>? tables)> _tiles = new();
 
     /// <summary>The topmost feature of <paramref name="style"/>'s layers at the query, or null.</summary>
-    public Hit? Pick(MapStyleDocument style, Query q)
+    public Hit? Pick(MapStyleDocument style, Query q) => PickAll(style, q).FirstOrDefault();
+
+    /// <summary>
+    /// Every feature of <paramref name="style"/>'s layers at the query, topmost first; a feature two style layers
+    /// draw (a road's casing and its fill) once, with the upper layer.
+    /// </summary>
+    // issue #1, as GL JS's queryRenderedFeatures (all of them, top layer first) less its one-record-per-layer:
+    // VL.Mapsui's Pick lists each feature once, and the two packages' Pick keep the same shape
+    public List<Hit> PickAll(MapStyleDocument style, Query q)
     {
+        var all = new List<Hit>();
+        var seen = new HashSet<object>();
         for (int i = style.Layers.Count - 1; i >= 0; i--)
         {
             var layer = style.Layers[i];
@@ -38,24 +55,23 @@ internal sealed class VectorPicker
             // drawn at the zoom: its range and visibility, as GpuStyleLayer.Uniforms
             if ((layer.MinZoom > 0 && q.Zoom < layer.MinZoom) || q.Zoom >= layer.MaxZoom) continue;
             if (Expression.String(Get(layer.Layout, "visibility"), ctx, "visible") == "none") continue;
-            var hit = layer.Type == "fill-extrusion" ? PickExtrusion(style, layer, source, q, ctx) : Pick2D(style, layer, source, q, ctx);
-            if (hit is not null) return hit;
+            foreach (var hit in layer.Type == "fill-extrusion" ? PickExtrusion(style, layer, source, q, ctx) : Pick2D(style, layer, source, q, ctx))
+                if (seen.Add(hit.Key)) all.Add(hit);
         }
-        return null;
+        return all;
     }
 
-    // fill, line, circle: the ground point against the features of the tile it lies in
-    Hit? Pick2D(MapStyleDocument style, MapStyleDocument.Layer layer, StyleSource source, Query q, StyleContext ctx)
+    // fill, line, circle: the ground point against the features of the tile it lies in, the last drawn first
+    List<Hit> Pick2D(MapStyleDocument style, MapStyleDocument.Layer layer, StyleSource source, Query q, StyleContext ctx)
     {
         var (wx, wy) = World(q.Longitude, q.Latitude);
         double worldPerMetre = 1 / (2 * Math.PI * EarthRadius * Math.Max(1e-6, Math.Cos(q.Latitude * Math.PI / 180)));
         double worldPerPixel = q.MetresPerPixel * worldPerMetre;
-        if (TileAt(style, source, wx, wy, q.Zoom) is not { } tile) return null;
-        Hit? last = null;
+        var hits = new List<Hit>();
+        if (TileAt(style, source, wx, wy, q.Zoom) is not { } tile) return hits;
         foreach (var (features, sourceLayer) in Features(style, source, tile, layer))
         {
             var paint = layer.Paint;
-            StyleFeature? found = null;
             foreach (var f in features)
             {
                 ctx.Zoom = tile.Zoom;   // GL JS filters at the tile's zoom
@@ -71,19 +87,20 @@ internal sealed class VectorPicker
                         && NearPoint(f, wx, wy, (Expression.Number(Get(paint, "circle-radius"), ctx, 5) + Expression.Number(Get(paint, "circle-stroke-width"), ctx, 0) + q.TolerancePx) * worldPerPixel),
                     _ => false,
                 };
-                if (hit) found = f.Index >= 0 ? features.Get(f.Index) : f;   // the last drawn is on top: keep looking
+                // the last drawn is on top: in front of what this layer found before
+                if (hit) hits.Insert(0, new Hit(f.Index >= 0 ? features.Get(f.Index) : f, layer.Id, sourceLayer, tile, source));
             }
-            if (found is not null) last = new Hit(found, layer.Id, sourceLayer, tile);
         }
-        return last;
+        return hits;
     }
 
     // fill-extrusion: along the cursor's ray. Near the point the ground is a plane: the ray at the height h meets it
     // over P(h) = G + (N - G) h / H (G the ground point, N under the eye, H the eye's height); a building of base b
     // and height h is hit where the segment P(h)..P(b) meets its footprint, nearest where it enters highest.
-    Hit? PickExtrusion(MapStyleDocument style, MapStyleDocument.Layer layer, StyleSource source, Query q, StyleContext ctx)
+    List<Hit> PickExtrusion(MapStyleDocument style, MapStyleDocument.Layer layer, StyleSource source, Query q, StyleContext ctx)
     {
-        if (q.EyeHeight <= 0) return null;
+        var hits = new List<(double entry, Hit hit)>();
+        if (q.EyeHeight <= 0) return new List<Hit>();
         var g = World(q.Longitude, q.Latitude);
         var n = World(q.EyeLongitude, q.EyeLatitude);
         (double X, double Y) P(double h) { double t = Math.Clamp(h / q.EyeHeight, 0, 1); return (g.X + (n.X - g.X) * t, g.Y + (n.Y - g.Y) * t); }
@@ -92,8 +109,6 @@ internal sealed class VectorPicker
         var tiles = new HashSet<TileKey>();
         foreach (var (x, y) in new[] { g, top, ((g.X + top.X) / 2, (g.Y + top.Y) / 2) })
             if (TileAt(style, source, x, y, q.Zoom) is { } t) tiles.Add(t);
-        Hit? best = null;
-        double bestEntry = double.NegativeInfinity;   // the height the ray enters at: higher is nearer the eye
         var paint = layer.Paint;
         foreach (var tile in tiles)
         {
@@ -107,14 +122,14 @@ internal sealed class VectorPicker
                 ctx.Zoom = q.Zoom;
                 double h = Math.Max(0, Expression.Number(Get(paint, "fill-extrusion-height"), ctx, 0));
                 double b = Math.Clamp(Expression.Number(Get(paint, "fill-extrusion-base"), ctx, 0), 0, h);
-                if (h <= 0 || h <= bestEntry) continue;
+                if (h <= 0) continue;
                 var a = P(h); var c = P(b);
                 if (Entry(f, a, c) is not { } t) continue;   // 0 at the roof's height, 1 at the base's
-                double entry = h - t * (h - b);
-                if (entry > bestEntry) { bestEntry = entry; best = new Hit(f.Index >= 0 ? features.Get(f.Index) : f, layer.Id, sourceLayer, tile); }
+                // the height the ray enters at: higher is nearer the eye
+                hits.Add((h - t * (h - b), new Hit(f.Index >= 0 ? features.Get(f.Index) : f, layer.Id, sourceLayer, tile, source)));
             }
         }
-        return best;
+        return hits.OrderByDescending(e => e.entry).Select(e => e.hit).ToList();
     }
 
     // the source's tile drawn round a world point: GL JS's floored zoom for its tile size, within its range, the finest

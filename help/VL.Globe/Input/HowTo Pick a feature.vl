@@ -27,7 +27,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="RCbJBuTx8QA5wWyJbtMgHy" Bounds="60,90,680,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on and move the mouse over the squares or a street: Pick finds the topmost shape or vector tile feature under the cursor. It reports continuously; for clicks, put a S+H after it, gated on a button.">
+          <Pad Id="RCbJBuTx8QA5wWyJbtMgHy" Bounds="60,90,680,55" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on and move the mouse over the squares or a street: Pick finds the topmost shape or vector tile feature under the cursor; Features and Layers list every one under it, topmost first. It reports continuously; for clicks, put a S+H after it, gated on a button.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -227,6 +227,8 @@
             <Pin Id="MkgGYau5fZ1T436O8zKMmG" Name="Hit" Kind="OutputPin" />
             <Pin Id="LvZWqr6hVVXk07zi5v4ISx" Name="Layer" Kind="OutputPin" />
             <Pin Id="UaxfvAjynQv9Aav4uZ2eVi" Name="Coordinate" Kind="OutputPin" />
+            <Pin Id="8VPCGKEm1uUM2p7V8qTDk7" Name="Features" Kind="OutputPin" />
+            <Pin Id="bJXn9VVonAgbPf8yXa3BiH" Name="Layers" Kind="OutputPin" />
           </Node>
           <Node Bounds="60,500,65,19" Id="SVREAiYSPYcrNdPW205aTg">
             <p:NodeReference LastCategoryFullName="NetTopologySuite.Geometry" LastDependency="VL.NetTopologySuite.vl">
@@ -292,6 +294,16 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
+          <Pad Id="OdVmP1c0unBRIr9CRCLbJa" Comment="Layers" Bounds="360,600,160,90" ShowValueBox="true" isIOBox="true">
+            <p:TypeAnnotation LastCategoryFullName="Collections" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="Spread" />
+              <p:TypeArguments>
+                <TypeReference LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                  <Choice Kind="TypeFlag" Name="String" />
+                </TypeReference>
+              </p:TypeArguments>
+            </p:TypeAnnotation>
+          </Pad>
         </Canvas>
         <Patch Id="IEJZCxd4tL9trbnMnSWupG" Name="Create" />
         <Patch Id="VAGxv7OSmLr44YFXew33L8" Name="Update" />
@@ -323,6 +335,7 @@
         <Link Id="M4LgZ3cts5SP6lLzodWqFh" Ids="ASux1PQFt6LSlWs60rISxW,BvHkhr4Yht8MTIZIkShW0P" />
         <Link Id="M16Qi9CuJKcPEffPo6DyaJ" Ids="GmSGaFIJIPsM3jXUSagAmc,EVmBF5QKJcsiTCDgKZyTdf" />
         <Link Id="RR887gWbBjJnlrdEOg8XUV" Ids="UaxfvAjynQv9Aav4uZ2eVi,T5G2jMl6Brtegvs3XeaJrs" />
+        <Link Id="7NQ4kWwxd2hJxxGRzKRniT" Ids="bJXn9VVonAgbPf8yXa3BiH,OdVmP1c0unBRIr9CRCLbJa" />
       </Patch>
     </Node>
   </Patch>

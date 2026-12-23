@@ -17,17 +17,27 @@ internal static class Picking
     const double MetresPerDegreeLat = 110574.0, MetresPerDegreeLonAtEquator = 111319.49;
 
     /// <summary>What a pick found: the feature, the name of its layer (a style layer's id for vector tiles), and the place under the cursor.</summary>
-    internal sealed record Found(NetTopologySuite.Features.Feature Feature, string Layer, double Longitude, double Latitude);
+    /// <remarks><see cref="Key"/> is the same while the same feature of the same layer is found: Pick rebuilds its outputs only when the keys change.</remarks>
+    internal sealed record Found(NetTopologySuite.Features.Feature Feature, string Layer, double Longitude, double Latitude, object? Key = null);
 
     /// <summary>
     /// The topmost feature within <paramref name="tolerancePx"/> of the screen point, in the Input's order: shapes
     /// (FeatureLayer, Geometry) and what VectorTiles layers draw (ROADMAP 6d); null if none, or past the globe.
     /// </summary>
     public static Found? Pick(GlobeView view, GlobeLayer? input, double px, double py, double tolerancePx, VectorPicker? vectors = null)
+        => PickAll(view, input, px, py, tolerancePx, vectors).FirstOrDefault();
+
+    /// <summary>
+    /// Every feature within <paramref name="tolerancePx"/> of the screen point, topmost first: the Input's layers from
+    /// the top, in each the last drawn first; empty if none, or past the globe.
+    /// </summary>
+    // issue #1 (2026-12-23), as VL.Mapsui's Features / Layers
+    public static List<Found> PickAll(GlobeView view, GlobeLayer? input, double px, double py, double tolerancePx, VectorPicker? vectors = null)
     {
-        if (input is null) return null;
+        var all = new List<Found>();
+        if (input is null) return all;
         // on the ground: the terrain's when there is one (GlobeView.PickGround), the sphere's else
-        if (view.PickGround(view.CameraDirectionFromProjection(px, py)) is not { } ground) return null;
+        if (view.PickGround(view.CameraDirectionFromProjection(px, py)) is not { } ground) return all;
         var (dir, groundHeight) = ground;
         double lat = Math.Asin(Math.Clamp(dir.Y, -1, 1)) * 180 / Math.PI;
         double lon = Math.Atan2(dir.X, dir.Z) * 180 / Math.PI;
@@ -49,15 +59,16 @@ internal static class Picking
                     // the eye's height above the ground there: the buildings stand on it (VectorPicker.PickExtrusion)
                     (eye.Length / view.Radius - 1) * GlobeCoordinates.EarthRadius - groundHeight, metresPerPixel, Math.Max(0, tolerancePx),
                     GlobeView.ZoomOf(metresPerPixel, lat) - 1);
-                if (vectors.Pick(style, query.Value) is { } hit) return new Found(VectorPicker.ToFeature(hit), hit.LayerId, lon, lat);
+                foreach (var hit in vectors.PickAll(style, query.Value))
+                    all.Add(new Found(VectorPicker.ToFeature(hit), hit.LayerId, lon, lat, (layer, hit.LayerId, hit.Key)));
                 continue;
             }
-            if (PickIn(layer, lon, lat, tolerance) is { } index)
-                return new Found(layer.Features is { } features && index < features.Count
+            foreach (var index in PickIn(layer, lon, lat, tolerance))
+                all.Add(new Found(layer.Features is { } features && index < features.Count
                     ? AsFeature(features[index])
-                    : new NetTopologySuite.Features.Feature(layer.Geometries[index], new NetTopologySuite.Features.AttributesTable()), layer.Name, lon, lat);
+                    : new NetTopologySuite.Features.Feature(layer.Geometries[index], new NetTopologySuite.Features.AttributesTable()), layer.Name, lon, lat, (layer, index)));
         }
-        return null;
+        return all;
     }
 
     // FeatureLayer takes any IFeature; what was given is handed back when it is a Feature (the same
@@ -70,12 +81,12 @@ internal static class Picking
     {
         var leaves = input.Leaves().Where(l => l.Raster is null && l.Vector is null).ToList();
         for (int li = leaves.Count - 1; li >= 0; li--)
-            if (PickIn(leaves[li], longitude, latitude, toleranceMetres) is { } i) return (leaves[li], i);
+            foreach (var i in PickIn(leaves[li], longitude, latitude, toleranceMetres)) return (leaves[li], i);
         return null;
     }
 
-    // one shape layer: its last geometry first (drawn on top)
-    static int? PickIn(GlobeLayer layer, double longitude, double latitude, double toleranceMetres)
+    // one shape layer: every geometry hit, its last first (drawn on top)
+    static IEnumerable<int> PickIn(GlobeLayer layer, double longitude, double latitude, double toleranceMetres)
     {
         double kx = MetresPerDegreeLonAtEquator * Math.Cos(latitude * Math.PI / 180), ky = MetresPerDegreeLat;
         var toLocal = AffineTransformation.TranslationInstance(-longitude, -latitude).Scale(kx, ky);
@@ -88,10 +99,8 @@ internal static class Picking
             double dLon = toleranceMetres / Math.Max(1, kx), dLat = toleranceMetres / ky;
             if (longitude < env.MinX - dLon || longitude > env.MaxX + dLon || latitude < env.MinY - dLat || latitude > env.MaxY + dLat) continue;
             var local = toLocal.Transform(g);
-            if (local is IPolygonal && local.Contains(here)) return i;
-            if (local.IsWithinDistance(here, toleranceMetres)) return i;
+            if ((local is IPolygonal && local.Contains(here)) || local.IsWithinDistance(here, toleranceMetres)) yield return i;
         }
-        return null;
     }
 
     /// <summary>Meridians and parallels every <paramref name="spacing"/> degrees, as lines with a point each degree (they follow the sphere when draped).</summary>

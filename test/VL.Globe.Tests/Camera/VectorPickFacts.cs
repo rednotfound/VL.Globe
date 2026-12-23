@@ -137,4 +137,76 @@ public class VectorPickFacts
         var low = Layer(Building(frontLon, frontLat, 20, "low"), layer);   // too low to stand in the ray there
         Assert.Null(PickCentre(view, low));
     }
+
+    // issue #1: Features and Layers - everything under the cursor, topmost first, each feature once, the same objects
+    // while the same features are under it (VL compares by identity)
+    static List<Picking.Found> PickAllCentre(GlobeView view, GlobeLayer input) => Picking.PickAll(view, input, 0, 0, 0, new VectorPicker());
+
+    [Fact]
+    public void EveryShapeUnderTheCursorTopmostFirst()
+    {
+        var f = new NetTopologySuite.Geometries.GeometryFactory();
+        NetTopologySuite.Geometries.Geometry Sq(double half) => f.ToGeometry(new NetTopologySuite.Geometries.Envelope(Lon - half, Lon + half, Lat - half, Lat + half));
+        Feature Named(double half, string name) => new(Sq(half), new AttributesTable { { "name", name } });
+        var ward = new GlobeFeatureLayerNode().Update(out _, out _, new IFeature[] { Named(0.01, "ward"), Named(0.02, "city") }, name: "areas");
+        var station = new GlobeFeatureLayerNode().Update(out _, out _, new IFeature[] { Named(0.001, "station") }, name: "stations");
+        var outside = new GlobeFeatureLayerNode().Update(out _, out _, new IFeature[] { new Feature(f.ToGeometry(new NetTopologySuite.Geometries.Envelope(Lon + 0.1, Lon + 0.2, Lat, Lat + 0.1)), new AttributesTable()) }, name: "far");
+        var all = PickAllCentre(View(16), new GlobeGroupSpectralNode().Update(new[] { ward, outside, station }));
+        Assert.Equal(new[] { "station", "city", "ward" }, all.Select(h => (string)h.Feature.Attributes["name"]));
+        Assert.Equal(new[] { "stations", "areas", "areas" }, all.Select(h => h.Layer));
+    }
+
+    [Fact]
+    public void AVectorFeatureTwoStyleLayersDrawComesOnceWithTheUpper()
+    {
+        var input = Layer(Box(Lon, Lat, 0.001, "\"name\":\"small\"") + "," + Box(Lon, Lat, 0.002, "\"name\":\"big\""),
+            "{\"id\":\"lower\",\"type\":\"fill\",\"source\":\"s\"},{\"id\":\"upper\",\"type\":\"line\",\"source\":\"s\",\"paint\":{\"line-width\":4000}}");
+        var all = PickAllCentre(View(16), input);
+        // both boxes under the cursor; each drawn by both layers, listed once, with "upper"; the last drawn first
+        Assert.Equal(new[] { "big", "small" }, all.Select(h => (string)h.Feature.Attributes["name"]));
+        Assert.Equal(new[] { "upper", "upper" }, all.Select(h => h.Layer));
+    }
+
+    [Fact]
+    public void EveryBuildingTheRayMeetsTheNearerFirst()
+    {
+        var view = View(17, pitch: 60);
+        var (eye, _, _) = view.Pose();
+        double eyeLon = Math.Atan2(eye.X, eye.Z) * 180 / Math.PI, eyeLat = Math.Asin(eye.Y / eye.Length) * 180 / Math.PI;
+        double t = 40 / ((eye.Length / view.Radius - 1) * GlobeCoordinates.EarthRadius);
+        string Building(double lon, double lat, double height, string name) => Box(lon, lat, 0.00008, $"\"h\":{height.ToString(C)},\"name\":\"{name}\"");
+        var both = Layer(Building(Lon, Lat, 10, "behind") + "," + Building(Lon + (eyeLon - Lon) * t, Lat + (eyeLat - Lat) * t, 80, "front"),
+            "{\"id\":\"3d\",\"type\":\"fill-extrusion\",\"source\":\"s\",\"paint\":{\"fill-extrusion-height\":[\"get\",\"h\"]}}");
+        Assert.Equal(new[] { "front", "behind" }, PickAllCentre(view, both).Select(h => (string)h.Feature.Attributes["name"]));
+    }
+
+    [Fact]
+    public void PicksOutputsStayTheSameObjectsWhileTheSameFeaturesAreUnderTheCursor()
+    {
+        var input = Layer(Box(Lon, Lat, 0.001, "\"name\":\"a\"") + "," + Box(Lon, Lat, 0.002, "\"name\":\"b\""),
+            "{\"id\":\"b\",\"type\":\"fill\",\"source\":\"s\"}");
+        var view = View(16);
+        var node = new GlobePickNode(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var first = node.Update(out var hit, out var layer, out _, out var features, out var layers, view, input, default, 0);
+        Assert.True(hit);
+        Assert.Equal(2, features.Count);
+        Assert.Same(features[0], first);
+        Assert.Equal("b", layer);
+        Assert.Equal(new[] { "b", "b" }, layers);
+        for (int i = 0; i < 100; i++)
+        {
+            var again = node.Update(out _, out _, out _, out var f2, out var l2, view, input, default, 0);
+            Assert.Same(first, again);
+            Assert.Same(features, f2);
+            Assert.Same(layers, l2);
+        }
+        Assert.Equal(1, node.ResultsBuilt);
+        // off the globe's boxes: nothing, built once more; and nothing again is not another build
+        var none = node.Update(out hit, out _, out _, out var empty, out _, view, input, new global::Stride.Core.Mathematics.Vector2(0.9f, 0.9f), 0);
+        node.Update(out _, out _, out _, out _, out _, view, input, new global::Stride.Core.Mathematics.Vector2(0.9f, 0.9f), 0);
+        Assert.Null(none);
+        Assert.False(hit);
+        Assert.Empty(empty);
+        Assert.Equal(2, node.ResultsBuilt);
+    }
 }
