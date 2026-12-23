@@ -46,7 +46,23 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         // terrain (ROADMAP 0.2): the bucket's tile; the place of its uv in its DEM tile (u0 v0 u1 v1), and the DEM's
         // slice, exaggeration (0: none) and skirt metres - GvDraws' DemRect and DemInfo
         TileKey Key = default, Vector4 DemRect = default, Vector4 DemInfo = default, Vector4 GroundRect = default, int DemTable = -1,
-        HillshadeDraw? Hillshade = null);
+        HillshadeDraw? Hillshade = null, DashDraw? Dash = null);
+
+    // A line layer's line-dasharray (GvDraw's Dash0, Dash1, DashInfo): the pattern's running ends in line widths, up to
+    // eight; its count, its length, 1 for round dash ends, and what the distance in widths drawn is multiplied by
+    // (GpuStyleLayer.Dashes: GL JS measures at the whole zoom level)
+    internal sealed record DashDraw(Vector4 Ends0, Vector4 Ends1, Vector4 Info)
+    {
+        public static DashDraw Of(IReadOnlyList<double> dashes, bool round, double scale = 1)
+        {
+            Span<float> ends = stackalloc float[8];
+            double sum = 0;
+            for (int i = 0; i < dashes.Count && i < 8; i++) { sum += dashes[i]; ends[i] = (float)sum; }
+            for (int i = dashes.Count; i < 8; i++) ends[i] = (float)sum;
+            return new DashDraw(new Vector4(ends[0], ends[1], ends[2], ends[3]), new Vector4(ends[4], ends[5], ends[6], ends[7]),
+                new Vector4(Math.Min(dashes.Count, 8), (float)sum, round ? 1 : 0, (float)scale));
+        }
+    }
 
     // what a hillshade item draws with (docs/DESIGN-HILLSHADE.md): colours premultiplied; Light: intensity, direction and
     // altitude (radians), anchored to the viewport (1) or the map (0); its own DEM tile (the layer's Terrain), the
@@ -255,7 +271,8 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
         public Vector4 DemRect, DemInfo;                              // terrain: the bucket's uv in its DEM tile; slice, exaggeration, skirt, cells
         public Vector4 GroundRect;                                    // terrain: the globe tile under the draw, in the draw's uv
         public Vector4 DemTable;                                      // terrain: a vector tile's DEM table - cells a side, offset in GvDemCells
-        public const int Size = 64 + 9 * 16;
+        public Vector4 Dash0, Dash1, DashInfo;                        // a line's dashes (DashDraw); DashInfo.x 0: solid
+        public const int Size = 64 + 12 * 16;
     }
     DrawData[] _drawData = new DrawData[256];
     Buffer? _draws, _drawIds;
@@ -548,6 +565,7 @@ internal sealed class VectorRenderer : IGraphicsRendererBase
                 Misc = new Vector4(it.Geo.MercatorY, it.Tiles, it.IsLine ? 1f : 0f, it.Halo),
                 DemRect = it.DemRect, DemInfo = it.DemInfo, GroundRect = it.GroundRect,
                 DemTable = it.DemTable >= 0 && it.DemTable < frame.DemTables.Count ? new Vector4(frame.DemTables[it.DemTable].N, _demTableOffsets[it.DemTable], 0, 0) : default,
+                Dash0 = it.Dash?.Ends0 ?? default, Dash1 = it.Dash?.Ends1 ?? default, DashInfo = it.Dash?.Info ?? default,
             };
         }
         // terrain's heights: the slices queued since the last frame first; a slice of zeros when there is no terrain

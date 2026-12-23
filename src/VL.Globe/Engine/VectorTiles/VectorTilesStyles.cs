@@ -74,7 +74,7 @@ internal static class VectorTilesStyles
             ["layers"] = JsonNode.Parse($$$"""
             [
               {"id":"fill","type":"fill","source":"tiles","source-layer":"*","filter":["==",["geometry-type"],"Polygon"],"paint":{"fill-color":"{{{fill}}}","fill-antialias":false}},
-              {"id":"line","type":"line","source":"tiles","source-layer":"*","filter":["!=",["geometry-type"],"Point"],"paint":{"line-color":"{{{line}}}","line-width":{{{width}}}},"layout":{"line-join":"round","line-cap":"round"}},
+              {"id":"line","type":"line","source":"tiles","source-layer":"*","filter":["!=",["geometry-type"],"Point"],"paint":{"line-color":"{{{line}}}","line-width":{{{width}}}{{{GeometryStyle.LineDashJson(style)}}}},"layout":{{{{GeometryStyle.LineLook(style)}}}}},
               {"id":"point","type":"circle","source":"tiles","source-layer":"*","filter":["==",["geometry-type"],"Point"],"paint":{"circle-color":"{{{line}}}","circle-radius":{{{radius}}}}}
             ]
             """),

@@ -24,8 +24,9 @@ internal readonly record struct LineVertex(SKPoint P, float N);
 
 // The same vertex before it is extruded: the point on the line (X, Y), the extrusion (QX, QY) in
 // units of the outset, and N. GL JS's vertex buffer holds exactly this, and its vertex shader
-// extrudes by the width in pixels - the GPU path (VectorBucket) does the same.
-internal readonly record struct ExtrudedVertex(double X, double Y, double QX, double QY, float N);
+// extrudes by the width in pixels - the GPU path (VectorBucket) does the same. D is the distance
+// along the line to the point, in the line's units: GL JS's linesofar, which places its dashes.
+internal readonly record struct ExtrudedVertex(double X, double Y, double QX, double QY, float N, double D = 0);
 
 internal sealed class LineTessellator
 {
@@ -35,6 +36,11 @@ internal sealed class LineTessellator
 
     List<ExtrudedVertex> _triangles = null!;
     double _outset;
+    // the distance along the line to the last point a vertex was added at (GL JS's this.distance): from 0 at each line,
+    // as GL JS's addLine sets it - so in each tile; dashes start again at a tile's edge there too
+    double _distance;
+    V? _at;
+    double _maxDistance = double.PositiveInfinity;
     readonly List<(ExtrudedVertex v, bool round)> _strip = new();
     int _e1 = -1, _e2 = -1;
 
@@ -48,6 +54,7 @@ internal sealed class LineTessellator
         var t = t_tessellator ??= new LineTessellator();
         t._triangles = into; t._outset = outset;
         t._strip.Clear(); t._e1 = -1; t._e2 = -1;
+        t._distance = 0; t._at = null; t._maxDistance = double.PositiveInfinity;
         return t;
     }
 
@@ -89,12 +96,24 @@ internal sealed class LineTessellator
     }
 
     /// <summary>Appends the triangles of one line to <paramref name="into"/> unextruded, three vertices each; <paramref name="nominalOutset"/> only sets how finely round caps and joins are sliced.</summary>
+    /// <remarks>Each vertex's D is its distance along the line, started again from 0 past <paramref name="maxDistance"/> (the buffer's range).</remarks>
     public static void TessellateExtruded(IReadOnlyList<(double X, double Y)> line, bool isPolygon, string join, string cap,
-        double miterLimit, double roundLimit, double nominalOutset, double sharpCornerOffset, List<ExtrudedVertex> into)
+        double miterLimit, double roundLimit, double nominalOutset, double sharpCornerOffset, List<ExtrudedVertex> into,
+        double maxDistance = double.PositiveInfinity)
     {
         var vertices = Points(line.Count);
         for (int i = 0; i < line.Count; i++) vertices[i] = new V(line[i].X, line[i].Y);
-        For(into, nominalOutset).AddLine(vertices, line.Count, isPolygon, join, cap, miterLimit, roundLimit, sharpCornerOffset);
+        var t = For(into, nominalOutset);
+        t._maxDistance = maxDistance;
+        t.AddLine(vertices, line.Count, isPolygon, join, cap, miterLimit, roundLimit, sharpCornerOffset);
+    }
+
+    // the distance along the line at p: each point a vertex is added at lies on the line, in order along it
+    double DistanceAt(V p)
+    {
+        if (_at is { } q && q != p) _distance += p.Dist(q);
+        _at = p;
+        return _distance;
     }
 
     /// <summary>Cuts the triangles where GL JS's shader alpha bends and gives every vertex its colour: <paramref name="color"/> (straight) times that alpha.</summary>
@@ -317,6 +336,13 @@ internal sealed class LineTessellator
         AddHalfVertex(p, left, round, false);
         AddHalfVertex(p, right, round, true);
         if (round) HalfDisc(p, new V(normal.Y, -normal.X) * endLeft, normal);
+        // GL JS's addCurrentVertex: past half the distance the buffer holds, the vertex again with a distance of 0 (the
+        // two pairs at one place: the triangles between have no area). Not a second round cap here - ours is geometry.
+        if (_distance > _maxDistance / 2)
+        {
+            _distance = 0;
+            AddCurrentVertex(p, normal, endLeft, endRight);
+        }
     }
 
     void AddHalfVertex(V p, V extrude, bool round, bool up)
@@ -324,7 +350,7 @@ internal sealed class LineTessellator
         // stored as GL JS stores it: Math.round(63 x) + 128 in a Uint8Array, which wraps - a miter
         // longer than about twice the width folds back (line-miter-limit fixtures show the fold)
         static double Byte(double x) => ((((int)Math.Floor(ExtrudeScale * x + 0.5) + 128) & 0xFF) - 128) / ExtrudeScale;
-        var at = new ExtrudedVertex(p.X, p.Y, Byte(extrude.X), Byte(extrude.Y), up ? 1 : -1);
+        var at = new ExtrudedVertex(p.X, p.Y, Byte(extrude.X), Byte(extrude.Y), up ? 1 : -1, DistanceAt(p));
         int e = _strip.Count;
         _strip.Add((at, round));
         if (_e1 >= 0 && _e2 >= 0)
@@ -345,11 +371,12 @@ internal sealed class LineTessellator
         // ~10 for 20 px (a fixed 16 made the round caps of minor roads most of an overlay's triangles)
         double step = 2 * Math.Acos(Math.Max(-1, 1 - 0.25 / Math.Max(_outset, 0.25)));
         int steps = Math.Clamp((int)Math.Ceiling(Math.PI / step), 2, 16);
-        var center = new ExtrudedVertex(p.X, p.Y, 0, 0, 0);
+        double d = DistanceAt(p);
+        var center = new ExtrudedVertex(p.X, p.Y, 0, 0, 0, d);
         for (int k = 0; k < steps; k++)
         {
             double a0 = Math.PI * k / steps, a1 = Math.PI * (k + 1) / steps;
-            ExtrudedVertex At(double a) { var q = normal * Math.Cos(a) + forward * Math.Sin(a); return new(p.X, p.Y, q.X, q.Y, 1); }
+            ExtrudedVertex At(double a) { var q = normal * Math.Cos(a) + forward * Math.Sin(a); return new(p.X, p.Y, q.X, q.Y, 1, d); }
             _triangles.Add(center); _triangles.Add(At(a0)); _triangles.Add(At(a1));
         }
     }

@@ -35,7 +35,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="JCYFNvgmeMHMG0oZU0e9dC" Bounds="60,90,640,40" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. A line through Tokyo Station and a rectangle round the Imperial Palace lie on the map at any height and tilt. Geometry draws shapes in one style; FeatureLayer does the same for features.">
+          <Pad Id="JCYFNvgmeMHMG0oZU0e9dC" Bounds="60,90,640,55" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on. A line through Tokyo Station and a rectangle round the Imperial Palace lie on the map at any height and tilt. Geometry draws shapes in one style; FeatureLayer does the same for features. VectorStyle's Line Dash makes them dashed: dash and gap lengths in line widths, here 2 and 1.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -96,6 +96,9 @@
             <Pin Id="E20k7a2RG6YKDf95LwXIvC" Name="Fill Color" Kind="InputPin" DefaultValue="1, 0.45, 0.1, 0.3" />
             <Pin Id="CsZMhSJxElf7AHEEfc9vR8" Name="Line Color" Kind="InputPin" DefaultValue="0.9, 0.1, 0.1, 1" />
             <Pin Id="VTgg5ekcRytjmcPuUQe0dX" Name="Line Width" Kind="InputPin" DefaultValue="3" />
+            <Pin Id="HAzkEYutNL8octcE7vNJG8" Name="Line Dash" Kind="InputPin" />
+            <Pin Id="ClufZSuo19AjWkKwW6loYz" Name="Line Cap" Kind="InputPin" />
+            <Pin Id="AtoNQGuMcBdsnRQ6Irm4Ar" Name="Line Join" Kind="InputPin" />
             <Pin Id="UjM6h7mBAGuzk9atPBWtBl" Name="Output" Kind="OutputPin" />
           </Node>
           <Node Bounds="208,330,120,19" Id="NNUB3O12WcefE8xovDmaXl">
@@ -296,6 +299,16 @@
             <Pin Id="T49DqTYseY7PKn2NKgZ01p" Name="Line Width" Kind="InputPin" DefaultValue="3" />
             <Pin Id="OLZSUub5JYwLp7qTk19Eap" Name="Output" Kind="OutputPin" />
           </Node>
+          <Pad Id="UCctwNTtxdBcXvuFC2EWMP" Comment="Line Dash" Bounds="470,232,35,30" ShowValueBox="true" isIOBox="true" Value="2, 1">
+            <p:TypeAnnotation LastCategoryFullName="Collections" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="Spread" />
+              <p:TypeArguments>
+                <TypeReference LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                  <Choice Kind="TypeFlag" Name="Float32" />
+                </TypeReference>
+              </p:TypeArguments>
+            </p:TypeAnnotation>
+          </Pad>
         </Canvas>
         <Patch Id="TgoYj5X70a0pHTK7HKoZch" Name="Create" />
         <Patch Id="PZCFUrvlWvdUDV7nxfGQy8" Name="Update" />
@@ -322,6 +335,7 @@
         <Link Id="BrZwaG7UOrQoFZdK96yrHl" Ids="MglBY9dqfVhQ9M1MvRxsOg,VqCPV1IBu7TRog8xWads4X" />
         <Link Id="JmEsbmoKAQ2MVTHlXO2YOi" Ids="OLZSUub5JYwLp7qTk19Eap,Gs8YtQw3eRn5LkP2vXz7Ha" />
         <Link Id="MIYDXfgucCTsHDXoA2QbDO" Ids="QgdSq9jT37nfrZ0DcySBKK,TQOnZqzYBvpZEawg81CO0q" />
+        <Link Id="Qzu9hLgPRdWvyg4BBpSDXV" Ids="UCctwNTtxdBcXvuFC2EWMP,HAzkEYutNL8octcE7vNJG8" />
       </Patch>
     </Node>
   </Patch>

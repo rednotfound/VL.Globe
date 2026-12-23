@@ -448,12 +448,17 @@ internal sealed class GpuVectorTiles : IDisposable
                 }
                 bool visible;
                 StyleColor color, outline; double width;
+                VectorRenderer.DashDraw? dash = null;
                 try { visible = layer.Uniforms(ctx, out color, out width, out outline); }
                 catch (StyleUnsupportedException e) when (doc.Lenient) { doc.Drop(layer.Layer.Id, e.Message); return; }
+                // a pattern the shader cannot draw (per feature, more than eight numbers): the line solid, and said - as
+                // every line was until dashes were drawn (2026-12-23), not the layer left out
+                try { if (visible) dash = layer.Dashes(ctx); }
+                catch (StyleUnsupportedException e) when (doc.Lenient) { doc.Skip($"{layer.Layer.Id}: {e.Message}, drawn solid"); }
                 if (!visible) return;
                 List<(Built built, Vector4 clip)>? list = backgroundDraws;
                 if (layer.Type != "background" && (layer.Layer.Source is not { } source || !draws.TryGetValue(source, out list))) return;
-                VectorDrawList.AddLayer(result.Items, layer, color, width, outline, list, World, linearize: true, halo: _renderer.Ao, haloRadius: _renderer.HaloRadius);
+                VectorDrawList.AddLayer(result.Items, layer, color, width, outline, list, World, linearize: true, halo: _renderer.Ao, haloRadius: _renderer.HaloRadius, dash: dash);
             }
         }
         foreach (var gone in _rasters.Where(kv => _frame - kv.Value.LastUsedFrame > KeepRasterFrames).Select(kv => kv.Key).ToList())

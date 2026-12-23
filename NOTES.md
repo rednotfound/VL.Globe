@@ -1360,3 +1360,21 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   fill of a ring NTS's triangulator refuses comes from GeometryFixer's version (triangles only). A perfectly even bowtie
   still fills nothing: its net area is 0 and the quick ear-clip takes it for empty. **Do not round a dataset's
   coordinates** to save bytes: 4 decimals collapsed North Korea, 5 made Bosnia and Serbia cross themselves.
+
+## 2026-12-23 — dashes (VectorStyle's Line Dash): what GL JS really measures, and three traps
+
+- **GL JS measures a dash at the whole zoom level**, not at the view's zoom: the pattern is line-dasharray's value at
+  floor(zoom) (CrossFadedProperty's "to"), in line widths at floor(zoom) (`line-floorwidth`, useIntegerZoom), along the
+  line in pixels at `transform.tileZoom` (line_program.ts calculateTileRatio). Measured at the view's zoom, long-segment
+  drew a 100 px period where GL JS draws 111 (zoom 12.15: 100 x 2^0.15). line-dasharray is **not interpolated** (style
+  spec `"interpolated": false`): evaluated as a NumberArray, stops [[0,[1,1]],[2,[2,2]]] gave [1.5, 1.5] at zoom 1.
+- **fxc evaluates both sides of `?:`**: `i < 4 ? v0[i] : v1[i - 4]` in an unrolled loop is X3504 (out of bounds). Copy
+  into a fixed array first.
+- **A Float32 spread IOBox is ONE attribute**, `Value="2, 1"` (VL.Stride.Engine.vl), not `<p:Value><Item>` lines as a
+  String spread is: written with Items, vvvv read one value, 21.
+- The distance rides in VectorVertex's two pole-cap/skirt bytes (a line has neither); the shader zeroes capRow and the
+  skirt for lines, or every dashed line would have been bent to the pole.
+- Left, in render-tests-gpu.json's ignores: dashes a few pixels off GL JS's on overscaled tiles (slant, overscaled;
+  likely the same gap as symbol-placement/line-overscaled), and a width by zoom and feature (GL JS's per-vertex floorwidth).
+- Seen, not caused here: a thin brighter line inside the translucent station square of "HowTo Draw shapes on the globe"
+  (HEAD's build shows it too) - a tile seam where two translucent fills overlap. Not yet looked into.

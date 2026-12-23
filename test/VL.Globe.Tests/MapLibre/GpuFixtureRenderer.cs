@@ -421,6 +421,7 @@ internal static class GpuFixtureRenderer
                 continue;
             }
             if (!layer.Uniforms(ctx, out var color, out var lineWidth, out var outline)) continue;
+            var dash = layer.Dashes(ctx);
             List<(GpuTile tile, double shift)> list;
             if (layer.Type == "background")
                 list = backgrounds ??= Cover(new GeoJsonSource(), Array.Empty<GpuStyleLayer>(), true);
@@ -430,7 +431,7 @@ internal static class GpuFixtureRenderer
             {
                 var world = Matrix.Translation((float)(tile.Bucket.Centre.X + shift - cx), (float)(tile.Bucket.Centre.Y + cy), (float)(tile.Bucket.Centre.Z - distance));
                 VectorDrawList.AddLayer(frame.Items, layer, color, lineWidth * pixelRatio, outline,
-                    new[] { (tile, new Vector4(0, 0, 1, 1)) }, _ => world, linearize: false);
+                    new[] { (tile, new Vector4(0, 0, 1, 1)) }, _ => world, linearize: false, dash: dash);
             }
         }
 

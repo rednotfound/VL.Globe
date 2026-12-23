@@ -47,11 +47,11 @@ internal static class GeometryStyle
             sb.Append('}');
         }
         sb.Append("]}}},\"layers\":[");
-        if (looks is not null) { Layers(sb, extruded, style.Fade); sb.Append("]}"); return sb.ToString(); }
+        if (looks is not null) { Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style)); sb.Append("]}"); return sb.ToString(); }
         string fill = Rgba(style.FillColor), line = Rgba(style.LineColor);
         string width = style.LineWidth.ToString(C);
         sb.Append($"{{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{{\"fill-color\":\"{fill}\",\"fill-antialias\":false}}}},");
-        sb.Append($"{{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":[\"!=\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"line-color\":\"{line}\",\"line-width\":{width}}},\"layout\":{{\"line-join\":\"round\",\"line-cap\":\"round\"}}}},");
+        sb.Append($"{{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":[\"!=\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"line-color\":\"{line}\",\"line-width\":{width}{LineDashJson(style)}}},\"layout\":{{{LineLook(style)}}}}},");
         sb.Append($"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{{\"circle-color\":\"{line}\",\"circle-radius\":{Math.Max(2, style.LineWidth * 2).ToString(C)}}}}}");
         sb.Append("]}");
         return sb.ToString();
@@ -60,7 +60,18 @@ internal static class GeometryStyle
     // A data-driven style's layers: the same three as a plain one with the paint read from each feature; with heights,
     // polygons as fill-extrusion instead of a fill and its outline (MapLibre's buildings: fill-extrusion has no outline,
     // and its opacity is the layer's only - the fill colour is drawn opaque, faded by the layer's Opacity).
-    static void Layers(StringBuilder sb, bool extruded, float fade)
+    // VectorStyle's Line Cap and Line Join as MapLibre's layout, its Line Dash as line-dasharray (docs/DESIGN-DATAVIZ.md 3c)
+    internal static string LineLook(GlobeVectorStyle style)
+    {
+        string cap = style.LineCap switch { SkiaSharp.SKStrokeCap.Round => "round", SkiaSharp.SKStrokeCap.Square => "square", _ => "butt" };
+        string join = style.LineJoin switch { SkiaSharp.SKStrokeJoin.Miter => "miter", SkiaSharp.SKStrokeJoin.Bevel => "bevel", _ => "round" };
+        return $"\"line-join\":\"{join}\",\"line-cap\":\"{cap}\"";
+    }
+
+    internal static string LineDashJson(GlobeVectorStyle style)
+        => style.LineDash.Count == 0 ? "" : ",\"line-dasharray\":[" + string.Join(",", style.LineDash.Select(d => d.ToString("R", C))) + "]";
+
+    static void Layers(StringBuilder sb, bool extruded, float fade, string lineLook, string dash = "")
     {
         if (extruded)
             sb.Append("{\"id\":\"extrusion\",\"type\":\"fill-extrusion\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],")
@@ -70,7 +81,7 @@ internal static class GeometryStyle
             sb.Append("{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{\"fill-color\":[\"get\",\"f\"],\"fill-antialias\":false}},");
         string lines = extruded ? "[\"==\",[\"geometry-type\"],\"LineString\"]" : "[\"!=\",[\"geometry-type\"],\"Point\"]";
         sb.Append("{\"id\":\"line\",\"type\":\"line\",\"source\":\"shapes\",\"filter\":").Append(lines)
-          .Append(",\"paint\":{\"line-color\":[\"get\",\"l\"],\"line-width\":[\"get\",\"w\"]},\"layout\":{\"line-join\":\"round\",\"line-cap\":\"round\"}},");
+          .Append(",\"paint\":{\"line-color\":[\"get\",\"l\"],\"line-width\":[\"get\",\"w\"]").Append(dash).Append("},\"layout\":{").Append(lineLook).Append("}},");
         sb.Append("{\"id\":\"point\",\"type\":\"circle\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]}}");
     }
 

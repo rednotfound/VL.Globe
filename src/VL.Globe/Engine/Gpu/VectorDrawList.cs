@@ -129,7 +129,8 @@ internal static class VectorDrawList
     // world: Where a tile is drawn: scale and translation, camera-relative.
     // linearize: The colours go linear in the shader (vvvv); false keeps them sRGB, as GL JS blends.
     public static void AddLayer(List<VectorRenderer.Item> items, GpuStyleLayer layer, StyleColor color, double width, StyleColor outline,
-        IReadOnlyList<(GpuTile tile, Vector4 clip)> tiles, Func<GpuTile, Matrix> world, bool linearize, float halo = 0, float haloRadius = 0)
+        IReadOnlyList<(GpuTile tile, Vector4 clip)> tiles, Func<GpuTile, Matrix> world, bool linearize, float halo = 0, float haloRadius = 0,
+        VectorRenderer.DashDraw? dash = null)
     {
         int rangeLayer = layer.Type == "background" ? -1 : layer.Index;
         // a fill-extrusion layer: every tile's depth first, then every tile's colour
@@ -159,7 +160,8 @@ internal static class VectorDrawList
                     // an extrusion is lit in sRGB as GL JS lights it, then linearised in the shader
                     var tint = r.Kind == RangeKind.Extrusion || !linearize ? new Vector4((float)c.R, (float)c.G, (float)c.B, (float)c.A) : Linear(c);
                     items.Add(new VectorRenderer.Item(tile.Vertices, tile.Indices!, r.Start, r.Count, w, centre,
-                        tint, (float)half, line, Widen(clip), kind, 1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex, Key: tile.Bucket.Key));
+                        tint, (float)half, line, Widen(clip), kind, 1 << tile.Bucket.Key.Zoom, Geo: tile.Bucket.Geo, BaseVertex: r.BaseVertex, Key: tile.Bucket.Key,
+                        Dash: line ? dash : null));
                 }
             }
         // The buildings' ground halo (ROADMAP 6b, B): black over the ground at each wall's foot - the layer's walls

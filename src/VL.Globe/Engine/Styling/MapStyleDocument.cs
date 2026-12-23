@@ -311,7 +311,7 @@ internal sealed class MapStyleDocument
     {
         ["background"] = new() { "background-color", "background-opacity" },
         ["fill"] = new() { "fill-color", "fill-opacity", "fill-outline-color", "fill-antialias" },
-        ["line"] = new() { "line-color", "line-opacity", "line-width" },
+        ["line"] = new() { "line-color", "line-opacity", "line-width", "line-dasharray" },
         // lenient parses only (see Parse): drawn by the GPU path
         ["fill-extrusion"] = new() { "fill-extrusion-color", "fill-extrusion-opacity", "fill-extrusion-height", "fill-extrusion-base" },
         // labels, milestone 1 (ROADMAP 4e): point text, drawn by the GPU path

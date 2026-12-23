@@ -66,6 +66,8 @@ public sealed class GlobeStyleByValueNode
         string name = attribute ?? "";
         return _style = GlobeVectorStyle.Default with
         {
+            // the lines' dashes, ends and corners from the style wired (its colours are the ramp's ends)
+            LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin,
             Needs = $"no number in '{name}'",
             ByFeature = f =>
             {

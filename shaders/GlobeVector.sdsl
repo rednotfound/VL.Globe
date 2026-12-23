@@ -22,6 +22,12 @@ shader GlobeVector : ShaderBase
         // A vector tile's DEM table (step 2, 2026-11-29; in GvDemCells since 2026-12-19): the tile cut into DemTable.x x
         // DemTable.x cells (0: no table, DemRect instead), row by row from GvDemCells[DemTable.y]
         float4 DemTable;
+        // A line's dashes (step 3 of docs/DESIGN-DATAVIZ.md, line-dasharray): the pattern's running ends in line widths,
+        // up to eight (Dash0, Dash1); DashInfo: their count (0: a solid line), the pattern's length, 1 for round ends, and
+        // the scale from widths drawn to GL JS's measure (widths at the whole zoom level, in pixels there)
+        float4 Dash0;
+        float4 Dash1;
+        float4 DashInfo;
     };
 
     rgroup PerDraw.GvDraws
@@ -102,6 +108,7 @@ shader GlobeVector : ShaderBase
     stage stream float GvRaise;     // fill-extrusion: the metres above the ground, per pixel (ambient occlusion)
     stage stream float GvThin;      // a line seen edge-on: its alpha, its width held at a pixel (see VSMain)
     stage stream float GvFacing;    // a building's wall: its outward normal towards the eye (< 0: its back); 1 elsewhere
+    stage stream float GvDashPos;   // a line's distance along it, in line widths (GL JS's v_tex_a.x before the atlas)
 
     float3 ToSrgb(float3 c)
     {
@@ -128,6 +135,41 @@ shader GlobeVector : ShaderBase
     {
         float q = t * t;
         return abs(t) < 0.25 ? t * (1 - q * (1.0 / 3 - q * (1.0 / 5 - q * (1.0 / 7 - q * (1.0 / 9 - q * (1.0 / 11 - q / 13)))))) : atan(t);
+    }
+
+    // A dashed line's coverage at a pixel (GL JS's line_sdf.fragment.glsl, with line_atlas.ts's distances computed here):
+    // the signed distance to the nearest dash, in line widths, made a pixel's ramp. Butt ends cut the dash square; round
+    // ends (line-cap round) add a half disc at each end, so [0, 2] draws dots, as GL JS's addRoundDash.
+    float DashAlpha(GvDraw dr, float pos, float edge, float outset)
+    {
+        float total = dr.DashInfo.y;
+        float t = pos - floor(pos / total) * total;
+        float widthPx = max(2 * (outset - 0.5), 1);
+        float across = abs(edge) * outset / widthPx * dr.DashInfo.w;   // from the centre line, in the pattern's widths
+        widthPx /= dr.DashInfo.w;                                       // pixels to one of the pattern's widths
+        bool round = dr.DashInfo.z > 0.5;
+        float best = -1e6;
+        float left = 0;
+        // (fxc evaluates both sides of ?:, so Dash0[i] for i >= 4 was an out-of-bounds X3504)
+        float ends[8] = { dr.Dash0.x, dr.Dash0.y, dr.Dash0.z, dr.Dash0.w, dr.Dash1.x, dr.Dash1.y, dr.Dash1.z, dr.Dash1.w };
+        [unroll] for (int i = 0; i < 8; i++)
+        {
+            float right = ends[i];
+            // the even ones are dashes; a zero-length dash is drawn only with round ends (a dot)
+            if (i < dr.DashInfo.x && (i & 1) == 0 && (right > left || round))
+            {
+                [unroll] for (int k = -1; k <= 1; k++)
+                {
+                    float l = left + k * total, r = right + k * total;
+                    float outside = max(max(l - t, t - r), 0);
+                    float s = round ? (outside > 0 ? 0.5 - length(float2(outside, across)) : 1e3) : min(t - l, r - t);
+                    best = max(best, s);
+                }
+            }
+            left = right;
+        }
+        // GL JS's ramp: smoothstep(0.5 -+ sdfgamma / floorwidth) on its atlas's distances, a pixel either side of the end
+        return smoothstep(-1, 1, best * widthPx);
     }
 
     float3 Relative(GvDraw dr, float2 uv, float raise)
@@ -365,7 +407,8 @@ shader GlobeVector : ShaderBase
         // there (VectorVertex.ToCentroid, one a polygon); for the halo (its walls laid down) too, which lies on the
         // ground mesh instead.
         bool building = GvExtrusion > 0.5 || haloRadius > 0;
-        bool skirt = !building && streams.GvExtrude.w != 0 && dr.DemInfo.y != 0;
+        // a line's GvExtrude.zw is its distance along it (VectorVertex.LineDistance), not a skirt
+        bool skirt = !building && GvIsLine < 0.5 && streams.GvExtrude.w != 0 && dr.DemInfo.y != 0;
         if (skirt) uvIn = saturate(uvIn);
         // (multiplied, not branched: fxc itself overflowed its stack on the branch, 2026-11-29)
         float extrusion = step(0.5, GvExtrusion);
@@ -393,7 +436,7 @@ shader GlobeVector : ShaderBase
         streams.GvRaise = GvExtrusion > 0.5 ? streams.GvEdgeIn.y : 0;
         // a pole cap's row: GvExtrude.z is a building's way to its centroid instead, so zeroed there (multiplied: a
         // "!building" in this condition made fxc overflow its stack, 2026-11-29)
-        float capRow = streams.GvExtrude.z * (1 - extrusion) * step(haloRadius, 0);
+        float capRow = streams.GvExtrude.z * (1 - extrusion) * step(haloRadius, 0) * step(GvIsLine, 0.5);
         if (capRow != 0 && GvFlat < 0.5)
         {
             position = PoleCap(dr, uvIn, capRow / 63.0);
@@ -407,6 +450,7 @@ shader GlobeVector : ShaderBase
         float lineWant = 0;
         streams.GvThin = 1;
         streams.GvFacing = 1;
+        streams.GvDashPos = 0;
         if (GvIsLine > 0.5)
         {
             float3 p, east, north;
@@ -430,6 +474,15 @@ shader GlobeVector : ShaderBase
             // ends and corners at tile edges came out differently (MapLibre's fixtures, 2026-11-22).
             float span = GvFlat > 0.5 ? 1 / GvTiles : 6.283185307 * sqrt(saturate(1 - p.y * p.y)) / GvTiles;
             uvShift = q * (reach / GvRadius / span);
+            // the distance along the line in line widths, measured where the width is set (atDepth), so dashes keep their
+            // length on the ground as the width does: GL JS's a_linesofar x u_tileratio / floorwidth
+            if (dr.DashInfo.x > 0)
+            {
+                uint lo = (uint)(streams.GvExtrude.z & 255), hi = (uint)(streams.GvExtrude.w & 255);
+                float units = (float)(lo + 256 * hi) / 8.0;                   // the tile's units, 512 a side (VectorVertex.LineDistance)
+                float pixels = units / 512.0 * span * GvRadius / (GvPixel * atDepth);
+                streams.GvDashPos = pixels / max(2 * GvHalfWidth * streams.GvEdgeIn.y, 1) * dr.DashInfo.w;
+            }
         }
         streams.GvViewPos = v.xyz;
         v.xyz *= (1 - GvLift);
@@ -623,6 +676,7 @@ shader GlobeVector : ShaderBase
             // fill-extrusion-ambient-occlusion-wall-radius, 3 m; computed from the height, not the screen
             if (GvExtrusion > 0.5 && GvAo > 0) tint *= 1 - GvAo * (1 - smoothstep(0, 3, streams.GvRaise));
             if (GvIsLine > 0.5) alpha *= saturate(streams.GvOutset * (1 - abs(streams.GvEdge))) * streams.GvThin;
+            if (GvIsLine > 0.5 && dr.DashInfo.x > 0) alpha *= DashAlpha(dr, streams.GvDashPos, streams.GvEdge, streams.GvOutset);
             // the ground halo at a building's foot (ROADMAP 6b, B): GvEdge runs from 1 at the wall to 0 at the
             // strip's outer edge; squared, so it ends without an edge of its own
             if (dr.Misc.w > 0) alpha *= streams.GvEdge * streams.GvEdge;

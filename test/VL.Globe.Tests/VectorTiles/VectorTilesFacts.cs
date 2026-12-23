@@ -27,7 +27,7 @@ public class VectorTilesFacts
             { "id": "water", "type": "fill", "source": "berlin", "source-layer": "water", "paint": { "fill-color": "#0000ff" } },
             { "id": "roads", "type": "line", "source": "berlin", "source-layer": "road", "paint": { "line-width": 3, "line-color": "#ff0000" } },
             { "id": "labels", "type": "symbol", "source": "berlin", "source-layer": "road_label", "layout": { "text-field": "{name}" } },
-            { "id": "dashed", "type": "line", "source": "berlin", "source-layer": "road", "paint": { "line-dasharray": [2, 1] } }
+            { "id": "blurred", "type": "line", "source": "berlin", "source-layer": "road", "paint": { "line-blur": 2 } }
           ]
         }
         """;
@@ -40,9 +40,9 @@ public class VectorTilesFacts
         using var json = JsonDocument.Parse(BerlinStyle(tiles));
         Assert.Throws<StyleUnsupportedException>(() => MapStyleDocument.Parse(json.RootElement));
         var doc = MapStyleDocument.Parse(json.RootElement, lenient: true);
-        // labels are read since 4e (the GPU path draws them); the dashes are still drawn solid
-        Assert.Equal(new[] { "water", "roads", "labels", "dashed" }, doc.Layers.Select(l => l.Id));
-        Assert.Contains(doc.Skipped, s => s.StartsWith("dashed:") && s.Contains("line-dasharray"));
+        // labels are read since 4e (the GPU path draws them), dashes since 2026-12-23; a line's blur is still left out
+        Assert.Equal(new[] { "water", "roads", "labels", "blurred" }, doc.Layers.Select(l => l.Id));
+        Assert.Contains(doc.Skipped, s => s.StartsWith("blurred:") && s.Contains("line-blur"));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class VectorTilesFacts
             var until = DateTime.UtcNow.AddSeconds(10);
             while (service.Document is null && DateTime.UtcNow < until) Thread.Sleep(20);
             Assert.True(service.Document != null, service.Status);
-            Assert.StartsWith("4 layers drawn", service.Status);   // water, roads, labels (4e) and the dashed line drawn solid
+            Assert.StartsWith("4 layers drawn", service.Status);   // water, roads, labels (4e) and the line drawn without its blur
             var url = ((VectorSource)service.Document!.Sources["berlin"]).Url(new TileKey(14, 8802, 5374));
             Assert.NotNull(service.Load(url));   // a file source: read at once
         }

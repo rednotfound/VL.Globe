@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
+using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
 using VL.Core.Import;
@@ -25,10 +26,18 @@ namespace VL.Globe;
 // OpenStreetMap and XyzTiles too (TileSources.cs) - as in Mapsui, MapLibre, OpenLayers and deck.gl, the
 // basemap being the bottom one.
 
-/// <summary>How a vector layer is drawn: fill, line colour and width in pixels.</summary>
+/// <summary>How a vector layer is drawn: fill, line colour and width in pixels, the line's dashes, ends and corners.</summary>
 public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float LineWidth)
 {
     internal static readonly GlobeVectorStyle Default = new(new Color4(1, 0, 0, 0.3f), new Color4(1, 0, 0, 1), 2f);
+
+    // Line Dash, Line Cap, Line Join (docs/DESIGN-DATAVIZ.md 3c, the user 2026-12-23): MapLibre's line-dasharray (in line
+    // widths), line-cap and line-join, with VL.Mapsui's defaults - Butt ends, Round corners (MapLibre's join is Miter). The
+    // enums are SkiaSharp's, as VL.Mapsui's VectorStyle and vvvv's Skia Stroke take them.
+    /// <summary>Dash and gap lengths in line widths; empty for a solid line.</summary>
+    internal IReadOnlyList<float> LineDash { get; init; } = Array.Empty<float>();
+    internal SKStrokeCap LineCap { get; init; } = SKStrokeCap.Butt;
+    internal SKStrokeJoin LineJoin { get; init; } = SKStrokeJoin.Round;
 
     // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
     // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
@@ -68,6 +77,23 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
 
     // a hand-written ToString: the generated one would print the delegates
     public override string ToString() => IsDataDriven ? "VectorStyle (by feature)" : $"VectorStyle {FillColor} {LineColor} {LineWidth}";
+
+    // Equality by content, the dashes too: a layer's Signature hashes its style, and VectorStyle - a static node - makes a
+    // new record with a new array every frame; compared by reference, the layer was rebuilt every frame. The delegates
+    // stay compared by reference (the style nodes hand out the same instance while their inputs hold).
+    public bool Equals(GlobeVectorStyle? other) => other is not null && FillColor == other.FillColor && LineColor == other.LineColor
+        && LineWidth == other.LineWidth && LineCap == other.LineCap && LineJoin == other.LineJoin
+        && LineDash.SequenceEqual(other.LineDash) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
+        && Needs == other.Needs && Fade == other.Fade;
+
+    public override int GetHashCode()
+    {
+        var h = new HashCode();
+        h.Add(FillColor); h.Add(LineColor); h.Add(LineWidth); h.Add(LineCap); h.Add(LineJoin);
+        foreach (var d in LineDash) h.Add(d);
+        h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
+        return h.ToHashCode();
+    }
 }
 
 /// <summary>One feature's look: its fill and line colour, line width in pixels, and for an extruded polygon its height in metres.</summary>
@@ -333,13 +359,29 @@ public sealed class GlobeGroupSpectralNode
 [Name("Styles")]   // namespace VL.Globe + Styles = category Globe.Styles
 public static class GlobeStyleNodes
 {
-    /// <summary>Fill, line colour and line width for FeatureLayer and Geometry.</summary>
+    /// <summary>Fill, line colour, width, dashes, ends and corners for FeatureLayer and Geometry.</summary>
     /// <param name="fillColor">The polygon fill. Unconnected gives a translucent red.</param>
     /// <param name="lineColor">Lines and polygon outlines. Unconnected gives red.</param>
     /// <param name="lineWidth">Line width in pixels.</param>
+    /// <param name="lineDash">Dash and gap lengths, in line widths. Empty draws a solid line.</param>
+    /// <param name="lineCap">How a line's ends are drawn, and its dashes' ends.</param>
+    /// <param name="lineJoin">How a line's corners are drawn.</param>
     [return: Pin(Name = "Output")]
-    public static GlobeVectorStyle VectorStyle(Color4? fillColor = null, Color4? lineColor = null, float lineWidth = 2f)
-        => new(fillColor ?? GlobeVectorStyle.Default.FillColor, lineColor ?? GlobeVectorStyle.Default.LineColor, Math.Max(0, lineWidth));
+    public static GlobeVectorStyle VectorStyle(Color4? fillColor = null, Color4? lineColor = null, float lineWidth = 2f,
+        IEnumerable<float>? lineDash = null, SKStrokeCap lineCap = SKStrokeCap.Butt, SKStrokeJoin lineJoin = SKStrokeJoin.Round)
+        => new(fillColor ?? GlobeVectorStyle.Default.FillColor, lineColor ?? GlobeVectorStyle.Default.LineColor, Math.Max(0, lineWidth))
+        {
+            LineDash = Dashes(lineDash), LineCap = lineCap, LineJoin = lineJoin,
+        };
+
+    // A dash needs one positive length and no negative one, else the line is solid (VL.Mapsui's MakePen: an all-zero
+    // pattern would draw nothing); more than eight numbers are not drawn as dashes either (the shader's limit, said in
+    // the layer's Error Message)
+    internal static float[] Dashes(IEnumerable<float>? lineDash)
+    {
+        var d = lineDash?.ToArray() ?? Array.Empty<float>();
+        return d.Length == 0 || d.Any(x => x < 0 || !float.IsFinite(x)) || d.Sum() <= 0 ? Array.Empty<float>() : d;
+    }
 }
 
 /// <summary>Features drawn on the globe in one style.</summary>

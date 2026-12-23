@@ -1,6 +1,6 @@
 {
   "tag": "v6.19.0",
-  "passedAtLeast": 320,
+  "passedAtLeast": 335,
   "ignores": {
     "fill-outline-color/multiply": "one pixel at each outer corner of a 1-px outline: D3D's line rasterisation draws a segment's start pixel there, GL's does not",
     "geojson/inline-linestring-fill": "a self-intersecting ring filled: GL JS's earcut triangulates it differently from our ear clipping",
@@ -9,6 +9,10 @@
     "icon-size/composite-function-plain": "an icon-size by zoom and feature: GL JS interpolates between two zoom stops stored per vertex; one size per vertex here, as for text-size",
     "icon-size/composite-function-sdf": "the same icon-size by zoom and feature, an SDF icon",
     "symbol-placement/line-overscaled": "symbols past the source's maxzoom, laid out for the overscaled zoom as GL JS (the density is right: 26% -> 20% of pixels differ in symbol-spacing, 5.5% -> 4.9% in symbol-placement); on some lines the anchors sit about half the spacing off GL JS's - not found yet: getAnchors and clipLine match GL JS line by line, integer coordinates changed nothing",
-    "symbol-spacing/line-overscaled": "the same overscaled symbol layout"
+    "symbol-spacing/line-overscaled": "the same overscaled symbol layout",
+    "line-dasharray/overscaled": "dashes on lines of a tile shown past the source's maxzoom: the same length and spacing as GL JS's, the start a few pixels off on some lines - likely the same gap as symbol-placement/line-overscaled (where an overscaled tile's lines begin); not found yet: the distance along a line matches line_bucket.ts's (LineDashFacts)",
+    "line-dasharray/slant": "the same: z14 tiles at z18, dashes a few pixels off GL JS's along some lines",
+    "line-dasharray/function/line-width-composite-function": "a line-width by zoom and feature: GL JS measures the dashes in each feature's width at the whole zoom (line-floorwidth per vertex); here in the width drawn",
+    "line-dasharray/literal/line-width-composite-function": "the same line-width by zoom and feature, a literal pattern"
   }
 }

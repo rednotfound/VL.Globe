@@ -35,10 +35,13 @@ param(
         'icon-image', 'icon-size', 'icon-anchor', 'icon-offset', 'icon-rotate', 'icon-opacity', 'icon-color',
         'icon-halo-color', 'icon-halo-width', 'icon-halo-blur', 'icon-text-fit', 'icon-padding',
         # ... step 6: symbols on lines - upright at the line's anchors, or icons along it
-        'symbol-placement', 'symbol-spacing', 'text-rotation-alignment', 'icon-rotation-alignment', 'icon-pitch-alignment'),
+        'symbol-placement', 'symbol-spacing', 'text-rotation-alignment', 'icon-rotation-alignment', 'icon-pitch-alignment',
+        # docs/DESIGN-DATAVIZ.md step 3 (2026-12-23): VectorStyle's Line Dash
+        'line-dasharray'),
     # Files under test/integration/assets that the fixtures load as local://<path> (the Berlin
     # tiles of the line-* vector fixtures). Saved under <tag>\_assets.
     [string[]]$Assets = @(
+        'tiles/7-70-42.mvt',   # line-dasharray/diagonal-dash
         'tiles/14-8802-5374.mvt', 'tiles/14-8802-5375.mvt', 'tiles/14-8803-5374.mvt', 'tiles/14-8803-5375.mvt',
         'tiles/extent1024-14-8802-5374.mvt', 'tiles/0-0-0.mvt', 'tiles/extent65536-0-0-0.mvt',
         'tiles/outside_ring.mvt', 'tiles/2-1-1.tms.mvt', 'tiles/2-1-2.tms.mvt', 'tiles/2-2-1.tms.mvt', 'tiles/2-2-2.tms.mvt',

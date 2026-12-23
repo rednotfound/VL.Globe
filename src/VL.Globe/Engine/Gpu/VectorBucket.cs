@@ -60,6 +60,24 @@ internal struct VectorVertex
     /// <summary>The background grid's margin past its square: under terrain held at the square's edge and lowered, a skirt.</summary>
     public bool Skirt { readonly get => _skirt != 0; set => _skirt = (sbyte)(value ? 1 : 0); }
 
+    // A line has no pole cap and no skirt: the two bytes carry its distance along the line instead, for dashes - GL JS's
+    // linesofar (line_bucket.ts, 6.15): there half the distance in units of 8192 a tile, truncated to an integer, in 15
+    // bits, started again from 0 past 16384 units (two tiles); here the same steps (1/8 of a unit of 512) and the same
+    // restart (MaxLineDistance / 2 = 1024 units). The step is GL JS's too: two pixels at a z14 tile shown at z18.
+    public const float LineDistanceUnits = 8;
+    public const double MaxLineDistance = 2048;
+    /// <summary>A line's vertex: the distance along the line to it, in the tile's units (512 a side).</summary>
+    public double LineDistance
+    {
+        readonly get => ((byte)_cap | ((byte)_skirt << 8)) / LineDistanceUnits;
+        set
+        {
+            int u = (int)Math.Clamp(Math.Floor(value * LineDistanceUnits), 0, 65535);
+            _cap = unchecked((sbyte)(u & 0xFF));
+            _skirt = unchecked((sbyte)(u >> 8));
+        }
+    }
+
     // fill-extrusion has no pole cap and no skirt: the two bytes carry the way to its feature's centroid instead
     public const float CentroidUnits = 1024;
     /// <summary>A building's vertex: from it to its feature's centroid, in 1/1024 of the tile (±127): the building stands on the ground there.</summary>
@@ -155,7 +173,7 @@ internal sealed partial class GpuStyleLayer
 {
     public required int Index;           // in the style's layer order
     public required MapStyleDocument.Layer Layer;
-    public JsonElement? Color, Opacity, Width, OutlineColor, Height, Base;
+    public JsonElement? Color, Opacity, Width, OutlineColor, Height, Base, DashArray;
     public bool ColorPerFeature, OpacityPerFeature, WidthPerFeature, OutlinePerFeature, Antialias;
     public bool IsExtrusion => Layer.Type == "fill-extrusion";
 
@@ -176,6 +194,7 @@ internal sealed partial class GpuStyleLayer
         g.Color = Get(l.Paint, p + "-color");
         g.Opacity = Get(l.Paint, p + "-opacity");
         g.Width = l.Type == "line" ? Get(l.Paint, "line-width") : null;
+        g.DashArray = l.Type == "line" ? Get(l.Paint, "line-dasharray") : null;
         g.OutlineColor = l.Type == "fill" ? Get(l.Paint, "fill-outline-color") : null;
         g.Height = l.Type == "fill-extrusion" ? Get(l.Paint, "fill-extrusion-height") : null;
         g.Base = l.Type == "fill-extrusion" ? Get(l.Paint, "fill-extrusion-base") : null;
@@ -204,6 +223,50 @@ internal sealed partial class GpuStyleLayer
     }
 
     internal static JsonElement? Get(JsonElement obj, string name) => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) ? v : null;
+
+    /// <summary>The layer's line-dasharray at the camera's zoom, as the shader takes it; null for a solid line.</summary>
+    // GL JS (6.15) draws the pattern from a texture (line_atlas.ts); here the dashes' ends go to the shader, up to eight
+    // numbers. It measures them as GL JS does: the pattern is the value at the whole zoom level (CrossFadedProperty's "to",
+    // what a settled view shows), in line widths at that level (line-floorwidth, useIntegerZoom), along the line in
+    // pixels at that level (calculateTileRatio: transform.tileZoom) - so on the ground a dash keeps its length from one
+    // whole zoom to the next, and between them it grows on the screen with the map. GL JS crossfades the pattern when
+    // the view passes a whole zoom; here it changes at once. line-cap round (constant: GL JS reads the layer's, not a
+    // feature's) rounds each dash's ends, as GL JS's addRoundDash does - [0, 2] with round caps is dots.
+    public Gpu.VectorRenderer.DashDraw? Dashes(StyleContext ctx)
+    {
+        if (DashArray is not { } v) return null;
+        if (Expression.IsFeatureDependent(v)) throw new StyleUnsupportedException("a line-dasharray that depends on the feature");
+        ctx.Properties = null; ctx.GeometryType = null; ctx.Id = null;
+        double zoom = ctx.Zoom, whole = Math.Floor(zoom);
+        double[]? d;
+        double widthHere, widthWhole;
+        bool round;
+        try
+        {
+            ctx.Zoom = whole;
+            d = v.ValueKind == JsonValueKind.Array && v.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number)
+                ? v.EnumerateArray().Select(e => e.GetDouble()).ToArray()
+                // not interpolated (the style spec: line-dasharray's expression "interpolated": false) - stops are steps
+                : Expression.Evaluate(v, ctx, Expression.Kind.Any) switch
+                {
+                    JsonElement { ValueKind: JsonValueKind.Array } a when a.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number) => a.EnumerateArray().Select(e => e.GetDouble()).ToArray(),
+                    IReadOnlyList<object?> list when list.All(e => e is double) => list.Select(e => (double)e!).ToArray(),
+                    null => null,
+                    _ => throw new StyleUnsupportedException("a line-dasharray that is not numbers"),
+                };
+            // a width per feature has no one value at either zoom: its ratio taken as 1
+            widthWhole = WidthPerFeature ? 1 : Expression.Number(Width, ctx, 1);
+            ctx.Zoom = zoom;
+            widthHere = WidthPerFeature ? 1 : Expression.Number(Width, ctx, 1);
+            round = Expression.String(Get(Layer.Layout, "line-cap"), ctx, "butt") == "round";
+        }
+        finally { ctx.Zoom = zoom; }
+        if (d is null || d.Length == 0 || d.Any(x => x < 0 || !double.IsFinite(x)) || d.Sum() <= 0) return null;
+        if (d.Length > 8) throw new StyleUnsupportedException("a line-dasharray of more than 8 numbers");
+        // the shader measures in widths drawn, in pixels at this zoom: this turns that into GL JS's measure
+        double scale = widthHere / Math.Max(widthWhole, 1e-9) * Math.Pow(2, whole - zoom);
+        return Gpu.VectorRenderer.DashDraw.Of(d, round, scale);
+    }
 }
 
 internal static partial class VectorBucketBuilder
@@ -1006,7 +1069,7 @@ internal static partial class VectorBucketBuilder
 
             void Flush()
             {
-                if (_run.Count >= 2) LineTessellator.TessellateExtruded(_run, false, join, "butt", miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line);
+                if (_run.Count >= 2) LineTessellator.TessellateExtruded(_run, false, join, "butt", miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line, VectorVertex.MaxLineDistance);
                 _run.Clear();
             }
         }
@@ -1036,14 +1099,16 @@ internal static partial class VectorBucketBuilder
                     }
                     _line.Clear();
                     if (isPolygon && HasWorldEdge(points)) OutlineOffTheEdge(points, join, cap, miterLimit, roundLimit);
-                    else LineTessellator.TessellateExtruded(points, isPolygon, join, cap, miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line);
+                    else LineTessellator.TessellateExtruded(points, isPolygon, join, cap, miterLimit, roundLimit, NominalOutset, SharpCornerOffset, _line, VectorVertex.MaxLineDistance);
                     _seen.Clear();
                     foreach (var v in _line)
                     {
                         if (!_seen.TryGetValue(v, out var i))
                         {
                             i = (uint)_vertices.Count;
-                            _vertices.Add(Vertex(v.X, v.Y, (float)v.QX, (float)v.QY, v.N, width, color));
+                            var vertex = Vertex(v.X, v.Y, (float)v.QX, (float)v.QY, v.N, width, color);
+                            vertex.LineDistance = v.D;
+                            _vertices.Add(vertex);
                             _seen[v] = i;
                         }
                         _indices.Add(i);
