@@ -166,11 +166,14 @@ public sealed class GlobeLayer
     // What a shape layer can draw of one geometry (docs/DESIGN-DATAVIZ.md 3b, the user 2026-12-23: what cannot be drawn
     // is said, never fixed in silence). The SRID as VL.Mapsui reads it (GeometryLayerNode): 0 and 4326 are longitude and
     // latitude, 3857 is converted here, any other is refused - Reproject belongs to VL.PROJ, not to a layer. An invalid
-    // geometry (NTS IsValid: a self-crossing ring, a NaN) is not drawn, its triangles would be guesswork. A shape reaching
-    // past MaxLatitude is drawn up to it and counted, so the cut is said.
-    internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar)
+    // geometry (NTS IsValid: a self-crossing ring) is drawn as it is and counted (the user, 2026-12-23, after Natural
+    // Earth's own USA and Sudan were dropped: MapLibre and QGIS draw such data too; MakeValid is the user's to wire). A
+    // shape reaching past MaxLatitude is drawn up to it and counted, so the cut is said.
+    internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar) => Drawable(g, out reason, out polar, out _);
+
+    internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar, out bool invalid)
     {
-        reason = ""; polar = false;
+        reason = ""; polar = false; invalid = false;
         if (g is null || g.IsEmpty) { reason = "empty"; return null; }
         // 0 and NTS's own default -1 (a GeometryFactory or WKTReader made without one) say "unknown": taken as lon/lat
         switch (g.SRID)
@@ -179,10 +182,18 @@ public sealed class GlobeLayer
             case 3857: g = WebMercator.ToLonLat(g); break;
             default: reason = $"EPSG:{g.SRID} not supported"; return null;
         }
-        if (!g.IsValid) { reason = "invalid"; return null; }
+        // a NaN or infinite coordinate cannot be placed at all: not drawn
+        if (!CoordinatesFinite(g)) { reason = "coordinates not numbers"; return null; }
+        invalid = !g.IsValid;
         var e = g.EnvelopeInternal;
         polar = e.MaxY > MaxLatitude || e.MinY < -MaxLatitude;
         return g;
+    }
+
+    static bool CoordinatesFinite(Geometry g)
+    {
+        foreach (var c in g.Coordinates) if (!double.IsFinite(c.X) || !double.IsFinite(c.Y)) return false;
+        return true;
     }
 
     // Prepare once per content, not per frame: Update runs every frame and IsValid is n log n, while upstream static nodes
@@ -211,14 +222,16 @@ public sealed class GlobeLayer
         var drawn = new List<Geometry>(all.Count);
         var index = new List<int>(all.Count);
         var reasons = new List<(string Why, int Count)>();
-        int polar = 0;
+        int polar = 0, invalid = 0;
         for (int i = 0; i < all.Count; i++)
         {
-            if (Drawable(all[i], out var why, out bool p) is { } g) { drawn.Add(g); index.Add(i); if (p) polar++; continue; }
+            if (Drawable(all[i], out var why, out bool p, out bool bad) is { } g) { drawn.Add(g); index.Add(i); if (p) polar++; if (bad) invalid++; continue; }
             int k = reasons.FindIndex(r => r.Why == why);
             if (k < 0) reasons.Add((why, 1)); else reasons[k] = (why, reasons[k].Count + 1);
         }
         var clauses = reasons.Select(r => NotDrawn(r.Count, all.Count, r.Why)).ToList();
+        if (invalid > 0)
+            clauses.Add((invalid == 1 && all.Count == 1 ? "" : $"{invalid} of {all.Count} ") + "invalid: drawn as they are, may look wrong");
         if (polar > 0)
             clauses.Add((polar == 1 && all.Count == 1 ? "" : $"{polar} of {all.Count} ")
                 + $"beyond {MaxLatitude:0.##} degrees latitude: drawn up to it");

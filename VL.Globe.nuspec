@@ -61,6 +61,9 @@
              used by the help (docs/DESIGN-GIS-1.md section 6, the user's decision 2026-12-23: the maths in the
              package whose domain it is). The first VL.PROJ for vvvv 8.0. -->
         <dependency id="VL.PROJ" version="0.0.3-alpha" />
+        <!-- Reading GeoJSON: FromGeoJSON's features link into FeatureLayer as they are; the help draws a GeoJSON file
+             (docs/DESIGN-DATAVIZ.md 3b, the user 2026-12-23). The first version for vvvv 8.0. -->
+        <dependency id="VL.NetTopologySuite.GeoJSON" version="0.0.4-alpha" />
       </group>
     </dependencies>
   </metadata>

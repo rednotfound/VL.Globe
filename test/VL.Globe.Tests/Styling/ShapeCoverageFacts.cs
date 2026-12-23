@@ -91,13 +91,42 @@ public class ShapeCoverageFacts
         Assert.Single(layer.Geometries);
     }
 
+    // the user, 2026-12-23: Natural Earth's own USA and Sudan are invalid - drawn as they are, and said
     [Fact]
-    public void AnInvalidPolygonIsNotDrawnAndSaid()
+    public void AnInvalidPolygonIsDrawnAndSaid()
     {
-        var bowtie = Wkt.Read("POLYGON ((139.70 35.60, 139.80 35.70, 139.80 35.60, 139.70 35.70, 139.70 35.60))");
-        var (success, message, layer) = Draw(bowtie);
+        // two lobes of different size crossing at (139.75, 35.65); a perfectly even bowtie has a net area of 0 and the
+        // fill's quick path takes it for nothing to fill - real borders are never that even
+        var crossed = Wkt.Read("POLYGON ((139.70 35.60, 139.80 35.70, 139.80 35.60, 139.72 35.68, 139.70 35.60))");
+        Assert.False(crossed.IsValid);
+        var (success, message, layer) = Draw(crossed);
         Assert.False(success);
-        Assert.Equal("not drawn: invalid", message);
+        Assert.Equal("invalid: drawn as they are, may look wrong", message);
+        Assert.Single(layer.Geometries);
+        var bucket = Build(layer.Geometries, Tokyo);
+        Assert.Contains(bucket!.Ranges, r => r.Kind == RangeKind.Fill);
+        bucket.Release();
+    }
+
+    // a ring with a hole goes past the quick path to NTS, whose triangulator refuses a crossed shell: the fill comes from
+    // GeometryFixer's version of it (the triangles only)
+    [Fact]
+    public void ACrossedPolygonWithAHoleIsStillFilled()
+    {
+        var crossed = Wkt.Read("POLYGON ((139.60 35.50, 139.90 35.80, 139.90 35.50, 139.62 35.78, 139.60 35.50), (139.84 35.56, 139.87 35.56, 139.87 35.59, 139.84 35.56))");
+        Assert.False(crossed.IsValid);
+        var bucket = Build(new[] { crossed }, Tokyo);
+        Assert.Contains(bucket!.Ranges, r => r.Kind == RangeKind.Fill);
+        bucket.Release();
+    }
+
+    [Fact]
+    public void ANaNCoordinateIsNotDrawnAndSaid()
+    {
+        var p = new GeometryFactory().CreatePoint(new Coordinate(double.NaN, 35.68));
+        var (success, message, layer) = Draw(p);
+        Assert.False(success);
+        Assert.Equal("not drawn: coordinates not numbers", message);
         Assert.Empty(layer.Geometries);
     }
 

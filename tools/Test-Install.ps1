@@ -71,6 +71,7 @@ $Vvvv     = Split-Path $Vvvvc -Parent
 $NuGet    = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1') -NuGet   # 8.0 ships none
 $SiblingFeed = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite\dist\feed'   # the repository beside this one
 $ProjFeed = Join-Path (Split-Path $RepoRoot -Parent) 'vl-proj\dist\feed'                   # VL.PROJ, a dependency since 2026-12-23
+$GeoJsonFeed = Join-Path (Split-Path $RepoRoot -Parent) 'vl-geojson\dist\feed'             # VL.NetTopologySuite.GeoJSON, the same day
 
 foreach ($tool in @($NuGet, $Vvvvc)) {
     if (-not (Test-Path $tool)) { Write-Host "not found: $tool" -ForegroundColor Red; exit 1 }
@@ -110,11 +111,13 @@ if ($FromNuGetOrg -and (Test-Path $OutputDirectory) -and (Get-ChildItem $OutputD
 }
 $useSibling = (Test-Path $SiblingFeed) -and -not $FromNuGetOrg
 $useProj = (Test-Path $ProjFeed) -and -not $FromNuGetOrg
+$useGeoJson = (Test-Path $GeoJsonFeed) -and -not $FromNuGetOrg
 
 # [string[]], or a one-element result unrolls to a string and += concatenates the paths
 [string[]]$sources = if ($Published) { @() } else { @($feed) }
 if ($useSibling) { $sources += $SiblingFeed }
 if ($useProj) { $sources += $ProjFeed }
+if ($useGeoJson) { $sources += $GeoJsonFeed }
 $sources += 'https://api.nuget.org/v3/index.json'
 
 $cacheFlags = if ($FromNuGetOrg) { @('-NoHttpCache', '-DirectDownload') } else { @() }
@@ -184,6 +187,7 @@ New-Item -ItemType Directory $compileRoot -Force | Out-Null
 $(if (-not $Published) { "    <add key=`"feed`" value=`"$feed`" />" })
 $(if ($useSibling) { "    <add key=`"sibling`" value=`"$SiblingFeed`" />" })
 $(if ($useProj) { "    <add key=`"proj`" value=`"$ProjFeed`" />" })
+$(if ($useGeoJson) { "    <add key=`"geojson`" value=`"$GeoJsonFeed`" />" })
   </packageSources>
 </configuration>
 "@ | Set-Content (Join-Path $compileRoot 'NuGet.config') -Encoding utf8

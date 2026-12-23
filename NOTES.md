@@ -1355,3 +1355,8 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   collection threw while writing GeoJSON; the SRID was never read (3857 metres drawn as degrees); invalid polygons
   vanished in triangulation without a word; longitudes past +-180 were never drawn; polygon outlines were stroked along
   the +-180 and 85.05 degree cuts. Tests: ShapeCoverageFacts, each negative-tested.
+- **Invalid shapes are drawn, not dropped** (the user, the same day, after the GeoJSON help lost Sudan; Natural Earth's own
+  1:110m USA and Sudan are self-crossing): the layer says "N of M invalid: drawn as they are, may look wrong", and the
+  fill of a ring NTS's triangulator refuses comes from GeometryFixer's version (triangles only). A perfectly even bowtie
+  still fills nothing: its net area is 0 and the quick ear-clip takes it for empty. **Do not round a dataset's
+  coordinates** to save bytes: 4 decimals collapsed North Korea, 5 made Bosnia and Serbia cross themselves.

@@ -787,12 +787,36 @@ internal static partial class VectorBucketBuilder
                     geometry = _factory.CreatePolygon(shell, holes);
                 }
                 catch (ArgumentException) { continue; }
-                IList<NetTopologySuite.Triangulate.Tri.Tri> tris;
-                // an invalid ring (self-touching, as clipping leaves some) is skipped, not fatal
-                try { tris = new PolygonTriangulator(geometry).GetTriangles(); }
-                catch (Exception e) when (e is ArgumentException or InvalidOperationException or NullReferenceException or IndexOutOfRangeException or NetTopologySuite.Geometries.TopologyException) { continue; }
                 var seen = new Dictionary<(double, double), uint>();
-                foreach (var t in tris) Triangle(t.GetCoordinate(0), t.GetCoordinate(1), t.GetCoordinate(2), color, seen, 0);
+                // An invalid ring (a self-crossing border, as Natural Earth's own USA and Sudan have; a self-touching
+                // one, as clipping leaves some) makes the triangulator throw: the fill is then made from NTS's
+                // GeometryFixer of it - for the triangles only, the data and the outline stay as written (the user,
+                // 2026-12-23: invalid shapes are drawn as they are, and said by the layer). MapLibre's earcut fills
+                // such rings as best it can too. Only when that fails as well is the fill left out.
+                foreach (var tris in Triangles(geometry))
+                    foreach (var t in tris) Triangle(t.GetCoordinate(0), t.GetCoordinate(1), t.GetCoordinate(2), color, seen, 0);
+            }
+        }
+
+        static bool Throws(Exception e) => e is ArgumentException or InvalidOperationException or NullReferenceException
+            or IndexOutOfRangeException or NetTopologySuite.Geometries.TopologyException;
+
+        static IEnumerable<IList<NetTopologySuite.Triangulate.Tri.Tri>> Triangles(Polygon polygon)
+        {
+            IList<NetTopologySuite.Triangulate.Tri.Tri>? direct = null;
+            try { direct = new PolygonTriangulator(polygon).GetTriangles(); }
+            catch (Exception e) when (Throws(e)) { }
+            if (direct is not null) { yield return direct; yield break; }
+            Geometry fixedUp;
+            try { fixedUp = NetTopologySuite.Geometries.Utilities.GeometryFixer.Fix(polygon); }
+            catch (Exception e) when (Throws(e)) { yield break; }
+            for (int i = 0; i < fixedUp.NumGeometries; i++)
+            {
+                if (fixedUp.GetGeometryN(i) is not Polygon { IsEmpty: false } part) continue;
+                IList<NetTopologySuite.Triangulate.Tri.Tri>? tris = null;
+                try { tris = new PolygonTriangulator(part).GetTriangles(); }
+                catch (Exception e) when (Throws(e)) { }
+                if (tris is not null) yield return tris;
             }
         }
 

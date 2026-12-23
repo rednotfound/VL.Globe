@@ -104,6 +104,8 @@ $NtsRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # th
 # And the one that measures on the earth (VL.PROJ's Geodesic nodes, 2026-12-23): its local build when there is one,
 # else the published package from nuget.
 $ProjRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-proj'
+# And the one that reads GeoJSON (2026-12-23), the same way
+$GeoJsonRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-geojson'
 
 # (2): restore walks up from the generated .csproj and finds this. nuget.org is listed as well
 # because the generated project also references Mapsui and NetTopologySuite themselves, which our
@@ -127,6 +129,9 @@ if ($ntsSameDotNet -and (Test-Path $ntsFeed)) { $sources += "    <add key=`"nts-
 $projSameDotNet = Test-SameDotNet (Join-Path $ProjRepo 'dist')
 $projFeed = Join-Path $ProjRepo 'dist\feed'
 if ($projSameDotNet -and (Test-Path $projFeed)) { $sources += "    <add key=`"proj-dist`" value=`"$projFeed`" />" }
+$geoJsonSameDotNet = Test-SameDotNet (Join-Path $GeoJsonRepo 'dist')
+$geoJsonFeed = Join-Path $GeoJsonRepo 'dist\feed'
+if ($geoJsonSameDotNet -and (Test-Path $geoJsonFeed)) { $sources += "    <add key=`"geojson-dist`" value=`"$geoJsonFeed`" />" }
 @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -144,6 +149,7 @@ $($sources -join "`n")
 $repositories = @($Dist, $Deps)
 if ($ntsSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $NtsRepo $sub } }
 if ($projSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $ProjRepo $sub } }
+if ($geoJsonSameDotNet) { foreach ($sub in @('dist', 'deps')) { $repositories += Join-Path $GeoJsonRepo $sub } }
 $repositories = ($repositories | Where-Object { Test-Path $_ }) -join ';'
 
 $patches = @(Get-ChildItem (Join-Path $RepoRoot 'help') -Filter '*.vl' -Recurse -File |

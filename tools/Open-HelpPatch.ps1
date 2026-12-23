@@ -56,6 +56,7 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $Vvvv     = & (Join-Path $PSScriptRoot 'Find-Vvvv.ps1')
 $NtsRepo  = Join-Path (Split-Path $RepoRoot -Parent) 'vl-nettopologysuite'   # the repository beside this one
 $ProjRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-proj'               # VL.PROJ, for the Geodesic nodes (2026-12-23)
+$GeoJsonRepo = Join-Path (Split-Path $RepoRoot -Parent) 'vl-geojson'         # VL.NetTopologySuite.GeoJSON, FromGeoJSON (2026-12-23)
 
 if (-not (Test-Path $Vvvv)) {
     Write-Host "vvvv not found at $Vvvv" -ForegroundColor Red
@@ -114,6 +115,10 @@ if (Test-SameDotNet (Join-Path $NtsRepo 'dist')) { $wanted += @{ Name = 'VL.NetT
 if ((Test-Path (Join-Path $ProjRepo 'dist\VL.PROJ')) -and (Test-SameDotNet (Join-Path $ProjRepo 'dist'))) {
     $wanted += @{ Name = 'VL.PROJ'; Path = (Join-Path $ProjRepo 'dist') }
     if (Test-Path (Join-Path $ProjRepo 'deps')) { $wanted += @{ Name = 'deps (VL.PROJ)'; Path = (Join-Path $ProjRepo 'deps') } }
+}
+if ((Test-Path (Join-Path $GeoJsonRepo 'dist\VL.NetTopologySuite.GeoJSON')) -and (Test-SameDotNet (Join-Path $GeoJsonRepo 'dist'))) {
+    $wanted += @{ Name = 'VL.NetTopologySuite.GeoJSON'; Path = (Join-Path $GeoJsonRepo 'dist') }
+    if (Test-Path (Join-Path $GeoJsonRepo 'deps')) { $wanted += @{ Name = 'deps (VL.NetTopologySuite.GeoJSON)'; Path = (Join-Path $GeoJsonRepo 'deps') } }
 }
 
 $missing = @($wanted | Where-Object { -not (Test-Path $_.Path) })
