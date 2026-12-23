@@ -151,7 +151,7 @@ patch moves between the two packages:
 | question | answer |
 |---|---|
 | ellipsoid or sphere | the WGS84 ellipsoid, Karney (GeographicLib.NET) |
-| where measurement and `Densify (Geodesic)` live | VL.NetTopologySuite (branch `feature/geodesic` there) |
+| where measurement and `Densify (Geodesic)` live | first VL.NetTopologySuite; **changed the same day to VL.PROJ** - the user asked why NTS, which has no ellipsoid maths: the node would wrap no NTS function, and in other ecosystems geodesy sits with the CRS library (pyproj's `Geod` over Shapely geometries, GeoTools' `GeodeticCalculator` in its referencing module). SharpProj 9.5001.295 exposes only `GeoDistance`/`GeoArea` (no line or position along it), so VL.PROJ takes GeographicLib.NET (MIT, managed) for all four: the same Karney algorithm PROJ's geodesic.c carries. The first build stays on VL.NetTopologySuite's `feature/geodesic` branch, unmerged |
 | great circles | an operation node, `Densify (Geodesic)`; FeatureLayer unchanged |
 | style by value, this round | `StyleByValue`, plus `StyleByCategory` and height by value (`Extrusion`) |
 
