@@ -203,13 +203,31 @@ public sealed class GlobeDragNode
 }
 
 /// <summary>Turn and tilt the view about its centre: drag sideways to turn, up and down to tilt.</summary>
-/// <remarks>Position and Dragging come from a Mouse [Stride.Input] node: its Position in Projection and Right Pressed.</remarks>
+/// <remarks>
+/// Position and Dragging come from a Mouse [Stride.Input] node: its Position in Projection and Right Pressed.
+/// Let go within 7 degrees of north and the view turns back to north.
+/// </remarks>
 // MapLibre's DragRotate handler (right button: x turns the bearing, y the pitch), chosen by the user
 // on 2026-11-21. The centre stays where it is - the view's state is centred on it (GlobeView.Tilt).
+// 2026-12-23 (the user: right drags "走歪", and north hard to get back): MapLibre's speeds and its snap to north.
+// maplibre-gl-js src/ui/handler/mouse.ts: rotateSpeed 0.8 degrees of bearing a pixel, pitchSpeed -0.5 degrees a pixel
+// (y down) - per pixel, so the same hand turns the same in any window; ours was 180 degrees a screen width, about
+// 0.14 a pixel in a 1263-px window, and tilted 0.1 a pixel. handler_manager.ts: at a gesture's end a bearing inside
+// (-bearingSnap, bearingSnap), 7 by default (map.ts), is turned to 0 by resetNorth - rotateTo over 1000 ms,
+// defaultEasing (camera.ts). MapLibre's default movement is 'circular' (above the centre a drag right turns the
+// other way); ours stays 'linear', which the user chose on 2026-11-21 after the other felt reversed.
 [ProcessNode(Name = "DragRotate", Category = "Globe")]
 public sealed class GlobeDragRotateNode
 {
+    /// <summary>MapLibre's rotateSpeed: degrees of heading a pixel of horizontal drag.</summary>
+    internal const double DegreesPerPixelTurn = 0.8;
+    /// <summary>MapLibre's pitchSpeed: degrees of tilt a pixel of vertical drag.</summary>
+    internal const double DegreesPerPixelTilt = 0.5;
+
     Vector2? _last;
+    readonly NorthSnap _snap = new();
+    readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    double _time;
     readonly ILogger _logger;
 
     public GlobeDragRotateNode(NodeContext nodeContext) => _logger = nodeContext.GetLogger();
@@ -217,41 +235,77 @@ public sealed class GlobeDragRotateNode
     /// <param name="view">From GlobeCamera, or through Drag and ZoomByWheel.</param>
     /// <param name="position">The cursor in projection space, -1..1 - Mouse's Position in Projection.</param>
     /// <param name="dragging">True while the button is held - Mouse's Right Pressed.</param>
-    /// <param name="turnPerScreen">Cycles the view turns for a drag across the whole width (0.5 = half a turn); tilting moves half as fast.</param>
+    /// <param name="speed">1 turns and tilts as fast as MapLibre: 0.8 degrees a pixel sideways, 0.5 up and down; 2 twice that.</param>
     [return: Pin(Name = "Result")]
-    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float turnPerScreen = 0.5f)
+    public GlobeView? Update(GlobeView? view, Vector2 position = default, bool dragging = false, float speed = 1f)
     {
+        double now = _clock.Elapsed.TotalSeconds, dt = now - _time;
+        _time = now;
         if (view is null) return view;
         if (!dragging)
         {
             if (_last is not null)
             {
                 _logger.LogDebug("Globe DragRotate: release, heading {H:F1}, tilt {T:F1}", view.Heading, view.Tilt);
-                GlobeViewLog.Write(_logger, view);
+                _snap.Release(view);
+                if (!_snap.Active) GlobeViewLog.Write(_logger, view);
             }
             _last = null;
+            if (_snap.Active && _snap.Step(view, dt) && !_snap.Active) GlobeViewLog.Write(_logger, view);
             return view;
         }
+        _snap.Cancel();
         if (_last is not { } last)
         {
             _logger.LogDebug("Globe DragRotate: press, cursor {P}", position);
             _last = position;
             return view;
         }
-        var (dh, dt) = Turn(position - last, turnPerScreen * 360f);   // in cycles since 2026-12-17, as vvvv's angles
+        var (dh, dtilt) = Turn(position - last, view.Width, view.Height_px, speed);
         _last = position;
-        view.RotateBy(dh, dt);
+        view.RotateBy(dh, dtilt);
         return view;
     }
 
-    // Projection space spans 2 across the window: a full-width drag turns degreesPerScreen (deck.gl's
-    // 180), tilting half as fast. Dragging RIGHT RAISES the heading - the view turns to look right - as
-    // MapLibre (linear), Mapbox, deck.gl and Cesium do. The first version lowered it ("the map turns with
-    // the cursor"): true only for the half of the screen above the pivot, which a tilted view is mostly
-    // made of, so the horizon ran against the hand (the user, 2026-11-21: "我的鼠标往左转，但是地球的视野是往
-    // 右看…体感上面是反的"). Dragging up tilts toward the horizon, as MapLibre, Mapbox and deck.gl do.
-    internal static (double heading, double tilt) Turn(Vector2 delta, float degreesPerScreen)
-        => (delta.X / 2.0 * degreesPerScreen, delta.Y / 2.0 * degreesPerScreen / 2);
+    // Projection space spans 2 across the window: a move of delta is delta / 2 of the width in pixels, y up. Dragging
+    // RIGHT RAISES the heading - the view turns to look right - as MapLibre (linear), Mapbox, deck.gl and Cesium do.
+    // The first version lowered it ("the map turns with the cursor"): true only for the half of the screen above the
+    // pivot, which a tilted view is mostly made of, so the horizon ran against the hand (the user, 2026-11-21: "我的鼠标
+    // 往左转，但是地球的视野是往右看…体感上面是反的"). Dragging up tilts toward the horizon, as MapLibre, Mapbox and deck.gl do.
+    internal static (double heading, double tilt) Turn(Vector2 delta, double widthPx, double heightPx, double speed = 1)
+        => (delta.X / 2.0 * widthPx * DegreesPerPixelTurn * speed, delta.Y / 2.0 * heightPx * DegreesPerPixelTilt * speed);
+}
+
+// MapLibre's snap to north at the end of a gesture (handler_manager.ts, camera.ts resetNorth): a heading inside
+// +-7 degrees, not 0, is turned to 0 over a second, eased as FlyTo; a new right drag or anything else turning the
+// view ends it where it is.
+internal sealed class NorthSnap
+{
+    internal const double Degrees = 7, Seconds = 1;
+    double _from, _t, _wrote;
+
+    public bool Active { get; private set; }
+
+    public void Release(GlobeView view)
+    {
+        Active = view.Heading != 0 && Math.Abs(view.Heading) < Degrees;
+        _from = view.Heading; _t = 0; _wrote = view.Heading;
+    }
+
+    public void Cancel() => Active = false;
+
+    /// <summary>One frame of the turn back; false when it is not turning.</summary>
+    public bool Step(GlobeView view, double dt)
+    {
+        if (!Active) return false;
+        if (view.Heading != _wrote) { Active = false; return false; }   // turned by something else meanwhile
+        _t += Math.Max(0, dt);
+        double k = Navigation.Ease(Math.Min(1, _t / Seconds));
+        view.RotateBy(_from * (1 - k) - view.Heading, 0);
+        _wrote = view.Heading;
+        if (_t >= Seconds) { view.Heading = 0; Active = false; }
+        return true;
+    }
 }
 
 /// <summary>Zoom toward the cursor by a fixed fraction of a zoom level per wheel notch, never below Min Height.</summary>

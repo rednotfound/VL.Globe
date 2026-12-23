@@ -248,7 +248,7 @@
             <Pin Id="Lo6eX6n3UhGu7JBnzyBkW4" Name="Position" Kind="InputPin" />
             <Pin Id="BEmshGzzJzTNRTk8MVkXB3" Name="Dragging" Kind="InputPin" />
             <Pin Id="ENVlwkQPXAFZX5XlQBBwuo" Name="Result" Kind="OutputPin" />
-            <Pin Id="FE5xQoIzXrXPlCDOKrHPx4" Name="Turn Per Screen" Kind="InputPin" />
+            <Pin Id="FE5xQoIzXrXPlCDOKrHPx4" Name="Speed" Kind="InputPin" />
           </Node>
           <Node Bounds="98,340,260,19" Id="L7c7uBVvCRrYGUh3EOYlm2">
             <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">

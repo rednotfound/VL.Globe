@@ -322,18 +322,68 @@ public class GlobeViewFacts
     {
         // MapLibre, Mapbox, deck.gl, Cesium: drag right raises the heading (the user found the opposite
         // "体感上面是反的" once tilted, 2026-11-21)
-        var (heading, tilt) = GlobeDragRotateNode.Turn(new global::Stride.Core.Mathematics.Vector2(0.5f, 0), 180);
+        var (heading, tilt) = GlobeDragRotateNode.Turn(new global::Stride.Core.Mathematics.Vector2(0.5f, 0), 1000, 800);
         Assert.True(heading > 0);
-        Assert.Equal(45, heading, 6);     // a quarter of the width: 180 x 0.25
+        Assert.Equal(200, heading, 6);    // a quarter of 1000 px at MapLibre's 0.8 degrees a pixel
         Assert.Equal(0, tilt);
+    }
+
+    // 2026-12-23: per pixel, as MapLibre - the same hand turns the same in a small window and a large one
+    [Fact]
+    public void ThePixelsMovedTurnTheViewWhateverTheWindowsSize()
+    {
+        static global::Stride.Core.Mathematics.Vector2 Px(double dx, double dy, double w, double h) => new((float)(dx * 2 / w), (float)(dy * 2 / h));
+        var small = GlobeDragRotateNode.Turn(Px(100, 20, 800, 600), 800, 600);
+        var large = GlobeDragRotateNode.Turn(Px(100, 20, 2400, 1300), 2400, 1300);
+        Assert.Equal(80, small.heading, 4);
+        Assert.Equal(10, small.tilt, 4);
+        Assert.Equal(small.heading, large.heading, 4);
+        Assert.Equal(small.tilt, large.tilt, 4);
+        Assert.Equal(160, GlobeDragRotateNode.Turn(Px(100, 0, 800, 600), 800, 600, speed: 2).heading, 4);
+    }
+
+    [Theory]
+    [InlineData(5, 0)]       // inside 7 degrees: back to north
+    [InlineData(-6.9, 0)]
+    [InlineData(10, 10)]     // outside: left where it is
+    [InlineData(-170, -170)]
+    public void LetGoNearNorthAndTheViewTurnsBackToNorth(double heading, double after)
+    {
+        var v = Tilted(2000, 40, heading);
+        var snap = new NorthSnap();
+        snap.Release(v);
+        double last = Math.Abs(v.Heading);
+        for (int i = 0; i < 70; i++)   // a little over the second, at 60 frames a second
+        {
+            snap.Step(v, 1 / 60.0);
+            Assert.True(Math.Abs(v.Heading) <= last + 1e-9, "it only turns toward north");
+            last = Math.Abs(v.Heading);
+        }
+        Assert.Equal(after, v.Heading, 9);
+        Assert.False(snap.Active);
+        Assert.Equal(40, v.Tilt, 9);
+    }
+
+    [Fact]
+    public void TheTurnBackStopsWhenSomethingElseTurnsTheView()
+    {
+        var v = Tilted(2000, 40, 5);
+        var snap = new NorthSnap();
+        snap.Release(v);
+        snap.Step(v, 0.2);
+        v.RotateBy(20, 0);                // a FlyTo, a node of the patch
+        double turned = v.Heading;
+        snap.Step(v, 0.2);
+        Assert.False(snap.Active);
+        Assert.Equal(turned, v.Heading, 9);
     }
 
     [Fact]
     public void DraggingUpTiltsTowardTheHorizon()
     {
-        var (heading, tilt) = GlobeDragRotateNode.Turn(new global::Stride.Core.Mathematics.Vector2(0, 0.5f), 180);
+        var (heading, tilt) = GlobeDragRotateNode.Turn(new global::Stride.Core.Mathematics.Vector2(0, 0.5f), 1000, 800);
         Assert.Equal(0, heading);
-        Assert.Equal(22.5, tilt, 6);      // tilting half as fast as turning
+        Assert.Equal(100, tilt, 6);       // a quarter of 800 px at MapLibre's 0.5 degrees a pixel
     }
 
     [Fact]
