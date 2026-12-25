@@ -80,6 +80,9 @@ internal sealed class VectorTileService : IDisposable
     /// <summary>The style's JSON as another service already fetched it: a changed style is not fetched again.</summary>
     internal byte[]? Prefetched { get; init; }
 
+    /// <summary>Images the style's layers may name besides its sprite's (IconStyle's picture).</summary>
+    internal IReadOnlyDictionary<string, Symbols.StyleImage>? Images { get; init; }
+
     /// <summary>The style's JSON as fetched, before the override and the edits; null until it has come.</summary>
     internal byte[]? RawStyle => _raw;
     volatile byte[]? _raw;
@@ -155,6 +158,7 @@ internal sealed class VectorTileService : IDisposable
             doc.Pending = Pending;
             doc.Peek = Peek;
             Attribution = string.Join(" ", doc.Sources.Values.Select(v => PlainText(v.Attribution)).Where(a => a.Length > 0).Distinct());
+            doc.AddedImages = Images;
             _document = doc;
             Interlocked.Increment(ref _version);
         }

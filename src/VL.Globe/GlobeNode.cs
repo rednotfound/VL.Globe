@@ -247,7 +247,8 @@ public sealed partial class GlobeNode : IDisposable
                 {
                     entry.gpu?.Vector?.Dispose();
                     var service = new Engine.VectorTiles.VectorTileService("shapes:" + l.Name,
-                        System.Text.Encoding.UTF8.GetBytes(Engine.Styling.GeometryStyle.Json(l.Geometries, l.Style, l.Looks)));
+                        System.Text.Encoding.UTF8.GetBytes(Engine.Styling.GeometryStyle.Json(l.Geometries, l.Style, l.Looks)))
+                    { Images = IconImages(l.Style) };
                     service.Start();
                     entry = (signature, new GlobeLayer { Name = l.Name, Vector = service });
                     _gpuShapes[l] = entry;
@@ -261,6 +262,12 @@ public sealed partial class GlobeNode : IDisposable
         }
         return layers;
     }
+
+    // IconStyle's picture as the style's image (GL JS's addImage), read here on the thread that has it; null without one
+    internal static IReadOnlyDictionary<string, Engine.Symbols.StyleImage>? IconImages(GlobeVectorStyle style)
+        => style.Icon?.Image is { } picture && Engine.Symbols.SpriteStore.FromPicture(Engine.Styling.GeometryStyle.IconName, picture) is { } image
+            ? new Dictionary<string, Engine.Symbols.StyleImage> { [image.Name] = image }
+            : null;
 
     Entity UpdateCore(
         out int tilesVisible, out int tilesLoading, out int requestsSent, out long bytesReceived, out string attribution, out string status,

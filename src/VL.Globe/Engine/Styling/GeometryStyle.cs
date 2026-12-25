@@ -40,6 +40,12 @@ internal static class GeometryStyle
                 sb.Append("\"f\":\"").Append(Rgba(k.Fill)).Append("\",\"l\":\"").Append(Rgba(k.Line))
                   .Append("\",\"w\":").Append(Math.Max(0, k.Width).ToString("R", C))
                   .Append(",\"r\":").Append((style.Marker is not null && k.Size > 0 ? k.Size / 2 : Math.Max(2, k.Width * 2)).ToString("R", C));
+                if (style.Icon is { } icon)
+                {
+                    var (ox, oy) = IconOffset(icon, k.Size);
+                    sb.Append(",\"s\":").Append(Math.Max(0, k.Size).ToString("R", C))
+                      .Append(",\"o\":[").Append(ox.ToString("R", C)).Append(',').Append(oy.ToString("R", C)).Append(']');
+                }
                 if (k.Height is { } h) { sb.Append(",\"h\":").Append(Math.Max(0, h).ToString("R", C)); extruded = true; }
             }
             sb.Append("},\"geometry\":");
@@ -91,6 +97,8 @@ internal static class GeometryStyle
     // perFeature: the paint read from each feature's f, l, w, r.
     internal static string PointLayer(string source, string sourceLayer, GlobeVectorStyle style, bool perFeature)
     {
+        string layer = sourceLayer.Length == 0 ? "" : $",\"source-layer\":\"{sourceLayer}\"";
+        if (style.Icon is { } icon) return IconLayer(source, layer, icon, style.Fade, perFeature);
         var m = style.Marker;
         string paint = m is null
             ? perFeature ? "\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]"
@@ -100,9 +108,50 @@ internal static class GeometryStyle
                 : $"\"circle-color\":\"{Rgba(m.FillColor)}\",\"circle-radius\":{(m.Size / 2).ToString("R", C)},\"circle-stroke-color\":\"{Rgba(m.OutlineColor)}\",\"circle-stroke-width\":{m.OutlineWidth.ToString("R", C)}")
               + ",\"circle-pitch-scale\":\"viewport\"";
         string meta = m is null ? "" : $",\"metadata\":{{\"vl-globe:marker\":\"{m.Shape.ToString().ToLowerInvariant()}\",\"vl-globe:rotation\":{m.Rotation.ToString("R", C)}}}";
-        string layer = sourceLayer.Length == 0 ? "" : $",\"source-layer\":\"{sourceLayer}\"";
         return $"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"{source}\"{layer},\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{{{paint}}}{meta}}}";
     }
+
+    /// <summary>The name IconStyle's picture has in the style's images (GL JS's map.addImage).</summary>
+    internal const string IconName = "vl-globe:icon";
+
+    // IconStyle (docs/DESIGN-DATAVIZ.md 3c, the answers of 2026-12-25): MapLibre's symbol layer with the picture added to the
+    // style's images, facing the screen (rotation and pitch alignment viewport). icon-offset is in the icon's units - the
+    // style spec: "Each component is multiplied by the value of icon-size to obtain the final offset in pixels" - so the
+    // pixels of Offset are divided by the size, and its y turned (the spec: "Positive values indicate right and down"; y
+    // is up in this library). Allow Overlap is both icon-allow-overlap and icon-ignore-placement: shown always and hiding
+    // nothing (as asked). No picture: a layer that matches no feature (the layer's Error Message says why).
+    // perFeature: the size and offset read from each feature's s and o.
+    static string IconLayer(string source, string sourceLayer, GlobeIconStyle icon, float fade, bool perFeature)
+    {
+        if (icon.Image is null)
+            return $"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"{source}\"{sourceLayer},\"filter\":[\"==\",[\"geometry-type\"],\"none\"]}}";
+        var (ox, oy) = IconOffset(icon, icon.Size);
+        string size = perFeature ? "[\"get\",\"s\"]" : icon.Size.ToString("R", C);
+        string offset = perFeature ? "[\"get\",\"o\"]" : $"[{ox.ToString("R", C)},{oy.ToString("R", C)}]";
+        string overlap = icon.AllowOverlap ? "true" : "false";
+        return $"{{\"id\":\"point\",\"type\":\"symbol\",\"source\":\"{source}\"{sourceLayer},\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],"
+            + $"\"layout\":{{\"icon-image\":\"{IconName}\",\"icon-size\":{size},\"icon-rotate\":{(icon.Rotation * 360.0).ToString("R", C)},"
+            + $"\"icon-anchor\":\"{Anchor(icon.Anchor)}\",\"icon-offset\":{offset},\"icon-allow-overlap\":{overlap},\"icon-ignore-placement\":{overlap},"
+            + "\"icon-rotation-alignment\":\"viewport\",\"icon-pitch-alignment\":\"viewport\"},"
+            + $"\"paint\":{{\"icon-opacity\":{Math.Clamp(fade, 0, 1).ToString("R", C)}}}}}";
+    }
+
+    // Offset's pixels in the icon's units at this size, y down; none at size 0 (nothing is drawn)
+    static (double X, double Y) IconOffset(GlobeIconStyle icon, float size)
+        => size > 0 ? (icon.Offset.X / (double)size, -icon.Offset.Y / (double)size) : (0, 0);
+
+    static string Anchor(VL.Lib.Mathematics.RectangleAnchor a) => a switch
+    {
+        VL.Lib.Mathematics.RectangleAnchor.TopLeft => "top-left",
+        VL.Lib.Mathematics.RectangleAnchor.TopCenter => "top",
+        VL.Lib.Mathematics.RectangleAnchor.TopRight => "top-right",
+        VL.Lib.Mathematics.RectangleAnchor.MiddleLeft => "left",
+        VL.Lib.Mathematics.RectangleAnchor.MiddleRight => "right",
+        VL.Lib.Mathematics.RectangleAnchor.BottomLeft => "bottom-left",
+        VL.Lib.Mathematics.RectangleAnchor.BottomCenter => "bottom",
+        VL.Lib.Mathematics.RectangleAnchor.BottomRight => "bottom-right",
+        _ => "center",
+    };
 
     // the draped path's colours (GlobeNode.ToSk): the channels as they are, 0..255
     internal static string Rgba(Color4 c) => string.Format(C, "rgba({0},{1},{2},{3})",

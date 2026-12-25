@@ -13,6 +13,7 @@
 		<VLDocument link="Layers\HowTo Choose a vector tile style.vl" tags="vectorTiles,mapLibreStyle,style,openfreemap,versatiles,carto,positron,dark,voyager,liberty,bright,geometry,shapes,over,group,url" />
 		<VLDocument link="Layers\HowTo Stack tile layers.vl" tags="xyzTiles,openStreetMap,group,layers,opacity,tiles,stack,blend,xyz,url,opentopomap,raster,imagery,basemap,attribution" />
 		<VLDocument link="Layers\HowTo Draw points as markers.vl" tags="markerStyle,marker,point,symbol,shape,circle,square,triangle,diamond,cross,star,size,rotation,pixels,layers" />
+		<VLDocument link="Layers\HowTo Draw points as icons.vl" tags="iconStyle,icon,image,picture,pin,point,symbol,sprite,anchor,offset,overlap,collision,size,rotation,pixels,layers" />
 		<VLDocument link="Layers\HowTo Draw shapes on the globe.vl" tags="geometry,featureLayer,vectorStyle,layers,line,polygon,wkt,netTopologySuite,nts,draw,vector,drape,attribution" />
 		<VLDocument link="Layers\HowTo Style by a value.vl" tags="styleByValue,featureLayer,vectorStyle,choropleth,thematic,attribute,value,number,ramp,colors,gradient,min,max,data-driven" />
 		<VLDocument link="Layers\HowTo Style by a category.vl" tags="styleByCategory,featureLayer,vectorStyle,category,categorical,unique,values,match,attribute,colors,fallback,data-driven" />

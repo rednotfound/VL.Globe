@@ -93,10 +93,10 @@ public class LabelFadeFacts
         var parent = Tile(new TileKey(14, 100, 200), "Kyoto", 2048, 2048);
         var child = Tile(new TileKey(15, 200, 400), "Kyoto", 4096, 4096);
         var other = Tile(new TileKey(15, 200, 400), "Osaka", 4096, 4096);
-        index.AddLayer(0, new[] { parent });
-        index.AddLayer(0, new[] { parent, child });
+        index.AddLayer(0, 0, new[] { parent });
+        index.AddLayer(0, 0, new[] { parent, child });
         Assert.Equal(parent.LabelIds![0], child.LabelIds![0]);
-        index.AddLayer(0, new[] { parent, other });
+        index.AddLayer(0, 0, new[] { parent, other });
         Assert.NotEqual(parent.LabelIds![0], other.LabelIds![0]);
     }
 

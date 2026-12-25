@@ -1391,3 +1391,20 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   forced to the circle (10 of 13 failed). A first-run green on a new GPU test proves nothing until then.
 - The generated help opens with vvvv's `*` (changed on load) - not looked into; the user's Normalize after a GUI session
   rewrites it anyway.
+
+## 2026-12-25 — IconStyle: a picture through the basemap's symbol path
+
+- **`SKImage.ToRasterImage()` of a picture already in memory returns the same object**: a `using` on its result disposed
+  the user's picture, and the next draw of it crashed the test host (0xC0000005 in `sk_image_get_width`). In vvvv that
+  would free ImageReader's image. Dispose only a copy: `if (!ReferenceEquals(raster, image)) raster.Dispose()`.
+- **Labels of two styles shared a key**: LabelPlacement.Layer.Index counts within its own style, and the cross-tile index
+  kept one entry per index - two Geometry layers' point layers are both index 2. The key is now style x 65536 + index
+  (`Layer.Key`); the tiles still find their symbols by the index (`AddLayer(key, index, tiles)`). Passing the key where the
+  index was wanted made every label of the second style unplaced: all shown, overlap or not - caught by the overlap test.
+- **The GPU test helper passed the eye's height as the distance to the view's centre**: tilted 60 degrees a symbol at the
+  centre was drawn at 0.75 of its size (GL JS's perspective ratio 0.5 + 0.5 * d / w). StyleByValueDrawFacts.Draw now
+  passes `GlobeView.HeightScene`, as GlobeNode does; other test helpers still use the eye's height (circles ignore it).
+- **icon-offset is in the icon's units**: the style spec multiplies it by icon-size, so Offset's pixels are divided by
+  the size (per feature for a size by value, through an array property `o`).
+- The Edit tool wrote a whole file with CRLF once (GlobeLayers.cs); `git ls-files --eol` says what the index holds -
+  this repo's sources are LF in the index and in the tree, autocrlf off.

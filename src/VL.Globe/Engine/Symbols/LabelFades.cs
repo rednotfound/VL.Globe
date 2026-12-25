@@ -80,10 +80,10 @@ internal sealed class LabelFades
             var used = new HashSet<int>();
             foreach (var layer in layers)
             {
-                used.Add(layer.Index);
+                used.Add(layer.Key);
                 var list = new List<GpuTile>(layer.Tiles.Count);
                 foreach (var (tile, _) in layer.Tiles) list.Add(tile);
-                bucketsChanged |= _index.AddLayer(layer.Index, list);
+                bucketsChanged |= _index.AddLayer(layer.Key, layer.Index, list);
             }
             _index.PruneUnusedLayers(used);
         }

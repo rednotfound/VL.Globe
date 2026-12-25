@@ -65,6 +65,8 @@ internal sealed class SpriteStore
                     _style.Skip($"sprite {id}: {e.Message}");
                 }
             }
+            // the images added with the style (IconStyle's): GL JS's addImage, which takes the place of a sprite's of that name
+            if (_style.AddedImages is { } added) foreach (var (name, image) in added) images[name] = image;
             _images = images;
             return true;
         }
@@ -106,6 +108,32 @@ internal sealed class SpriteStore
                 v.TryGetProperty("textFitHeight", out var th) ? th.GetString() : null,
                 pixels);
         }
+    }
+
+    /// <summary>A picture as a style image of pixel ratio 1, premultiplied RGBA as the sprites' (IconStyle); null when it has no pixels.</summary>
+    // read on the thread that has the picture (GlobeNode's Update): a picture from vvvv's ImageReader may live on the GPU,
+    // ToRasterImage brings it to memory first
+    public static StyleImage? FromPicture(string name, SKImage image)
+    {
+        if (image.Width <= 0 || image.Height <= 0) return null;
+        // a picture already in memory comes back as the same object: disposing it would free the user's (it crashed the
+        // tests' second draw, 2026-12-25) - only a copy made here is disposed
+        var raster = image.ToRasterImage(ensurePixelData: true);
+        if (raster is null) return null;
+        try { return Read(name, raster); }
+        finally { if (!ReferenceEquals(raster, image)) raster.Dispose(); }
+    }
+
+    static StyleImage? Read(string name, SKImage raster)
+    {
+        var info = new SKImageInfo(raster.Width, raster.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(info);
+        if (!raster.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0)) return null;
+        // rows packed: RowBytes may be wider than Width * 4
+        var pixels = new byte[raster.Width * raster.Height * 4];
+        var all = bitmap.Bytes;
+        for (int y = 0; y < raster.Height; y++) Buffer.BlockCopy(all, y * bitmap.RowBytes, pixels, y * raster.Width * 4, raster.Width * 4);
+        return new StyleImage(name, raster.Width, raster.Height, 1, false, null, null, null, null, null, pixels);
     }
 
     static (double, double)[]? Zones(JsonElement v, string name) =>

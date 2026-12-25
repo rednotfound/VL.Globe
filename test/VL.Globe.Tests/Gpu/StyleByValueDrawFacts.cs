@@ -17,7 +17,10 @@ public class StyleByValueDrawFacts
         F.CreatePolygon(new[] { new Coordinate(w, s), new Coordinate(e, s), new Coordinate(e, n), new Coordinate(w, n), new Coordinate(w, s) });
 
     // the layer drawn by the globe's path at the view of the hash, read back (RGBA)
-    internal static byte[] Draw(GlobeLayer layer, string hash)
+    internal static byte[] Draw(GlobeLayer layer, string hash) => Draw(hash, layer);
+
+    // several layers, drawn in this order (the last on top), each its own style as GlobeNode makes them
+    internal static byte[] Draw(string hash, params GlobeLayer[] layers)
     {
         var v = new GlobeView { MinHeight = 1, Width = W, Height_px = H, FovY = FovY, TiltByZoomLimit = false };
         v.ProjX = 1 / Math.Tan(FovY / 2) / (W / H); v.ProjY = 1 / Math.Tan(FovY / 2);
@@ -29,23 +32,29 @@ public class StyleByValueDrawFacts
         var vp = v.ViewMatrix() * projection;
         var tiles = new TileSelector { MaxZoom = 19 }.Select(eye.ToVector3(), new BoundingFrustum(ref vp), FovY, H, 1f);
 
-        using var service = new VectorTileService("shapes", System.Text.Encoding.UTF8.GetBytes(
-            Engine.Styling.GeometryStyle.Json(layer.Geometries, layer.Style, layer.Looks)));
-        service.Start();
+        var services = layers.Select(layer => new VectorTileService("shapes", System.Text.Encoding.UTF8.GetBytes(
+            Engine.Styling.GeometryStyle.Json(layer.Geometries, layer.Style, layer.Looks))) { Images = GlobeNode.IconImages(layer.Style) }).ToArray();
+        try
+        {
+        foreach (var service in services) service.Start();
         using var gpu = new GpuVectorTiles();
-        double height = eye.Length - 1;
+        // the distance to the view's centre and the zoom there, as GlobeNode passes them (GL JS's cameraToCenterDistance):
+        // with the eye's height a tilted view drew its symbols three quarters of their size at the centre (2026-12-25)
+        double height = v.HeightScene;
         double zoom = GlobeView.ZoomOf(height * 2 * Math.Tan(FovY / 2) / H * 6378137, v.Latitude) - 1;
         var wanted = tiles.ToHashSet();
         var until = DateTime.UtcNow.AddSeconds(30);
         int frame = 0, still = 0, lastBuilt = -1;
         while (DateTime.UtcNow < until && still < 10)
         {
-            GpuFixtureRenderer.Locked(() => { gpu.Update(GpuFixtureRenderer.Device, tiles, wanted, new[] { service }, 1f, eye, zoom, ++frame, height); return 0; });
-            if (service.Document != null && gpu.Building == 0 && gpu.TilesBuilt == lastBuilt) still++; else still = 0;
+            GpuFixtureRenderer.Locked(() => { gpu.Update(GpuFixtureRenderer.Device, tiles, wanted, services, 1f, eye, zoom, ++frame, height); return 0; });
+            if (services.All(service => service.Document != null) && gpu.Building == 0 && gpu.TilesBuilt == lastBuilt) still++; else still = 0;
             lastBuilt = gpu.TilesBuilt;
             Thread.Sleep(30);
         }
         return GpuFixtureRenderer.RenderGlobe(gpu.Frame!, view, projection, (int)W, (int)H, false, tiles);
+        }
+        finally { foreach (var service in services) service.Dispose(); }
     }
 
     static (byte r, byte g, byte b) At(byte[] px, double x, double y)

@@ -36,10 +36,12 @@ internal sealed class CrossTileSymbolIndex
     /// <summary>
     /// Gives every symbol of <paramref name="tiles"/> in layer <paramref name="layer"/> its cross-tile ID
     /// (GpuTile.LabelIds / LineLabelIds) and forgets the tiles no longer there. True when any tile came or went.
+    /// <paramref name="key"/> names the layer across every style drawn (LabelPlacement.Layer.Key); <paramref name="layer"/>
+    /// is its index in its own style, where the tiles keep its symbols.
     /// </summary>
-    public bool AddLayer(int layer, IEnumerable<GpuTile> tiles)
+    public bool AddLayer(int key, int layer, IEnumerable<GpuTile> tiles)
     {
-        if (!_layers.TryGetValue(layer, out var index)) _layers[layer] = index = new LayerIndex();
+        if (!_layers.TryGetValue(key, out var index)) _layers[key] = index = new LayerIndex();
         bool changed = false;
         var current = new HashSet<GpuTile>(ReferenceEqualityComparer.Instance);
         foreach (var tile in tiles)

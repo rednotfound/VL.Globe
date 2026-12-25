@@ -65,18 +65,23 @@ public sealed class GlobeStyleByValueNode
         // proportional symbol)
         var mlo = lo.Marker ?? hi.Marker;
         var mhi = hi.Marker ?? mlo;
+        // ... or as icons when either end is one: the size between the two, the picture Low's (the user, 2026-12-25)
+        var ilo = lo.Icon ?? hi.Icon;
+        var ihi = hi.Icon ?? ilo;
         bool unstyled = minStyle is null && maxStyle is null;
         var fills = ramp.Length >= 2 ? ramp : unstyled ? DefaultRamp : null;
         string name = attribute ?? "";
         return _style = GlobeVectorStyle.Default with
         {
             // the lines' dashes, ends and corners from the style wired (its colours are the ramp's ends)
-            LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin, Marker = mlo,
+            LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin, Marker = mlo, Icon = ilo,
             Needs = $"no number in '{name}'",
             ByFeature = f =>
             {
                 if (StyleValues.Number(f, name) is not { } v) return null;
                 double t = max == min ? (v >= max ? 1 : 0) : Math.Clamp((v - min) / (max - min), 0, 1);
+                if (ilo is not null && ihi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
+                    return new FeatureLook(lo.FillColor, lo.LineColor, lo.LineWidth, Size: ilo.Size + (ihi.Size - ilo.Size) * (float)t);
                 if (mlo is not null && mhi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
                     return new FeatureLook(fills is not null ? StyleValues.Ramp(fills, t) : Color4.Lerp(mlo.FillColor, mhi.FillColor, (float)t),
                         Color4.Lerp(mlo.OutlineColor, mhi.OutlineColor, (float)t),

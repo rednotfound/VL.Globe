@@ -1,0 +1,224 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Document xmlns:p="property" xmlns:r="reflection" Id="NsTclu3V1p3tymoHxIZK1p" LanguageVersion="2026.8.0" Version="0.128">
+  <NugetDependency Id="A1yZUn9qZvhSAsS3X3OJU8" Location="VL.CoreLib" Version="2026.8.0" />
+  <NugetDependency Id="FiPUA0CKYGd90hMOR2Q7bV" Location="VL.Stride" Version="2026.8.0" />
+  <NugetDependency Id="EtOKpkgcLPVh6or17zpsma" Location="VL.Skia" Version="2026.8.0" />
+  <NugetDependency Id="TzpK4SeIrRsgGqddZg88W5" Location="VL.Globe" Version="0.0.0" />
+  <NugetDependency Id="NsQij14Gc1eXB8U6jblTOm" Location="VL.NetTopologySuite" Version="0.0.11-alpha" />
+  <Patch Id="HTqbpIwQJrlylTX7qvDDFD">
+    <Canvas Id="UZyco3LURabr8Xm2rZ8fIQ" DefaultCategory="Main" BordersChecked="false" CanvasType="FullCategory" />
+    <!--
+
+    ************************ Application ************************
+
+-->
+    <Node Name="Application" Bounds="100,100" Id="SYv6FibcrPEo4w5qzZMaiE">
+      <p:NodeReference>
+        <Choice Kind="ContainerDefinition" Name="Process" />
+        <CategoryReference Kind="Category" Name="Primitive" />
+      </p:NodeReference>
+      <Patch Id="RsN70nNmZLzOilrgcXlJvj">
+        <Canvas Id="NUFg6dNr8q0XOXz0IE6m10" CanvasType="Group">
+          <Pad Id="M74vFQwKTKoFWlQoAacya7" Bounds="60,40,500,41" ShowValueBox="true" isIOBox="true" Value="Draw points as icons">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">20</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Pad Id="CPlww9tMmMRZsWcMdx94Al" Bounds="60,90,700,95" ShowValueBox="true" isIOBox="true" Value="Switch Enabled on for the map. IconStyle draws each point as a picture read by ImageReader, at its own size in pixels times Size, facing the screen at any height and tilt. Anchor is the point of the picture that sits on the point: BottomCenter puts a pin's tip there. Offset moves it by pixels, y up; Rotation turns it clockwise, in cycles. An icon that would cover another label or icon is hidden unless Allow Overlap is on; the layer on top keeps its own. StyleByValue between two IconStyles sizes points by a value.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Pad Id="FycP8k856Ss327figSL2Ae" Comment="Enabled" Bounds="60,215,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="60,270,100,19" Id="UH4pKhvY1TTnfvGZKJxFtH">
+            <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="OpenStreetMap" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
+            <Pin Id="CDtVkTOhzHVvtTIWz71fTz" Name="Output" Kind="OutputPin" />
+            <Pin Id="IKJ6E06tlTg45CRcjjvv4j" Name="Opacity" Kind="InputPin" />
+            <Pin Id="V2xX8NaQuN1whLsk3ktBbQ" Name="Enabled" Kind="InputPin" />
+          </Node>
+          <Pad Id="TM0iyk4BPndYUhWta3OYx1" Comment="WKT" Bounds="230,215,140,15" ShowValueBox="true" isIOBox="true" Value="MULTIPOINT ((116.40 39.90), (139.69 35.69), (-0.13 51.51), (2.35 48.86), (-74.01 40.71), (-118.24 34.05), (151.21 -33.87), (-43.17 -22.91), (37.62 55.76), (77.21 28.61), (31.24 30.04), (18.42 -33.92))">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Node Bounds="230,245,90,19" Id="VHD2Vx3ZbGuGxuIoM9GwrX">
+            <p:NodeReference LastCategoryFullName="NetTopologySuite.IO" LastDependency="VL.NetTopologySuite.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="FromWKT" />
+            </p:NodeReference>
+            <Pin Id="NNnko3d0hWqGLYIWS3MFFv" Name="WKT" Kind="InputPin" />
+            <Pin Id="BZX3rvcAi9Z3AIPNhFsw04" Name="Factory" Kind="InputPin" />
+            <Pin Id="D8mizf1x6c45O97umUeRUy" Name="Result" Kind="OutputPin" />
+            <Pin Id="RgqgGHAcorreB1RtzY5Ojo" Name="Success" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="230,280,65,19" Id="L4YoPiV6F9ygb9gtF9Yogv">
+            <p:NodeReference LastCategoryFullName="Collections.Spread" LastDependency="VL.Collections.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="FromValue" />
+              <CategoryReference Kind="RecordType" Name="Spread" NeedsToBeDirectParent="true" />
+            </p:NodeReference>
+            <Pin Id="Fp6mrKnEma2ZI8SJzy66ft" Name="Input" Kind="InputPin" />
+            <Pin Id="T0eG4ojfjorbUrPOgZ2SEN" Name="Result" Kind="OutputPin" />
+          </Node>
+          <Pad Id="DpLs3QdZ0BVQYbX7g8Dt5F" Comment="Path" Bounds="420,215,150,15" ShowValueBox="true" isIOBox="true" Value="..\Assets\pin.png">
+            <p:TypeAnnotation LastCategoryFullName="IO" LastDependency="CoreLibBasics.vl">
+              <Choice Kind="TypeFlag" Name="Path" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Node Bounds="420,245,86,19" Id="ACCnjHTaBIOogcybnRlj4k">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia.IO" LastDependency="VL.Skia.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="ImageReader" />
+            </p:NodeReference>
+            <Pin Id="QU23KcF5qBBaVIzn0dY4UJ" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="VuqjWFPoU1nTLnN6z3oVqY" Name="Filename" Kind="InputPin" />
+            <Pin Id="FsopIfPi38oXDDTUnVwEye" Name="Load" Kind="InputPin" />
+            <Pin Id="EreQqHPmiT2ihfOqCiHJb1" Name="Output" Kind="OutputPin" />
+          </Node>
+          <Pad Id="DF6Kpb9GJJBPTe5BrGJyZg" Comment="Size" Bounds="520,280,35,15" ShowValueBox="true" isIOBox="true" Value="1">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="Float32" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Pad Id="TDLN0fY2eQca2h3DBSOXli" Comment="Rotation" Bounds="520,305,35,15" ShowValueBox="true" isIOBox="true" Value="0">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="Float32" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Pad Id="Fw4bcM3b0WACH0RVgKwF1h" Comment="Anchor" Bounds="520,330,93,15" ShowValueBox="true" isIOBox="true" Value="BottomCenter">
+            <p:TypeAnnotation LastCategoryFullName="2D" LastDependency="CoreLibBasics.vl">
+              <Choice Kind="TypeFlag" Name="RectangleAnchor" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Pad Id="DlKevy1jpY7E6peZZvdzvI" Comment="Offset" Bounds="520,355,35,30" ShowValueBox="true" isIOBox="true" Value="0, 0">
+            <p:TypeAnnotation LastCategoryFullName="2D" LastDependency="CoreLibBasics.vl">
+              <Choice Kind="TypeFlag" Name="Vector2" />
+            </p:TypeAnnotation>
+          </Pad>
+          <Pad Id="RRJ1A2KxVumujuRYQzZxhJ" Comment="Allow Overlap" Bounds="520,395,35,15" ShowValueBox="true" isIOBox="true" Value="false">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="400,430,165,19" Id="NqZk3zaQLtBhMlyihNqtnU">
+            <p:NodeReference LastCategoryFullName="Globe.Styles" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Styles" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="OperationCallFlag" Name="IconStyle" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="Lfv9NJtihnn0WUIgD24pOt" Name="Image" Kind="InputPin" />
+            <Pin Id="KoD75SNQoMMtrBU00OQ7yW" Name="Size" Kind="InputPin" />
+            <Pin Id="NERjW9oIPI6rcrIao9dbi6" Name="Rotation" Kind="InputPin" />
+            <Pin Id="VhfyhT60GXSW4LYXstw7cU" Name="Anchor" Kind="InputPin" />
+            <Pin Id="D7Yw5j2RXcnKW4wwFjUmxL" Name="Offset" Kind="InputPin" />
+            <Pin Id="EouDHt9pT4dx7W5THclXNl" Name="Allow Overlap" Kind="InputPin" />
+            <Pin Id="A1smyWpzXU8HvDzSjgC1RK" Name="Output" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="230,470,190,19" Id="HlU07mE6P8ePrziatMyk3W">
+            <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="Geometry" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
+            <Pin Id="Pw2DmoZLLXUAerG1UkNeV5" Name="Geometries" Kind="InputPin" />
+            <Pin Id="TrLjyEijmVNbQSm3LDOZjF" Name="Style" Kind="InputPin" />
+            <Pin Id="FNIO8BsNnos0bl9z2FQJGR" Name="Opacity" Kind="InputPin" />
+            <Pin Id="KLwill0w2ytKHdjP3OSezb" Name="Name" Kind="InputPin" DefaultValue="Cities" />
+            <Pin Id="EkqPOytyJSqUmZ4PWJ2ZzT" Name="Attribution" Kind="InputPin" />
+            <Pin Id="A5Xfs2Y0OSWv85jhZGyoDA" Name="Output" Kind="OutputPin" />
+            <Pin Id="LroelPobM8XqGEvL9WShJC" Name="Success" Kind="OutputPin" />
+            <Pin Id="B09pbxm1xaOAlJmVdtRrOz" Name="Error Message" Kind="OutputPin" />
+            <Pin Id="U6Pm9DWpKVBDTz4fN8Z4Qb" Name="Enabled" Kind="InputPin" />
+          </Node>
+          <Node Bounds="60,520,190,19" Id="AP8jIjJ3XgzRfOqJiq3K8u">
+            <p:NodeReference LastCategoryFullName="Globe.Layers" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Layers" NeedsToBeDirectParent="true">
+                <p:OuterCategoryReference Kind="Category" Name="Globe" NeedsToBeDirectParent="true" />
+              </CategoryReference>
+              <Choice Kind="ProcessAppFlag" Name="Group" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
+            <Pin Id="SLg3gubB7EBKrdbV539zYB" Name="Input" Kind="InputPin" />
+            <Pin Id="OhTmKrIJkdjshxpvV7ARNy" Name="Input 2" Kind="InputPin" />
+            <Pin Id="D2F4udWqR3TH0qHlnWKG7R" Name="Output" Kind="OutputPin" />
+            <Pin Id="QDPGYyQmjSnS0pqhLxZzNR" Name="Enabled" Kind="InputPin" />
+          </Node>
+          <Node Bounds="60,570,260,19" Id="CzVtu2vbqZwucHlz6YGZDI">
+            <p:NodeReference LastCategoryFullName="Globe" LastDependency="VL.Globe.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="GlobeWindow" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">Low</p:HelpFocus>
+            <Pin Id="VsvlkAwTuIbp9Rbb6vZJ0e" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="OCYnKIAMINkqlKd5MpUwMl" Name="Input" Kind="InputPin" />
+            <Pin Id="USSJuFPAB9FMchTazsWhZF" Name="Terrain" Kind="InputPin" />
+            <Pin Id="C8B1Sdfw4XdBr2blCFhp4i" Name="Scene" Kind="InputPin" />
+            <Pin Id="GF9oduJBJZtIhoRVqUzUIt" Name="Environment" Kind="InputPin" />
+            <Pin Id="AW7aNpeNAFN1eFSwo6x3tf" Name="Camera" Kind="InputPin" />
+            <Pin Id="KK5Ofeqr1Xl1gWST9gTFmU" Name="Title" Kind="InputPin" DefaultValue="Draw points as icons" />
+            <Pin Id="BaylANNKT8fjNyMB6gttZZ" Name="Background" Kind="InputPin" />
+            <Pin Id="RpsyHQ7l7fbcBTtbC5Tr0B" Name="Enabled" Kind="InputPin" />
+            <Pin Id="TxRdNJscOr0gTiHQXG65kB" Name="View" Kind="OutputPin" />
+            <Pin Id="IfABlB0ebj2FA026IgSJwi" Name="Cursor" Kind="OutputPin" />
+            <Pin Id="QJit0Y7Y0j86EGaLdOzDQB" Name="Attribution" Kind="OutputPin" />
+            <Pin Id="TV3pNGu4Q7jCbxass1nwWU" Name="Success" Kind="OutputPin" />
+            <Pin Id="BoZay9UE0Atbd41QMgGg1E" Name="Error Message" Kind="OutputPin" />
+          </Node>
+        </Canvas>
+        <Patch Id="Se0TClZN3cjvEHMbaA1KsO" Name="Create" />
+        <Patch Id="EQFUtKs0qEbra3klLt8ZAq" Name="Update" />
+        <ProcessDefinition Id="JQnnHZ0zc6ExCNV9SfCZSt">
+          <Fragment Id="USqhjjNJPKcmKOsdVpoGo6" Patch="Se0TClZN3cjvEHMbaA1KsO" Enabled="true" />
+          <Fragment Id="ROOjM82oqCCX6k74KAIhyO" Patch="EQFUtKs0qEbra3klLt8ZAq" Enabled="true" />
+        </ProcessDefinition>
+        <Link Id="ETygEjPvxdH4kDpVVVyUwZ" Ids="FycP8k856Ss327figSL2Ae,V2xX8NaQuN1whLsk3ktBbQ" />
+        <Link Id="NqpnvZfyu9IrTNk9DavOZH" Ids="TM0iyk4BPndYUhWta3OYx1,NNnko3d0hWqGLYIWS3MFFv" />
+        <Link Id="I4RRhkvT1g4dGtoaedBZOl" Ids="D8mizf1x6c45O97umUeRUy,Fp6mrKnEma2ZI8SJzy66ft" />
+        <Link Id="TLGjaYw9P3nEdZAAJWAPUs" Ids="DpLs3QdZ0BVQYbX7g8Dt5F,VuqjWFPoU1nTLnN6z3oVqY" />
+        <Link Id="F6auGepS17TpawBK3uBCPm" Ids="EreQqHPmiT2ihfOqCiHJb1,Lfv9NJtihnn0WUIgD24pOt" />
+        <Link Id="U5wq6H2p4X534CxBkiLgbg" Ids="DF6Kpb9GJJBPTe5BrGJyZg,KoD75SNQoMMtrBU00OQ7yW" />
+        <Link Id="O0dr4NFdDW4RgoovChgNix" Ids="TDLN0fY2eQca2h3DBSOXli,NERjW9oIPI6rcrIao9dbi6" />
+        <Link Id="AzAu8VZ2OA45k9e5Qj1j0L" Ids="Fw4bcM3b0WACH0RVgKwF1h,VhfyhT60GXSW4LYXstw7cU" />
+        <Link Id="EPkHZWDDhmaelq1iTIfeBD" Ids="DlKevy1jpY7E6peZZvdzvI,D7Yw5j2RXcnKW4wwFjUmxL" />
+        <Link Id="FYeI2Aie2uGWwFfyJsrFZp" Ids="RRJ1A2KxVumujuRYQzZxhJ,EouDHt9pT4dx7W5THclXNl" />
+        <Link Id="QiofSjOQ4WErOhChZvJCkg" Ids="T0eG4ojfjorbUrPOgZ2SEN,Pw2DmoZLLXUAerG1UkNeV5" />
+        <Link Id="FTIIUJxYoxi5gqjeXE9ZqS" Ids="A1smyWpzXU8HvDzSjgC1RK,TrLjyEijmVNbQSm3LDOZjF" />
+        <Link Id="Q6DEu3iEe2CLe65Z1kefsA" Ids="CDtVkTOhzHVvtTIWz71fTz,SLg3gubB7EBKrdbV539zYB" />
+        <Link Id="E0DSUqHUL5gFrLb4hLM9l0" Ids="A5Xfs2Y0OSWv85jhZGyoDA,OhTmKrIJkdjshxpvV7ARNy" />
+        <Link Id="FMeejWAm3bVPzDyNWLRFaR" Ids="D2F4udWqR3TH0qHlnWKG7R,OCYnKIAMINkqlKd5MpUwMl" />
+      </Patch>
+    </Node>
+  </Patch>
+</Document>

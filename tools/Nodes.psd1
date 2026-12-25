@@ -41,6 +41,7 @@
         # Globe.Styles
         'VectorStyle'            = 'GlobeStyleNodes\.VectorStyle\('
         'MarkerStyle'            = 'GlobeStyleNodes\.MarkerStyle\('
+        'IconStyle'              = 'GlobeStyleNodes\.IconStyle\('
         'StyleByValue'           = 'new\s+[\w\.]*GlobeStyleByValueNode\('
         'StyleByCategory'        = 'new\s+[\w\.]*GlobeStyleByCategoryNode\('
         'Extrusion'              = 'new\s+[\w\.]*GlobeExtrusionNode\('

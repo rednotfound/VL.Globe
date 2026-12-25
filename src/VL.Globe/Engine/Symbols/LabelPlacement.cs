@@ -56,7 +56,12 @@ internal sealed class LabelPlacement
     float _width, _height;
 
     /// <summary>One layer's labels to place: its tiles, each with its world matrix, and its text-size at this zoom.</summary>
-    internal readonly record struct Layer(int Index, IReadOnlyList<(GpuTile tile, Matrix world)> Tiles, float Size = 16);
+    internal readonly record struct Layer(int Index, IReadOnlyList<(GpuTile tile, Matrix world)> Tiles, float Size = 16, int Style = 0)
+    {
+        // the layer across every style drawn (Index counts within its own style): two Geometry layers' point layers
+        // are both index 2, and the cross-tile index kept one of them (found 2026-12-25 with IconStyle)
+        public int Key => Style * 65536 + Index;
+    }
 
     /// <summary>GL JS's JointPlacement: text and icon shown or not; SkipFade for a symbol placed just off the screen (no fade in when it comes in).</summary>
     internal readonly record struct Joint(bool Text, bool Icon, bool SkipFade);

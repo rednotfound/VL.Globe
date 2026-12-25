@@ -26,7 +26,7 @@ public class MapAlignedLabelFacts
             Labels = new List<LabelInfo> { Label("Kyoto", 0), Label("Nara", up) },
             Placed = new float[8],
         };
-        new CrossTileSymbolIndex().AddLayer(0, new[] { tile });
+        new CrossTileSymbolIndex().AddLayer(0, 0, new[] { tile });
         return tile;
     }
 

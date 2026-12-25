@@ -36,8 +36,20 @@ public abstract record GlobeStyle
     {
         GlobeVectorStyle v => v,
         GlobeMarkerStyle m => GlobeVectorStyle.Default with { Marker = m },
+        GlobeIconStyle i => GlobeVectorStyle.Default with { Icon = i },
         _ => GlobeVectorStyle.Default,
     };
+}
+
+/// <summary>How points are drawn: a picture at its own pixel size times Size, facing the screen.</summary>
+// docs/DESIGN-DATAVIZ.md 3c and the answers of 2026-12-25: MapLibre's symbol layer with icon-image, drawn by the engine's
+// symbol path (the basemap's icons: screen-facing, collision with every layer's labels, the top layer placed first).
+// Anchor is VL's RectangleAnchor (as VL.Skia's DrawImage); Offset in pixels with y up, as every other y in this library
+// (MapLibre's icon-offset has y down); no image draws nothing and is said on the layer; no tint (MapLibre tints SDF icons only).
+public sealed record GlobeIconStyle(SKImage? Image, float Size, float Rotation, VL.Lib.Mathematics.RectangleAnchor Anchor, Vector2 Offset, bool AllowOverlap) : GlobeStyle
+{
+    // the picture compared by reference, as VL hands the same SKImage on while the file holds
+    public override string ToString() => Image is null ? "IconStyle (no image)" : $"IconStyle {Image.Width}x{Image.Height} x{Size}";
 }
 
 /// <summary>The shape of a marker.</summary>
@@ -66,6 +78,8 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     internal SKStrokeJoin LineJoin { get; init; } = SKStrokeJoin.Round;
     /// <summary>The points drawn as this marker; null: as small circles in the line colour.</summary>
     internal GlobeMarkerStyle? Marker { get; init; }
+    /// <summary>The points drawn as this picture; null: as Marker or small circles.</summary>
+    internal GlobeIconStyle? Icon { get; init; }
 
     // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
     // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
@@ -82,6 +96,9 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     internal float Fade { get; init; } = 1;
 
     internal bool IsDataDriven => ByFeature is not null || Height is not null;
+
+    /// <summary>What keeps the style from drawing, for Error Message; empty when nothing.</summary>
+    internal string Problem => Icon is { Image: null } ? "IconStyle: no image" : "";
 
     /// <summary>The look of <paramref name="feature"/>, or null when it is not drawn.</summary>
     internal FeatureLook? LookOf(IFeature feature)
@@ -104,8 +121,10 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     static Color4 Faded(Color4 c, float o) => new(c.R, c.G, c.B, c.A * o);
 
     // a point's look is the marker's when there is one: fill, outline colour, outline width, size
+    // ... or the icon's size (a factor of the picture's pixels)
     internal FeatureLook PlainLook(Geometry? geometry)
-        => Marker is { } m && geometry is IPuntal
+        => Icon is { } i && geometry is IPuntal ? new FeatureLook(FillColor, LineColor, LineWidth, Size: i.Size)
+            : Marker is { } m && geometry is IPuntal
             ? new FeatureLook(m.FillColor, m.OutlineColor, m.OutlineWidth, Size: m.Size)
             : new FeatureLook(FillColor, LineColor, LineWidth);
 
@@ -117,7 +136,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     // stay compared by reference (the style nodes hand out the same instance while their inputs hold).
     public bool Equals(GlobeVectorStyle? other) => other is not null && FillColor == other.FillColor && LineColor == other.LineColor
         && LineWidth == other.LineWidth && LineCap == other.LineCap && LineJoin == other.LineJoin
-        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
+        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && Equals(Icon, other.Icon) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
         && Needs == other.Needs && Fade == other.Fade;
 
     public override int GetHashCode()
@@ -125,7 +144,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
         var h = new HashCode();
         h.Add(FillColor); h.Add(LineColor); h.Add(LineWidth); h.Add(LineCap); h.Add(LineJoin);
         foreach (var d in LineDash) h.Add(d);
-        h.Add(Marker); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
+        h.Add(Marker); h.Add(Icon); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
         return h.ToHashCode();
     }
 }
@@ -430,6 +449,23 @@ public static class GlobeStyleNodes
             fillColor ?? new Color4(1, 0, 0, 1), outlineColor ?? new Color4(1, 1, 1, 1),
             float.IsFinite(outlineWidth) ? Math.Max(0, outlineWidth) : 0, float.IsFinite(rotation) ? rotation : 0);
 
+    // docs/DESIGN-DATAVIZ.md 3c: MapLibre's icon-image, icon-size, icon-rotate, icon-anchor, icon-offset, icon-allow-overlap;
+    // VL.Mapsui's SymbolStyle (Image). The picture an SKImage from vvvv's ImageReader (a Path only on a reader node).
+    /// <summary>Points drawn as a picture, at its own size in pixels times Size, facing the screen.</summary>
+    /// <remarks>For FeatureLayer and Geometry. Read the picture with ImageReader. An icon that would cover another label or icon is hidden unless Allow Overlap is on; the layer drawn on top keeps its own. Lines and polygons are drawn in VectorStyle's defaults.</remarks>
+    /// <param name="image">The picture. Unconnected draws no points.</param>
+    /// <param name="size">A factor of the picture's pixels: 1 is its own size, 0.5 half.</param>
+    /// <param name="rotation">Clockwise from the screen's up, in cycles: 0.25 is a quarter turn.</param>
+    /// <param name="anchor">The point of the picture that sits on the point.</param>
+    /// <param name="offset">Moves the picture by pixels on the screen, y up.</param>
+    /// <param name="allowOverlap">Shows every icon, even where it covers another label or icon.</param>
+    [return: Pin(Name = "Output")]
+    public static GlobeStyle IconStyle(SKImage? image = null, float size = 1f, float rotation = 0f,
+        VL.Lib.Mathematics.RectangleAnchor anchor = VL.Lib.Mathematics.RectangleAnchor.Center, Vector2 offset = default, bool allowOverlap = false)
+        => new GlobeIconStyle(image, float.IsFinite(size) ? Math.Max(0, size) : 0, float.IsFinite(rotation) ? rotation : 0,
+            Enum.IsDefined(anchor) ? anchor : VL.Lib.Mathematics.RectangleAnchor.Center,
+            float.IsFinite(offset.X) && float.IsFinite(offset.Y) ? offset : Vector2.Zero, allowOverlap);
+
     // A dash needs one positive length and no negative one, else the line is solid (VL.Mapsui's MakePen: an all-zero
     // pattern would draw nothing); more than eight numbers are not drawn as dashes either (the shader's limit, said in
     // the layer's Error Message)
@@ -494,6 +530,7 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         {
             prepared.Replace("not drawn: empty", "not drawn: no geometry"),
             GlobeLayer.NotDrawn(noLook, all.Count, resolved.Needs),
+            resolved.Problem,
         }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
@@ -532,8 +569,9 @@ public sealed class GlobeGeometryLayerNode : IDisposable
         _layer.Set(drawn, style, enabled, name, opacity);
         // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
         // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering
-        var message = GlobeStyle.Resolve(style).IsDataDriven ? "the style reads attributes; geometries have none - use FeatureLayer"
-            : prepared;
+        var resolved = GlobeStyle.Resolve(style);
+        var message = resolved.IsDataDriven ? "the style reads attributes; geometries have none - use FeatureLayer"
+            : string.Join("; ", new[] { prepared, resolved.Problem }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
     }
@@ -633,7 +671,9 @@ public sealed class GlobeVectorTilesNode : IDisposable
             _loggedVersion = _service.Version;
             Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_logger!, "VectorTiles {Name}: {Layers} layers drawn, {Skipped} parts of the style skipped", name, doc.Layers.Count, doc.Skipped.Count);
         }
-        Outcome.Set(_warning.Show(enabled ? _service.Error : ""), out success, out errorMessage);
+        // a Vector Style that cannot draw (IconStyle with no picture) is said, as on Geometry and FeatureLayer
+        var problem = style is null && vectorStyle is not null ? GlobeStyle.Resolve(vectorStyle).Problem : "";
+        Outcome.Set(_warning.Show(enabled ? string.Join("; ", new[] { _service.Error, problem }.Where(m => m.Length > 0)) : ""), out success, out errorMessage);
         return _layer;
     }
 
@@ -656,6 +696,7 @@ public sealed class GlobeVectorTilesNode : IDisposable
                 }
             : plain is not null
                 ? new Engine.VectorTiles.VectorTileService("tiles:" + source, Engine.VectorTiles.VectorTilesStyles.PlainStyle(source, plain), cache)
+                    { Images = GlobeNode.IconImages(plain) }
                 : new Engine.VectorTiles.VectorTileService(Engine.VectorTiles.VectorTilesStyles.DefaultStyleName, Engine.VectorTiles.VectorTilesStyles.DefaultStyle(), cache)
                     { SourceOverride = url.Length > 0 ? url : null };
         _loadedRead = style?.Read;
