@@ -1428,3 +1428,8 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   fill (denser when drawn two or three times) caught the mutation; `EachShapeIsDrawnOnce` keeps it.
 - A marker over a filled polygon loses its edge pixels to the blend with the fill (132 of 144 pure blue, against 144 over
   the dark sea): count an order test against a fraction, the opposite order gives 0.
+- **A spread of numbers in an IOBox is one attribute, `Value="30, 10"`** (vvvv 8 writes it so). Stack tile layers'
+  Spacings was written as `<p:Value><Item>30</Item><Item>10</Item></p:Value>` and loaded as ONE value, 3010 - so the
+  patch had one Graticule 3010° apart and the compile check passed. Seen in vvvv's editor (the IOBox showed `1` /
+  `3010.00`, the fixed copy `2` / 30, 10). Strings, vectors and colours do use `<Item>`; no other help patch had a
+  number spread in that form.

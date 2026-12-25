@@ -192,7 +192,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="LuEMzp3bqTw4qYFDzBqFyb" Comment="Spacings" Bounds="60,575,60,40" ShowValueBox="true" isIOBox="true">
+          <Pad Id="LuEMzp3bqTw4qYFDzBqFyb" Comment="Spacings" Bounds="60,575,60,40" ShowValueBox="true" isIOBox="true" Value="30, 10">
             <p:TypeAnnotation LastCategoryFullName="Collections" LastDependency="VL.Collections.vl">
               <Choice Kind="TypeFlag" Name="Spread" />
               <p:TypeArguments>
@@ -201,10 +201,6 @@
                 </TypeReference>
               </p:TypeArguments>
             </p:TypeAnnotation>
-            <p:Value>
-              <Item>30</Item>
-              <Item>10</Item>
-            </p:Value>
           </Pad>
           <Node Bounds="60,630,120,50" Id="VWzjusudKnvqa575sb5aZ6">
             <p:NodeReference LastCategoryFullName="Primitive" LastDependency="CoreLibBasics.vl">
