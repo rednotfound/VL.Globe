@@ -13,6 +13,12 @@ direction: GIS features before visual polish. The paragraphs below are the recor
 
 **2026-12-23** (on `main`, not pushed): issues #1 (Pick's Features and Layers), #3 (Flight's duration the caller's), #4 (no machine paths, the launcher untracked) done, #2 found done in node round 2 (to close on GitHub). Then the feel of the camera, which the user finds behind MapLibre's ("很容易走歪…也很难调整回去"): DragRotate at MapLibre's speeds per pixel (0.8 degrees turning, 0.5 tilting; a `Speed` pin replaces `Turn Per Screen`) and its snap back to north within 7 degrees on release, the user's choices; tried by the user in vvvv the same day ("手感好很多了"). Waiting on the user: a `Globe view:` log line when a left drag in a tilted view goes astray - not reproduced yet. Then inertia for Drag and DragRotate, as MapLibre's handler_inertia.ts (an `Inertia` pin on each, on): tried by the user the same day, "手感不错". Next: GIS features (B: measurement and great-circle arcs proposed). Then GIS round 1 (docs/DESIGN-GIS-1.md, the survey and the user's choices the same day): `StyleByValue`, `StyleByCategory` and `Extrusion [Globe.Styles]` for FeatureLayer, built, tested on the GPU, three help patches opened in vvvv; measurement (`Distance`/`Length`/`Area (Geodesic)`) and great circles (`Densify (Geodesic)`) go into VL.PROJ (moved from VL.NetTopologySuite the same day at the user's question: NTS has no ellipsoid maths), Karney on WGS84 via GeographicLib.NET.
 
+**Where it stands, 2026-12-25:** data visualisation phase 1 is done and pushed (`main` 94f026c): the seven steps of
+docs/DESIGN-DATAVIZ.md 3c (correctness, GeoJSON, VectorStyle's line pins, `MarkerStyle`, `IconStyle`, `LabelStyle`,
+`StyleByGeometry`), each seen in vvvv. The same day the gap to deck.gl and the way in for Stride content were surveyed
+(docs/research/DECKGL-GAP.md, docs/research/STRIDE-CONTENT.md) and the user decided phase 2 (section "Data
+visualisation, phase 2" below; DESIGN-DATAVIZ section 5). Next: its step 1, highlight and `Classify`, a node design first.
+
 **Terrain review, 2026-12-19** (committed on `main` 53695e0, not pushed): labels on terrain fixed (fxc's asin, sRGB text,
 occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs as Mapbox); then the review
 **docs/REVIEW-TERRAIN.md** - next: its experiments E0-E3, tested one by one, a decision with the user, the refactor.
@@ -917,6 +923,39 @@ width in tile units as GL JS (near roads wider). Done the same evening with D14,
 Normals from the DEM for SunLight and the buildings' shadows; hillshade; `Exaggeration`; the encodings and the
 user's own XYZ or PMTiles; bathymetry (AWS Terrain Tiles or GEBCO) if asked.
 
+## Data visualisation, phase 2 (decided 2026-12-25)
+
+The surveys: [research/DECKGL-GAP.md](research/DECKGL-GAP.md) (deck.gl 9.x feature by feature, the basics ranked: 7 of 15
+in place, 1 partial) and [research/STRIDE-CONTENT.md](research/STRIDE-CONTENT.md) (vvvv's own Stride content, how globe
+engines take engine content). The decisions: [DESIGN-DATAVIZ.md](DESIGN-DATAVIZ.md) section 5. Every step: a node design
+put to the user first, built after their OK, tested on the GPU, seen in vvvv.
+
+1. **Highlight and `Classify`.** The picked feature drawn again over its layer (an overlay, no engine change). `Classify`:
+   quantile, natural breaks (jenks), sqrt and log, the breaks as an output for `StyleByValue` and for a legend.
+2. **The bridge to Stride.** `ToLocal` / `FromLocal`: coordinates as metres from an anchor, in double, the earth's curve
+   included, in GlobePositionComponent's frame (+X east, +Y up, -Z north). Help patches "a scene in metres at a place"
+   and "a model per feature" with vvvv's own instancing (`InstancingSpreadComponent`). Never `ToGlobe` for instances
+   (absolute: 0.4-0.8 m steps, drawn round the camera under GlobeCamera). To check then: which way Stride's
+   `PostMultiply` multiplies, the culling bounds of a camera-relative instanced entity.
+3. **The instanced path.** Layers that take a spread per channel (positions, colours, sizes), uploaded as instance
+   buffers and never tiled; height in metres with a Height Reference (Sea Level / Ground): points sized in metres,
+   columns, arcs. A helper splits features into channels. Pick returns an index here.
+4. **Time.** A time channel (relative seconds; float cannot hold epoch time) with `Current Time` / `Filter Range`
+   inputs: filtering, playback, trails and fades by one mechanism; then trips. No built-in per-feature transitions:
+   vvvv's own filters on the spreads do that.
+5. **Aggregation.** Hexagon or H3 cells on the CPU into columns or polygons, then a heatmap (deck.gl's does not work on
+   its globe).
+6. **A model layer in Input** (deck.gl's ScenegraphLayer) on Stride's instancing, when a dataset needs it.
+7. **3D Tiles**: research first, then decide whether it is VL.Globe's or a package of its own (as GeoTIFF).
+
+Not drawn by VL.Globe itself: particles, materials, model loading - Stride, vvvv and VL.Fuse have them. A ShaderFX
+`GeoToView` last or never. Transparent user content behind our 3D buildings (their depth is a private copy) when
+someone sees it: the opaque-stage experiment of RESEARCH-STRIDE item 4.
+
+Left open from phase 1, each to its place: `StyleByGeometry` and `LabelStyle` do nothing on VectorTiles without a style
+document (its plain path) - the user decides whether they should; a faint line inside the large polygon of the
+StyleByGeometry help (unchecked); the left drag in a tilted view going astray (waiting for a `Globe view:` line).
+
 ## After — each waiting for a consumer
 
 - **`VectorGlobe`: a MapLibre-like GPU vector renderer**, a separate node if it cannot share Globe —
@@ -926,16 +965,16 @@ user's own XYZ or PMTiles; bathymetry (AWS Terrain Tiles or GEBCO) if asked.
   shared texture) once its globe merges and the FFI reaches 1.0.
 
 - A Compass (tilt and turn exist since 0.1 item 1b).
-- Great-circle arcs.
-- Extrusion.
+- Great-circle arcs (`Densify (Geodesic)` in VL.PROJ since 12-23; arcs off the ground: phase 2 step 3).
+- Extrusion (done 12-23, GIS round 1).
 - GPU picking.
 - Atmosphere and sun.
 - Polar caps in the Background colour.
 - Measurement.
-- `StyleByValue`, `StyleByGeometry`, `VisibleRange` by height.
-- Inertia.
+- `VisibleRange` by height (`StyleByValue` 12-23, `StyleByGeometry` 12-25 done).
+- Inertia (done 12-23).
 - Vector tiles.
 - PMTiles.
-- 3D Tiles via cesium-native on .NET 10 is a different package.
+- 3D Tiles via cesium-native on .NET 10 is a different package (phase 2 step 7 researches it again).
 - The course (vl-overworld's `Experiment globe view.vl`) is rebuilt on GlobeWindow when a chapter
   uses the globe.

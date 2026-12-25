@@ -149,3 +149,22 @@ the antimeridian and the poles, what a point style is called).
 - **vvvv's own idiom:** spreads, one per channel (Stride's instancing takes a Spread of transforms).
 
 Which one, or which mix, decides every layer node of steps 1-3, so it is asked first.
+
+## 5. Phase 2, decided (the user, 2026-12-25)
+
+The surveys: [research/DECKGL-GAP.md](research/DECKGL-GAP.md) and [research/STRIDE-CONTENT.md](research/STRIDE-CONTENT.md).
+What they found, in short: of the fifteen basics of a globe visualisation, seven are in place (basemap, points and lines
+by value, picking, labels and icons, extrusion, terrain) and choropleth classification is partial; missing are
+highlight, a legend, arcs, heatmap, aggregation into columns, filter and time, 3D Tiles. The larger gap is how data
+enters: FeatureLayer tiles its features (geojson-vt), so any change re-tiles everything, while deck.gl's fast path is an
+array per channel - a vvvv spread. And deck.gl's GlobeView has "No high-precision rendering at high zoom levels (> 12)",
+no heatmap, contours or masks: street level on a globe is still VL.Globe's own.
+
+| question | decision |
+|---|---|
+| Stride content | VL.Globe owns only **where on the earth, in numbers the GPU holds**; Stride, vvvv and VL.Fuse draw (instancing, ShaderFX, particles, models). First an anchor and `ToLocal`/`FromLocal` with two help patches; a model layer in Input (on Stride's instancing) when a dataset needs it; a ShaderFX `GeoToView` last or never. As Cesium for Unreal and ArcGIS for Unity: an anchor and local metres |
+| how data enters | **two paths**: NTS features into FeatureLayer for GIS data that changes rarely; a spread per channel (positions, colours, sizes ...) for the new instanced layers, uploaded as instance buffers, not tiled, with a helper that splits features into channels. deck.gl's own split (primitive layers on attributes, composite layers on objects). Pick on the instanced path returns an index |
+| height | FeatureLayer keeps Z dropped (3b); the instanced path takes metres with a Height Reference (Sea Level / Ground), as GlobePositionComponent and CesiumJS |
+| time and animation | no built-in per-feature transition (vvvv's Damper and interpolation on a spread do it); a time channel in relative seconds with `Current Time` and `Filter Range` for filtering, playback, trails and fades |
+| order | 1 highlight (an overlay drawing the picked feature again) and `Classify` (quantile, jenks, sqrt, log; breaks as an output for StyleByValue and a legend); 2 the Stride bridge; 3 the instanced path with height (points in metres, columns, arcs); 4 time and trips; 5 aggregation (hexagon/H3 on the CPU), then the heatmap; 6 the model layer; 7 3D Tiles researched, then placed (here or a package of its own) |
+| documents | both surveys committed; this section; ROADMAP "Data visualisation, phase 2" |
