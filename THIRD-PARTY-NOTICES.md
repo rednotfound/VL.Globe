@@ -230,6 +230,71 @@ The right arrow was derived from [Wikipedia][wiki_arrow] which is in the public 
 OSM Liberty is using the Roboto font family (Copyright 2011 Google).
 Roboto is licensed under the [Apache License, Version 2.0](https://github.com/google/roboto/blob/master/LICENSE).
 
+## Colour schemes: ColorBrewer, viridis, d3-scale-chromatic
+
+`src\VL.Globe\PaletteData.cs` (the `Palette` node and StyleByValue's colours for classes) holds colour values taken
+by a script from d3-scale-chromatic 3.1.0 - https://github.com/d3/d3-scale-chromatic - which holds the ColorBrewer
+schemes (https://colorbrewer2.org) per number of classes and the viridis, magma, inferno and plasma colour maps.
+d3-scale-chromatic's licence, with ColorBrewer's:
+
+```
+Copyright 2010-2024 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+Apache-Style Software License for ColorBrewer software and ColorBrewer Color Schemes
+
+Copyright 2002 Cynthia Brewer, Mark Harrower, and The Pennsylvania State University
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. You may obtain a copy of the
+License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
+```
+
+The viridis family, https://github.com/BIDS/colormap: "New matplotlib colormaps by Nathaniel J. Smith, Stefan van der
+Walt, and (in the case of viridis) Eric Firing. This file and the colormaps in it are released under the CC0 license /
+public domain dedication."
+
+## simple-statistics
+
+`Classify`'s natural breaks (`src\VL.Globe\ClassifyNodes.cs`, Ckmeans after Wang and Song 2011) are ported from
+simple-statistics 7.8.8's `ckmeans.js` - https://github.com/simple-statistics/simple-statistics. Its licence:
+
+```
+ISC License
+
+Copyright (c) 2014, Tom MacWright
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
 ## Map data and tiles
 
 No map data is part of this package. The help patches fetch tiles from OpenStreetMap

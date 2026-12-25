@@ -17,7 +17,8 @@ direction: GIS features before visual polish. The paragraphs below are the recor
 docs/DESIGN-DATAVIZ.md 3c (correctness, GeoJSON, VectorStyle's line pins, `MarkerStyle`, `IconStyle`, `LabelStyle`,
 `StyleByGeometry`), each seen in vvvv. The same day the gap to deck.gl and the way in for Stride content were surveyed
 (docs/research/DECKGL-GAP.md, docs/research/STRIDE-CONTENT.md) and the user decided phase 2 (section "Data
-visualisation, phase 2" below; DESIGN-DATAVIZ section 5). Next: its step 1, highlight and `Classify`, a node design first.
+visualisation, phase 2" below; DESIGN-DATAVIZ section 5). Step 1 (highlight, `Classify`) built the same day; next: step 2,
+the bridge to Stride, a node design first.
 
 **Terrain review, 2026-12-19** (committed on `main` 53695e0, not pushed): labels on terrain fixed (fxc's asin, sRGB text,
 occlusion by the terrain), buildings fixed (a centroid per polygon, flat roofs as Mapbox); then the review
@@ -930,8 +931,9 @@ in place, 1 partial) and [research/STRIDE-CONTENT.md](research/STRIDE-CONTENT.md
 engines take engine content). The decisions: [DESIGN-DATAVIZ.md](DESIGN-DATAVIZ.md) section 5. Every step: a node design
 put to the user first, built after their OK, tested on the GPU, seen in vvvv.
 
-1. **Highlight and `Classify`.** The picked feature drawn again over its layer (an overlay, no engine change). `Classify`:
-   quantile, natural breaks (jenks), sqrt and log, the breaks as an output for `StyleByValue` and for a legend.
+1. **Highlight and `Classify`** - **built 2026-12-25** (DESIGN-DATAVIZ 5a): `Classify`, `Classify (Features)`, `Palette`,
+   StyleByValue's `Breaks` and `Scale`; the highlight a help patch (no node: none of vvvv's packs has one), help
+   `HowTo Classify values` and `HowTo Highlight the picked feature`, both seen in vvvv. Waiting on the user: a hover by hand.
 2. **The bridge to Stride.** `ToLocal` / `FromLocal`: coordinates as metres from an anchor, in double, the earth's curve
    included, in GlobePositionComponent's frame (+X east, +Y up, -Z north). Help patches "a scene in metres at a place"
    and "a model per feature" with vvvv's own instancing (`InstancingSpreadComponent`). Never `ToGlobe` for instances

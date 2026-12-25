@@ -88,6 +88,34 @@ public class StyleByValueDrawFacts
     }
 
     [Fact]
+    public void EachClassIsDrawnInItsOwnColour()
+    {
+        // Classify's breaks into StyleByValue: three squares in three classes of uneven width, each in its class's
+        // colour from Palette, no blend between them (the values 2, 50 and 910 sit far from the class edges' colours)
+        var breaks = new GlobeClassifyNode().Update(new double[] { 1, 2, 3, 40, 50, 60, 900, 910, 920 }, out _, out _, out _, out _,
+            ClassifyMethod.NaturalBreaks, 3);
+        var colors = GlobeStyleNodes.Palette(PaletteScheme.Viridis, 3);
+        var style = new GlobeStyleByValueNode().Update("v", colors: colors, breaks: breaks);
+        var layer = new GlobeFeatureLayerNode().Update(out bool ok, out _, new IFeature[]
+        {
+            new Feature(Box(139.7572, 35.6795, 139.7584, 35.6805), new AttributesTable { { "v", 2 } }),
+            new Feature(Box(139.7594, 35.6795, 139.7606, 35.6805), new AttributesTable { { "v", 50 } }),
+            new Feature(Box(139.7616, 35.6795, 139.7628, 35.6805), new AttributesTable { { "v", 910 } }),
+        }, style);
+        Assert.True(ok);
+        Assert.Equal(new double[] { 1, 40, 900, 920 }, breaks);
+        Assert.Equal(colors, layer.Looks!.Select(l => l.Fill));
+        var px = Draw(layer, "#14/35.68/139.76/0/0");
+        for (int i = 0; i < 3; i++)
+        {
+            var c = At(px, W / 2 + (i - 1) * 51, H / 2);
+            var want = colors[i];
+            Assert.True(Math.Abs(c.r - want.R * 255) < 6 && Math.Abs(c.g - want.G * 255) < 6 && Math.Abs(c.b - want.B * 255) < 6,
+                $"square {i}: {c}, class colour {want}");
+        }
+    }
+
+    [Fact]
     public void AnExtrudedPolygonStandsUp()
     {
         // seen tilted from the south: the flat square and the same square 300 m high; the tall one covers more of the screen

@@ -168,3 +168,26 @@ no heatmap, contours or masks: street level on a globe is still VL.Globe's own.
 | time and animation | no built-in per-feature transition (vvvv's Damper and interpolation on a spread do it); a time channel in relative seconds with `Current Time` and `Filter Range` for filtering, playback, trails and fades |
 | order | 1 highlight (an overlay drawing the picked feature again) and `Classify` (quantile, jenks, sqrt, log; breaks as an output for StyleByValue and a legend); 2 the Stride bridge; 3 the instanced path with height (points in metres, columns, arcs); 4 time and trips; 5 aggregation (hexagon/H3 on the CPU), then the heatmap; 6 the model layer; 7 3D Tiles researched, then placed (here or a package of its own) |
 | documents | both surveys committed; this section; ROADMAP "Data visualisation, phase 2" |
+
+## 5a. Phase 2 step 1 - highlight and classification (asked and built 2026-12-25)
+
+The survey: [research/HIGHLIGHT-CLASSIFY.md](research/HIGHLIGHT-CLASSIFY.md) (deck.gl, MapLibre, ArcGIS, CesiumJS, kepler.gl,
+QGIS; Ckmeans; legends and ramps; what vvvv has).
+
+| question | decision |
+|---|---|
+| highlight: a node? | **no node, a help patch** (the user asked whether vvvv's packs do it so: none of them has a highlight node - VL.Skia's `Example Hovering` and VL.Stride's `HowTo Intersect Mouse with a Primitive` hit-test, `Switch (Boolean)` a colour and draw with it; the node-design rule "three existing nodes wired = a help patch"). `HowTo Highlight the picked feature`: Pick's Features into a second FeatureLayer over the data (kepler.gl's hover layer), a click = `TogEdge` of the Mouse's Left Pressed sampling them with `S+H`. Pick looks only in its own Input, so the highlights never pick themselves (VL.Mapsui dropped its highlight over that). No loop: the view from GlobeCamera and the cursor from the Mouse node, both before the window. A node, or deck.gl's highlight on the GPU, only if a hover lags (FeatureLayer re-tiles on a change) or a vector tile feature shows only its tile's piece - measured first |
+| highlight's look | kepler.gl's: a yellow #FCF21A outline, 2 px, no fill, for the hover; the click a translucent yellow fill and a 3 px outline; any style may be wired instead |
+| breaks into StyleByValue | a `Breaks` pin, last: each class one of Colors (one per class; other counts blended evenly; none: YlOrRd in ColorBrewer's own colours for that many classes), MapLibre's `step`; Min and Max not used then; unconnected = as before |
+| `Classify`, `Classify (Features)` [Globe.Styles] | Values (or Features + Attribute, read as StyleByValue reads it), Method, Classes (5) -> Breaks (classes + 1), Counts, Labels ("a – b"), Success, Error Message. Process nodes: computed once per content. A value v is in class i when Breaks[i] <= v < Breaks[i+1], the largest in the last |
+| methods | Quantile (default; R type 7 as QGIS, d3, numpy), NaturalBreaks (Ckmeans, exact, ported from simple-statistics), EqualInterval, Logarithmic; no standard deviation yet. NaN left out and counted; Logarithmic leaves out values not above 0 and counts them; NaturalBreaks makes fewer classes when there are fewer different values; Quantile merges inner breaks that repeat (classes that would hold nothing); Equal Interval keeps empty classes, as QGIS |
+| `Scale` on StyleByValue | Linear (default), Sqrt (a point's area by the value: d3's scaleSqrt, kepler.gl's radius), Log (Min and Max above 0, else said and drawn straight; values not above 0 not drawn and counted) - sqrt is a size scale, not a classification (the survey's correction of round 5) |
+| `Palette` [Globe.Styles] | Scheme (ColorBrewer's 27 sequential and diverging schemes, viridis, magma, inferno, plasma; YlOrRd first), Count (5), Reverse -> Colors. ColorBrewer's own colours for 3-9 classes (11 diverging), blended from its largest set outside; the viridis family sampled as d3's ramp. Values from d3-scale-chromatic 3.1.0 by a script (THIRD-PARTY-NOTICES) |
+| legend | no node: Labels, Counts and Palette's Colors side by side in `HowTo Classify values` |
+
+**Built 2026-12-25.** Tests: `ClassifyFacts` (24: numpy's quantiles, natural breaks against an exhaustive search of every
+split, edge cases, identity, Breaks and Scale, Palette's colours against colorbrewer2.org), and
+`StyleByValueDrawFacts.EachClassIsDrawnInItsOwnColour` reads three classes' colours back from the GPU; two mutations
+caught (a Ckmeans back-pointer, the class of a value on a break). Seen in vvvv: `HowTo Classify values` (countries by
+population, 36/35/35/35/36 in five quantile classes) and `HowTo Highlight the picked feature` (a scratch copy with the
+cursor fixed and the click held drew Libya outlined and filled), 0 errors in both logs. Not yet: a hover moved by hand.

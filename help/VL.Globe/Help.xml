@@ -14,13 +14,14 @@
 		<VLDocument link="Layers\HowTo Stack tile layers.vl" tags="xyzTiles,openStreetMap,group,layers,opacity,tiles,stack,blend,xyz,url,opentopomap,raster,imagery,basemap,attribution" />
 		<VLDocument link="Layers\HowTo Draw points as markers.vl" tags="markerStyle,marker,point,symbol,shape,circle,square,triangle,diamond,cross,star,size,rotation,pixels,layers" />
 		<VLDocument link="Layers\HowTo Draw points as icons.vl" tags="iconStyle,icon,image,picture,pin,point,symbol,sprite,anchor,offset,overlap,collision,size,rotation,pixels,layers" />
-		<VLDocument link="Layers\HowTo Style by geometry.vl" tags="styleByGeometry,geometry type,kind,point,line,polygon,mixed,collection,theme,marker,layers" />
+		<VLDocument link="Layers\HowTo Style by geometry.vl" tags="styleByGeometry,geometryType,kind,point,line,polygon,mixed,collection,theme,marker,layers" />
 		<VLDocument link="Layers\HowTo Label features.vl" tags="labelStyle,label,text,name,annotation,font,chinese,cjk,halo,anchor,offset,overlap,collision,attribute,geojson,layers" />
 		<VLDocument link="Layers\HowTo Draw shapes on the globe.vl" tags="geometry,featureLayer,vectorStyle,layers,line,polygon,wkt,netTopologySuite,nts,draw,vector,drape,attribution" />
 		<VLDocument link="Layers\HowTo Style by a value.vl" tags="styleByValue,featureLayer,vectorStyle,choropleth,thematic,attribute,value,number,ramp,colors,gradient,min,max,data-driven" />
+		<VLDocument link="Layers\HowTo Classify values.vl" tags="classify,classification,breaks,classes,quantile,naturalBreaks,jenks,ckmeans,equalInterval,logarithmic,palette,colorbrewer,viridis,legend,choropleth,styleByValue,data-driven" />
 		<VLDocument link="Layers\HowTo Style by a category.vl" tags="styleByCategory,featureLayer,vectorStyle,category,categorical,unique,values,match,attribute,colors,fallback,data-driven" />
 		<VLDocument link="Layers\HowTo Raise features by a value.vl" tags="extrusion,extrude,height,3d,choropleth,styleByValue,featureLayer,attribute,value,scale,polygon,raise,data-driven" />
-		<VLDocument link="Layers\HowTo Draw a GeoJSON file.vl" tags="geojson,json,file,read,countries,features,natural earth,FromGeoJSON,FeatureLayer,import,data,polygons,antimeridian" />
+		<VLDocument link="Layers\HowTo Draw a GeoJSON file.vl" tags="geojson,json,file,read,countries,features,naturalEarth,FromGeoJSON,FeatureLayer,import,data,polygons,antimeridian" />
 		<VLDocument link="Layers\HowTo Draw great-circle lines.vl" tags="great,circle,geodesic,densify,proj,flight,route,arc,shortest,path,distance,length,antimeridian,line,geometry" />
 		<VLDocument link="Layers\HowTo Keep tiles on disk.vl" tags="tileCache,cache,disk,folder,size,limit,clear,offline,tiles,vectorTiles,openStreetMap,xyzTiles,storage" />
 		<VLDocument link="Layers\HowTo Draw a graticule.vl" tags="graticule,grid,meridian,parallel,latitude,longitude,lines,layer" />
@@ -32,6 +33,7 @@
 	<Topic title="Input">
 		<VLDocument link="Input\HowTo Read the place under the cursor.vl" tags="screenToGlobe,globeToScreen,globeViewInfo,cursor,mouse,pick,longitude,latitude,resolution,zoom,height,heading,tilt" />
 		<VLDocument link="Input\HowTo Pick a feature.vl" tags="pick,feature,cursor,mouse,hit,select,hover,click,featureLayer,geometry,tolerance,attributes,vectorTiles,properties,getAttribute,buildings" />
+		<VLDocument link="Input\HowTo Highlight the picked feature.vl" tags="highlight,hover,click,select,selection,pick,outline,featureLayer,mouse,s+h,togEdge,kepler" />
 	</Topic>
 	<Topic title="Objects">
 		<VLDocument link="Objects\HowTo Place objects on the globe.vl" tags="globePositionComponent,toGlobe,fromGlobe,place,point,model,entity,sphere,stand,metres,longitude,latitude,height,position,vector3,coordinate,camera-relative,scene" />

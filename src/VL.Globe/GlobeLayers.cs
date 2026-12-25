@@ -531,7 +531,7 @@ public sealed class GlobeGroupSpectralNode
 
 /// <summary>How a vector layer is drawn on the globe.</summary>
 [Name("Styles")]   // namespace VL.Globe + Styles = category Globe.Styles
-public static class GlobeStyleNodes
+public static partial class GlobeStyleNodes
 {
     /// <summary>Fill, line colour, width, dashes, ends and corners for FeatureLayer and Geometry.</summary>
     /// <param name="fillColor">The polygon fill. Unconnected gives a translucent red.</param>

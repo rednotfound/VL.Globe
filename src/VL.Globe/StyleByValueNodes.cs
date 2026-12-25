@@ -21,10 +21,22 @@ namespace VL.Globe;
 // every frame would rebuild it every frame. Inputs are compared by content - VectorStyle is a static node making a new,
 // equal record every frame, and a Colors spread may be rebuilt every frame with the same colours.
 
+/// <summary>How StyleByValue spreads values between Min and Max.</summary>
+public enum ValueScale
+{
+    /// <summary>In proportion to the value.</summary>
+    Linear,
+    /// <summary>In proportion to its square root: a point's area grows with the value.</summary>
+    Sqrt,
+    /// <summary>In proportion to its logarithm: each tenfold step the same; Min and Max above 0.</summary>
+    Log,
+}
+
 /// <summary>Colours features by a numeric attribute, as in a choropleth: Min Style at Min, Max Style at Max.</summary>
 /// <remarks>
 /// For FeatureLayer's Style. Colors, two or more, replace the fill with a ramp evenly spaced from Min to Max.
-/// A feature whose attribute is missing or not a number is not drawn, and FeatureLayer's Error Message counts it.
+/// Breaks, from Classify, colour by classes instead: one of Colors per class. A feature whose attribute is missing or
+/// not a number is not drawn, and FeatureLayer's Error Message counts it.
 /// </remarks>
 // Shaped as VL.Mapsui's StyleByValue (same pins, same order, Result), so a patch moves between the 2D map and the
 // globe. What interpolates: fill, line colour and line width, straight per channel as MapLibre's `interpolate` in
@@ -37,8 +49,9 @@ public sealed class GlobeStyleByValueNode
     static readonly Color4[] DefaultRamp = { Hex(0xffffb2), Hex(0xfecc5c), Hex(0xfd8d3c), Hex(0xf03b20), Hex(0xbd0026) };
 
     GlobeStyle? _style;
-    (string, double, double, GlobeStyle?, GlobeStyle?) _key;
+    (string, double, double, GlobeStyle?, GlobeStyle?, ValueScale) _key;
     Color4[] _colors = Array.Empty<Color4>();
+    double[] _breaks = Array.Empty<double>();
 
     /// <summary>How many times the style was built: it should reach 1 and stay there.</summary>
     internal int StylesBuilt { get; private set; }
@@ -49,14 +62,17 @@ public sealed class GlobeStyleByValueNode
     /// <param name="minStyle">The style at Min. With neither style connected, a yellow-to-red ramp.</param>
     /// <param name="maxStyle">The style at Max.</param>
     /// <param name="colors">Fill colours from Min to Max, evenly spaced. Fewer than two: the fill blends between the two styles.</param>
+    /// <param name="scale">How values between Min and Max are spread: Sqrt sizes points by area, Log suits values over many orders of magnitude.</param>
+    /// <param name="breaks">Class breaks from Classify: one colour per class, Min and Max not used. Unconnected: a smooth ramp.</param>
     /// <returns>A style for FeatureLayer.</returns>
     public GlobeStyle Update(string attribute = "", double min = 0, double max = 1, GlobeStyle? minStyle = null, GlobeStyle? maxStyle = null,
-        IEnumerable<Color4>? colors = null)
+        IEnumerable<Color4>? colors = null, ValueScale scale = ValueScale.Linear, IEnumerable<double>? breaks = null)
     {
         var ramp = colors?.ToArray() ?? Array.Empty<Color4>();
-        var key = (attribute ?? "", min, max, minStyle, maxStyle);
-        if (_style is not null && key.Equals(_key) && ramp.AsSpan().SequenceEqual(_colors)) return _style;
-        _key = key; _colors = ramp;
+        var steps = breaks?.ToArray() ?? Array.Empty<double>();
+        var key = (attribute ?? "", min, max, minStyle, maxStyle, scale);
+        if (_style is not null && key.Equals(_key) && ramp.AsSpan().SequenceEqual(_colors) && steps.AsSpan().SequenceEqual(_breaks)) return _style;
+        _key = key; _colors = ramp; _breaks = steps;
         StylesBuilt++;
 
         var lo = GlobeStyle.Resolve(minStyle ?? maxStyle);
@@ -69,19 +85,50 @@ public sealed class GlobeStyleByValueNode
         var ilo = lo.Icon ?? hi.Icon;
         var ihi = hi.Icon ?? ilo;
         bool unstyled = minStyle is null && maxStyle is null;
+        // classes: breaks in non-decreasing order, two or more (Classify's; MapLibre's `step`), one colour each - Colors when
+        // there is one per class, else evenly from Colors, else YlOrRd in ColorBrewer's own colours for that many classes
+        var classBreaks = steps.Length >= 2 && steps.All(double.IsFinite) && IsAscending(steps) ? steps : null;
+        int classCount = classBreaks is null ? 0 : classBreaks.Length - 1;
+        var classFills = classBreaks is null ? null
+            : ramp.Length == classCount ? ramp
+            : ramp.Length >= 2 ? Enumerable.Range(0, classCount).Select(i => StyleValues.Ramp(ramp, classCount == 1 ? 0 : (double)i / (classCount - 1))).ToArray()
+            : unstyled ? GlobeStyleNodes.Colors(PaletteScheme.YlOrRd, classCount)
+            : null;
         var fills = ramp.Length >= 2 ? ramp : unstyled ? DefaultRamp : null;
         string name = attribute ?? "";
+        // Log over a range reaching 0 or below cannot be drawn: said, and drawn straight
+        bool logOk = scale != ValueScale.Log || classBreaks is not null || min > 0 && max > 0;
+        Func<double, double> axis = scale switch
+        {
+            ValueScale.Sqrt => v => Math.Sign(v) * Math.Sqrt(Math.Abs(v)),
+            ValueScale.Log when logOk => Math.Log10,
+            _ => v => v,
+        };
+        string note = lo.ByGeometry is not null || hi.ByGeometry is not null ? "StyleByValue: a StyleByGeometry cannot be interpolated"
+            : !logOk ? "StyleByValue: Log needs Min and Max above 0" : "";
         return _style = GlobeVectorStyle.Default with
         {
             // the lines' dashes, ends and corners from the style wired (its colours are the ramp's ends)
             LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin, Marker = mlo, Icon = ilo,
-            Needs = $"no number in '{name}'",
+            Needs = scale == ValueScale.Log && logOk && classBreaks is null ? $"no number above 0 in '{name}'" : $"no number in '{name}'",
             // two StyleByGeometry cannot be blended (the answers of 2026-12-25): StyleByValue goes into one of its pins
-            Note = lo.ByGeometry is not null || hi.ByGeometry is not null ? "StyleByValue: a StyleByGeometry cannot be interpolated" : "",
+            Note = note,
             ByFeature = f =>
             {
                 if (StyleValues.Number(f, name) is not { } v) return null;
-                double t = max == min ? (v >= max ? 1 : 0) : Math.Clamp((v - min) / (max - min), 0, 1);
+                double t;
+                if (classBreaks is not null)
+                {
+                    int c = Classification.ClassOf(classBreaks, v);
+                    t = classCount == 1 ? 0 : (double)c / (classCount - 1);
+                    if (classFills is not null) return Classed(lo, hi, mlo, mhi, ilo, ihi, f, classFills[c], t, unstyled);
+                }
+                else
+                {
+                    if (scale == ValueScale.Log && logOk && v <= 0) return null;
+                    double a = axis(min), z = axis(max), x = axis(v);
+                    t = z == a ? (x >= z ? 1 : 0) : Math.Clamp((x - a) / (z - a), 0, 1);
+                }
                 if (ilo is not null && ihi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
                     return new FeatureLook(lo.FillColor, lo.LineColor, lo.LineWidth, Size: ilo.Size + (ihi.Size - ilo.Size) * (float)t);
                 if (mlo is not null && mhi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
@@ -97,6 +144,27 @@ public sealed class GlobeStyleByValueNode
                     lo.LineWidth + (hi.LineWidth - lo.LineWidth) * (float)t);
             },
         };
+    }
+
+    static bool IsAscending(double[] b)
+    {
+        // non-decreasing, as Classify gives them: a last class of one repeated value ends on its own start ([1, 2, 2])
+        for (int i = 1; i < b.Length; i++) if (b[i] < b[i - 1]) return false;
+        return true;
+    }
+
+    // a feature's look in its class: the class's colour as the fill (of a marker too), the rest between the two styles
+    // at the class's place, as the smooth ramp does
+    static FeatureLook Classed(GlobeVectorStyle lo, GlobeVectorStyle hi, GlobeMarkerStyle? mlo, GlobeMarkerStyle? mhi, GlobeIconStyle? ilo, GlobeIconStyle? ihi,
+        IFeature f, Color4 fill, double t, bool unstyled)
+    {
+        float ft = (float)t;
+        if (ilo is not null && ihi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
+            return new FeatureLook(lo.FillColor, lo.LineColor, lo.LineWidth, Size: ilo.Size + (ihi.Size - ilo.Size) * ft);
+        if (mlo is not null && mhi is not null && f.Geometry is NetTopologySuite.Geometries.IPuntal)
+            return new FeatureLook(fill, Color4.Lerp(mlo.OutlineColor, mhi.OutlineColor, ft),
+                mlo.OutlineWidth + (mhi.OutlineWidth - mlo.OutlineWidth) * ft, Size: mlo.Size + (mhi.Size - mlo.Size) * ft);
+        return new FeatureLook(fill, unstyled ? fill : Color4.Lerp(lo.LineColor, hi.LineColor, ft), lo.LineWidth + (hi.LineWidth - lo.LineWidth) * ft);
     }
 
     internal static Color4 Hex(int rgb) => new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);

@@ -1433,3 +1433,24 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   patch had one Graticule 3010° apart and the compile check passed. Seen in vvvv's editor (the IOBox showed `1` /
   `3010.00`, the fixed copy `2` / 30, 10). Strings, vectors and colours do use `<Item>`; no other help patch had a
   number spread in that form.
+
+## 2026-12-25 — Classify, Palette, the highlight help
+
+- **A test's "obvious" natural breaks were wrong, not Ckmeans.** {1,2,3,40,50,60,900,999} in three classes: the least
+  squared deviation is {1..60}, {900}, {999} (3658), not the three groups the eye sees (5102). The exhaustive-search test
+  had already proven the port optimal; the draw test's data were changed to three tight groups. Check an expectation
+  against the definition before suspecting the code.
+- **Empty classes are normal for Equal Interval**, and a last class can be one repeated value ([1, 2, 2] holds the 2s):
+  only Natural Breaks must have as many different values as classes, only Quantile's repeated inner breaks are merged.
+  StyleByValue accepts non-decreasing breaks for that reason.
+- **The GPU path draws a style's colour as given** (no sRGB step): viridis' #440154 came back as (68, 1, 84) exactly.
+- **A highlight that feeds back into the window is a loop.** Pick's View and Cursor from GlobeWindow's outputs, with
+  Pick's result going into the window's Input, is a cycle (VL.Mapsui needed a FrameDelay and dropped the idea). The view
+  from GlobeCamera and the cursor from vvvv's Mouse node (in the window's Scene) are upstream: no loop.
+- **`Compile-HelpPatches -Patch <one>` may find no `VL.Globe.vl.dll` to check** (seen for the highlight patch, not for
+  Classify); the full run checked the patched definitions and passed. Run the whole set before trusting that failure.
+- **Help.xml tags may not contain spaces** (Test-VLPatch fails them): two of this week's entries had one ("geometry type",
+  "natural earth") and went unnoticed because only the per-patch check was run. Run Test-VLPatch without -Path before a commit.
+- **`ShapeCoverageFacts.TheCheckRunsOncePerContent` is a timing test** (the same 100,000-vertex polygon checked again must
+  be faster than the first time): it failed once in a full parallel run and passed alone 3 of 3 and in the next full run.
+  Not caused by this change; make it count work instead of time if it fails again.
