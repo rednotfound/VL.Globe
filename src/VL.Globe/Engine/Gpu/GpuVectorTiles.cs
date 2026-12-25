@@ -382,7 +382,7 @@ internal sealed class GpuVectorTiles : IDisposable
 
             Lap(3);
             // the labels' glyphs and the icons: the rows placed since go up in the Draw
-            if (info.HasSymbols && doc.Glyphs != null)
+            if (info.HasSymbols && (doc.Glyphs != null || doc.LocalGlyphs))
                 info.Atlas = AtlasTexture.Refresh(device, info.Atlas, doc.GlyphStore.Atlas, GlyphAtlas.Width, PixelFormat.R8_UNorm, result);
             if (info.HasIcons)
                 info.Images = AtlasTexture.Refresh(device, info.Images, doc.SpriteStore.Atlas, ImageAtlas.Width, PixelFormat.R8G8B8A8_UNorm, result);

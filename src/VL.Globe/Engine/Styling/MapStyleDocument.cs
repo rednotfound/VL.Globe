@@ -188,6 +188,8 @@ internal sealed class MapStyleDocument
     public SpriteStore SpriteStore => System.Threading.LazyInitializer.EnsureInitialized(ref _spriteStore, () => new SpriteStore(this))!;
     /// <summary>Images given with the style, not from a sprite (GL JS's map.addImage): IconStyle's picture. Set before the first layout.</summary>
     public IReadOnlyDictionary<string, StyleImage>? AddedImages;
+    /// <summary>Labels drawn in the machine's own fonts when the style has no glyphs URL (LabelStyle's layers: nothing fetched).</summary>
+    public bool LocalGlyphs;
     SpriteStore? _spriteStore;
     /// <summary>The device pixel ratio the sprite is chosen for: "@2x" above 1, as GL JS's.</summary>
     public double PixelRatio = 1;

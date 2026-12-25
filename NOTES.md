@@ -1408,3 +1408,15 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
   the size (per feature for a size by value, through an array property `o`).
 - The Edit tool wrote a whole file with CRLF once (GlobeLayers.cs); `git ls-files --eol` says what the index holds -
   this repo's sources are LF in the index and in the tree, autocrlf off.
+
+## 2026-12-25 — LabelStyle: glyphs from the machine's fonts
+
+- **A new GPU test that draws nothing may be outside the view**: the shared test view is 200 x 150 px at z14, about
+  0.009 degrees of longitude across; an L-shaped polygon 0.02 degrees wide had its label off screen, and it looked like
+  the engine losing polygon labels across tiles. Probed square / big / tall shapes before blaming the engine.
+- **SkiaSharp 2.88's SKFont has no GetGlyphs(string)**: `GetGlyph(int codePoint)` and `GetGlyphWidths(glyphs, widths, bounds)`.
+- **Local glyphs follow the glyph servers' measure**: top = the glyph's height above the baseline - 26 (MapLibre's
+  fixture, Open Sans Semibold: 'A' 18 px high, top -8; 'x' -13). With that, local and fetched glyphs shape alike.
+- Labels at 12 px in Segoe UI Regular with a white halo look thin (strokes about 1 px); kept regular as GL JS's local
+  glyphs for a stack naming no weight (the user: as MapLibre).
+- Windows PowerShell 5 has no `Import-PowerShellDataFile`: run `Compile-HelpPatches.ps1` in pwsh 7.

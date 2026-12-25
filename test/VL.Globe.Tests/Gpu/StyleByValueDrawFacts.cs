@@ -33,7 +33,7 @@ public class StyleByValueDrawFacts
         var tiles = new TileSelector { MaxZoom = 19 }.Select(eye.ToVector3(), new BoundingFrustum(ref vp), FovY, H, 1f);
 
         var services = layers.Select(layer => new VectorTileService("shapes", System.Text.Encoding.UTF8.GetBytes(
-            Engine.Styling.GeometryStyle.Json(layer.Geometries, layer.Style, layer.Looks))) { Images = GlobeNode.IconImages(layer.Style) }).ToArray();
+            Engine.Styling.GeometryStyle.Json(layer.Geometries, layer.Style, layer.Looks))) { Images = GlobeNode.IconImages(layer.Style), LocalGlyphs = true }).ToArray();
         try
         {
         foreach (var service in services) service.Start();

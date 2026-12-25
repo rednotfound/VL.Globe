@@ -13,6 +13,8 @@ internal sealed class GlyphStore : IGlyphSource
     readonly MapStyleDocument _style;
     readonly ConcurrentDictionary<(string stack, int start), Dictionary<int, Glyph>> _ranges = new();
     public readonly GlyphAtlas Atlas = new();
+    // the machine's own glyphs (MapStyleDocument.LocalGlyphs: LabelStyle's layers), by code point, drawn once each
+    readonly ConcurrentDictionary<int, Glyph?> _local = new();
 
     public GlyphStore(MapStyleDocument style) => _style = style;
 
@@ -22,7 +24,12 @@ internal sealed class GlyphStore : IGlyphSource
     /// </summary>
     public bool Ensure(string stack, string text, bool fetch, ICollection<string>? missing)
     {
-        if (_style.Glyphs is not { } template) throw new StyleUnsupportedException("labels without a glyphs URL");
+        if (_style.Glyphs is not { } template)
+        {
+            if (!_style.LocalGlyphs) throw new StyleUnsupportedException("labels without a glyphs URL");
+            foreach (var rune in text.EnumerateRunes()) _local.GetOrAdd(rune.Value, LocalGlyphs.Draw);
+            return true;
+        }
         bool complete = true;
         foreach (var rune in text.EnumerateRunes())
         {
@@ -53,6 +60,14 @@ internal sealed class GlyphStore : IGlyphSource
     public bool TryGetGlyph(string fontStack, int codePoint, out GlyphPosition glyph)
     {
         glyph = default;
+        if (_style.Glyphs is null && _style.LocalGlyphs)
+        {
+            if (!_local.TryGetValue(codePoint, out var local) || local is null) return false;
+            var at = Atlas.Place(fontStack, local);
+            glyph = new GlyphPosition(new GlyphMetrics(local.Width, local.Height, local.Left, local.Top, local.Advance),
+                at is { } a ? new GlyphRect(a.X, a.Y, a.W, a.H) : null);
+            return true;
+        }
         if (!_ranges.TryGetValue((fontStack, codePoint / 256 * 256), out var glyphs) || !glyphs.TryGetValue(codePoint, out var g)) return false;
         var rect = Atlas.Place(fontStack, g);
         glyph = new GlyphPosition(new GlyphMetrics(g.Width, g.Height, g.Left, g.Top, g.Advance),

@@ -46,6 +46,7 @@ internal static class GeometryStyle
                     sb.Append(",\"s\":").Append(Math.Max(0, k.Size).ToString("R", C))
                       .Append(",\"o\":[").Append(ox.ToString("R", C)).Append(',').Append(oy.ToString("R", C)).Append(']');
                 }
+                if (k.Text is { Length: > 0 } text) { sb.Append(",\"t\":"); JsonString(sb, text); }
                 if (k.Height is { } h) { sb.Append(",\"h\":").Append(Math.Max(0, h).ToString("R", C)); extruded = true; }
             }
             sb.Append("},\"geometry\":");
@@ -53,7 +54,12 @@ internal static class GeometryStyle
             sb.Append('}');
         }
         sb.Append("]}}},\"layers\":[");
-        if (looks is not null) { Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style)); sb.Append(PointLayer("shapes", "", style, true)).Append("]}"); return sb.ToString(); }
+        if (looks is not null)
+        {
+            Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style));
+            sb.Append(PointLayer("shapes", "", style, true)).Append(LabelLayers("shapes", style)).Append("]}");
+            return sb.ToString();
+        }
         string fill = Rgba(style.FillColor), line = Rgba(style.LineColor);
         string width = style.LineWidth.ToString(C);
         sb.Append($"{{\"id\":\"fill\",\"type\":\"fill\",\"source\":\"shapes\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{{\"fill-color\":\"{fill}\",\"fill-antialias\":false}}}},");
@@ -98,7 +104,7 @@ internal static class GeometryStyle
     internal static string PointLayer(string source, string sourceLayer, GlobeVectorStyle style, bool perFeature)
     {
         string layer = sourceLayer.Length == 0 ? "" : $",\"source-layer\":\"{sourceLayer}\"";
-        if (style.Icon is { } icon) return IconLayer(source, layer, icon, style.Fade, perFeature);
+        if (style.Icon is { } icon) return IconLayer(source, layer, icon, style.Fade, perFeature, style.Label);
         var m = style.Marker;
         string paint = m is null
             ? perFeature ? "\"circle-color\":[\"get\",\"l\"],\"circle-radius\":[\"get\",\"r\"]"
@@ -121,7 +127,7 @@ internal static class GeometryStyle
     // is up in this library). Allow Overlap is both icon-allow-overlap and icon-ignore-placement: shown always and hiding
     // nothing (as asked). No picture: a layer that matches no feature (the layer's Error Message says why).
     // perFeature: the size and offset read from each feature's s and o.
-    static string IconLayer(string source, string sourceLayer, GlobeIconStyle icon, float fade, bool perFeature)
+    static string IconLayer(string source, string sourceLayer, GlobeIconStyle icon, float fade, bool perFeature, GlobeLabelStyle? label = null)
     {
         if (icon.Image is null)
             return $"{{\"id\":\"point\",\"type\":\"circle\",\"source\":\"{source}\"{sourceLayer},\"filter\":[\"==\",[\"geometry-type\"],\"none\"]}}";
@@ -132,9 +138,53 @@ internal static class GeometryStyle
         return $"{{\"id\":\"point\",\"type\":\"symbol\",\"source\":\"{source}\"{sourceLayer},\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],"
             + $"\"layout\":{{\"icon-image\":\"{IconName}\",\"icon-size\":{size},\"icon-rotate\":{(icon.Rotation * 360.0).ToString("R", C)},"
             + $"\"icon-anchor\":\"{Anchor(icon.Anchor)}\",\"icon-offset\":{offset},\"icon-allow-overlap\":{overlap},\"icon-ignore-placement\":{overlap},"
-            + "\"icon-rotation-alignment\":\"viewport\",\"icon-pitch-alignment\":\"viewport\"},"
-            + $"\"paint\":{{\"icon-opacity\":{Math.Clamp(fade, 0, 1).ToString("R", C)}}}}}";
+            + "\"icon-rotation-alignment\":\"viewport\",\"icon-pitch-alignment\":\"viewport\""
+            + (label is null ? "" : "," + TextLayout(label, true))
+            + $"}},\"paint\":{{\"icon-opacity\":{Math.Clamp(fade, 0, 1).ToString("R", C)}"
+            + (label is null ? "" : "," + TextPaint(label, fade)) + "}}";
     }
+
+    // LabelStyle (docs/DESIGN-DATAVIZ.md 3c, the answers of 2026-12-25): MapLibre's symbol layers reading each feature's t -
+    // points at the point (with an IconStyle under, in the icon's own layer: shown or hidden together, IconLayer), lines along
+    // the line (symbol-placement line), polygons at the pole of inaccessibility (GL JS's point placement of a polygon). In
+    // the machine's own fonts (MapStyleDocument.LocalGlyphs): the font stack is a name only.
+    internal static string LabelLayers(string source, GlobeVectorStyle style)
+    {
+        if (style.Label is not { Attribute.Length: > 0 } label) return "";
+        var sb = new StringBuilder();
+        void Add(string id, string type, string placement, bool offset)
+            => sb.Append($",{{\"id\":\"{id}\",\"type\":\"symbol\",\"source\":\"{source}\",\"filter\":[\"==\",[\"geometry-type\"],\"{type}\"],"
+                + $"\"layout\":{{\"symbol-placement\":\"{placement}\",{TextLayout(label, offset)}}},\"paint\":{{{TextPaint(label, style.Fade)}}}}}");
+        if (style.Icon is null) Add("label-point", "Point", "point", true);
+        Add("label-line", "LineString", "line", false);
+        Add("label-polygon", "Polygon", "point", true);
+        return sb.ToString();
+    }
+
+    // text-offset is in ems (the style spec: "Offset distance of text from its anchor ... in ems"), so Offset's pixels are
+    // divided by the size, its y turned; along a line no anchor or offset (GL JS: text-offset across a line is not drawn here)
+    static string TextLayout(GlobeLabelStyle label, bool offset)
+    {
+        string overlap = label.AllowOverlap ? "true" : "false";
+        string place = "";
+        if (offset)
+        {
+            double ox = label.Size > 0 ? label.Offset.X / label.Size : 0, oy = label.Size > 0 ? -label.Offset.Y / label.Size : 0;
+            place = $",\"text-anchor\":\"{Anchor(label.Anchor)}\",\"text-offset\":[{ox.ToString("R", C)},{oy.ToString("R", C)}]";
+        }
+        return $"\"text-field\":[\"to-string\",[\"get\",\"t\"]],\"text-font\":[\"{LocalFont}\"],\"text-size\":{label.Size.ToString("R", C)}{place},"
+            + $"\"text-allow-overlap\":{overlap},\"text-ignore-placement\":{overlap}";
+    }
+
+    static string TextPaint(GlobeLabelStyle label, float fade)
+        => $"\"text-color\":\"{Rgba(label.Color)}\",\"text-halo-color\":\"{Rgba(label.HaloColor)}\","
+            + $"\"text-halo-width\":{label.HaloWidth.ToString("R", C)},\"text-opacity\":{Math.Clamp(fade, 0, 1).ToString("R", C)}";
+
+    /// <summary>The font stack LabelStyle's layers name: a name only, the glyphs are the machine's own.</summary>
+    internal const string LocalFont = "vl-globe local";
+
+    // a JSON string: quotes, backslashes and control characters escaped
+    static void JsonString(StringBuilder sb, string text) => sb.Append(System.Text.Json.JsonSerializer.Serialize(text));
 
     // Offset's pixels in the icon's units at this size, y down; none at size 0 (nothing is drawn)
     static (double X, double Y) IconOffset(GlobeIconStyle icon, float size)

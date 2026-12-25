@@ -83,6 +83,9 @@ internal sealed class VectorTileService : IDisposable
     /// <summary>Images the style's layers may name besides its sprite's (IconStyle's picture).</summary>
     internal IReadOnlyDictionary<string, Symbols.StyleImage>? Images { get; init; }
 
+    /// <summary>Labels in the machine's own fonts when the style names no glyphs (the shapes' styles: LabelStyle).</summary>
+    internal bool LocalGlyphs { get; init; }
+
     /// <summary>The style's JSON as fetched, before the override and the edits; null until it has come.</summary>
     internal byte[]? RawStyle => _raw;
     volatile byte[]? _raw;
@@ -159,6 +162,7 @@ internal sealed class VectorTileService : IDisposable
             doc.Peek = Peek;
             Attribution = string.Join(" ", doc.Sources.Values.Select(v => PlainText(v.Attribution)).Where(a => a.Length > 0).Distinct());
             doc.AddedImages = Images;
+            doc.LocalGlyphs = LocalGlyphs;
             _document = doc;
             Interlocked.Increment(ref _version);
         }

@@ -37,8 +37,21 @@ public abstract record GlobeStyle
         GlobeVectorStyle v => v,
         GlobeMarkerStyle m => GlobeVectorStyle.Default with { Marker = m },
         GlobeIconStyle i => GlobeVectorStyle.Default with { Icon = i },
+        GlobeLabelStyle l => Resolve(l.Style) with { Label = l },
         _ => GlobeVectorStyle.Default,
     };
+}
+
+/// <summary>Text from an attribute drawn over the shapes of another style: at points, along lines, inside polygons.</summary>
+// docs/DESIGN-DATAVIZ.md 3c and the answers of 2026-12-25: MapLibre's symbol layers with text-field, in the machine's own fonts
+// (nothing fetched, CJK through the system's fallback); points at the point, lines along the line, polygons at their pole of
+// inaccessibility (GL JS's placement for each); Anchor as IconStyle's; with an IconStyle under, icon and text in one symbol
+// layer, shown or hidden together. A halo by default (MapLibre has none) so labels read on any map.
+public sealed record GlobeLabelStyle(GlobeStyle? Style, string Attribute, float Size, Color4 Color, Color4 HaloColor, float HaloWidth,
+    VL.Lib.Mathematics.RectangleAnchor Anchor, Vector2 Offset, bool AllowOverlap) : GlobeStyle
+{
+    // hand-written: a property of the base type (the style under), as the family's rule for records asks
+    public override string ToString() => $"LabelStyle '{Attribute}' {Size}";
 }
 
 /// <summary>How points are drawn: a picture at its own pixel size times Size, facing the screen.</summary>
@@ -80,6 +93,8 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     internal GlobeMarkerStyle? Marker { get; init; }
     /// <summary>The points drawn as this picture; null: as Marker or small circles.</summary>
     internal GlobeIconStyle? Icon { get; init; }
+    /// <summary>Text drawn over the shapes, from each feature's attribute; null: none.</summary>
+    internal GlobeLabelStyle? Label { get; init; }
 
     // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
     // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
@@ -95,10 +110,14 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     /// <summary>The layer's Opacity, applied to the looks ByFeature gives (FillColor and LineColor carry it already).</summary>
     internal float Fade { get; init; } = 1;
 
-    internal bool IsDataDriven => ByFeature is not null || Height is not null;
+    internal bool IsDataDriven => ByFeature is not null || Height is not null || Label is not null;
 
     /// <summary>What keeps the style from drawing, for Error Message; empty when nothing.</summary>
-    internal string Problem => Icon is { Image: null } ? "IconStyle: no image" : "";
+    internal string Problem => string.Join("; ", new[]
+    {
+        Icon is { Image: null } ? "IconStyle: no image" : "",
+        Label is { Attribute.Length: 0 } ? "LabelStyle: no attribute" : "",
+    }.Where(m => m.Length > 0));
 
     /// <summary>The look of <paramref name="feature"/>, or null when it is not drawn.</summary>
     internal FeatureLook? LookOf(IFeature feature)
@@ -115,6 +134,8 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
             if (height(feature) is not { } metres) return null;
             look = look with { Height = metres };
         }
+        // a feature without the attribute is drawn without a label
+        if (Label is { } label) look = look with { Text = StyleValues.Text(feature, label.Attribute) };
         return look;
     }
 
@@ -136,7 +157,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     // stay compared by reference (the style nodes hand out the same instance while their inputs hold).
     public bool Equals(GlobeVectorStyle? other) => other is not null && FillColor == other.FillColor && LineColor == other.LineColor
         && LineWidth == other.LineWidth && LineCap == other.LineCap && LineJoin == other.LineJoin
-        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && Equals(Icon, other.Icon) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
+        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && Equals(Icon, other.Icon) && Equals(Label, other.Label) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
         && Needs == other.Needs && Fade == other.Fade;
 
     public override int GetHashCode()
@@ -144,13 +165,13 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
         var h = new HashCode();
         h.Add(FillColor); h.Add(LineColor); h.Add(LineWidth); h.Add(LineCap); h.Add(LineJoin);
         foreach (var d in LineDash) h.Add(d);
-        h.Add(Marker); h.Add(Icon); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
+        h.Add(Marker); h.Add(Icon); h.Add(Label); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
         return h.ToHashCode();
     }
 }
 
 /// <summary>One feature's look: its fill and line colour, line width in pixels, for an extruded polygon its height in metres, for a marker its size in pixels.</summary>
-internal readonly record struct FeatureLook(Color4 Fill, Color4 Line, float Width, double? Height = null, float Size = 0);
+internal readonly record struct FeatureLook(Color4 Fill, Color4 Line, float Width, double? Height = null, float Size = 0, string? Text = null);
 
 /// <summary>Something drawn on the globe's surface: tiles, features or vector tiles, or a group of them. For Globe's or GlobeWindow's Input.</summary>
 public sealed class GlobeLayer
@@ -464,6 +485,26 @@ public static class GlobeStyleNodes
         VL.Lib.Mathematics.RectangleAnchor anchor = VL.Lib.Mathematics.RectangleAnchor.Center, Vector2 offset = default, bool allowOverlap = false)
         => new GlobeIconStyle(image, float.IsFinite(size) ? Math.Max(0, size) : 0, float.IsFinite(rotation) ? rotation : 0,
             Enum.IsDefined(anchor) ? anchor : VL.Lib.Mathematics.RectangleAnchor.Center,
+            float.IsFinite(offset.X) && float.IsFinite(offset.Y) ? offset : Vector2.Zero, allowOverlap);
+
+    // docs/DESIGN-DATAVIZ.md 3c: MapLibre's text-field, text-size, text-color, text-halo-color, text-halo-width, text-anchor,
+    // text-offset, text-allow-overlap; VL.Mapsui's LabelStyle. A halo by default, white at 0.9: labels read on any map.
+    /// <summary>Text from an attribute over the shapes of Style: at points, along lines, inside polygons.</summary>
+    /// <remarks>For FeatureLayer. Drawn in the system's own fonts, Chinese and Japanese too; nothing is fetched. A label that would cover another label or icon is hidden unless Allow Overlap is on; with an IconStyle under, the icon and its label show together.</remarks>
+    /// <param name="style">How the shapes under the labels are drawn. Unconnected gives VectorStyle's defaults.</param>
+    /// <param name="attribute">The attribute whose value is the text. A feature without it has no label.</param>
+    /// <param name="size">The text's height in pixels.</param>
+    /// <param name="color">The text's colour. Unconnected gives black.</param>
+    /// <param name="haloColor">The outline round the letters. Unconnected gives white.</param>
+    /// <param name="haloWidth">The outline's width in pixels; 0 draws none.</param>
+    /// <param name="anchor">The point of the text that sits on the feature's point: TopCenter puts the text below it.</param>
+    /// <param name="offset">Moves the text by pixels on the screen, y up. Not along lines.</param>
+    /// <param name="allowOverlap">Shows every label, even where it covers another label or icon.</param>
+    [return: Pin(Name = "Output")]
+    public static GlobeStyle LabelStyle(GlobeStyle? style = null, string attribute = "", float size = 14f, Color4? color = null, Color4? haloColor = null,
+        float haloWidth = 2f, VL.Lib.Mathematics.RectangleAnchor anchor = VL.Lib.Mathematics.RectangleAnchor.Center, Vector2 offset = default, bool allowOverlap = false)
+        => new GlobeLabelStyle(style, attribute ?? "", float.IsFinite(size) ? Math.Max(0, size) : 0, color ?? new Color4(0, 0, 0, 1), haloColor ?? new Color4(1, 1, 1, 0.9f),
+            float.IsFinite(haloWidth) ? Math.Max(0, haloWidth) : 0, Enum.IsDefined(anchor) ? anchor : VL.Lib.Mathematics.RectangleAnchor.Center,
             float.IsFinite(offset.X) && float.IsFinite(offset.Y) ? offset : Vector2.Zero, allowOverlap);
 
     // A dash needs one positive length and no negative one, else the line is solid (VL.Mapsui's MakePen: an all-zero
