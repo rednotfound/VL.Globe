@@ -115,7 +115,7 @@ VL.Globe takes, so FromGeoJSON links into FeatureLayer as it is.
 |---|---|
 | style nodes (symbol, image symbol, label, by geometry, line dash/cap/join) | **not a copy of VL.Mapsui's**: designed for our needs after MapLibre's (or another library's) definitions, each difference from VL.Mapsui listed and argued |
 | SRID | as VL.Mapsui: 0 and 4326 are lon/lat, 3857 converted inside, any other refused on the node and in Error Message ("connect Reproject to 4326" in the tooltip); no silent reprojection |
-| what cannot be drawn | reported, never fixed silently. **Revised the same day (Q9):** invalid geometries are drawn as they are and counted ("N of M invalid: drawn as they are, may look wrong"), as MapLibre and QGIS draw them - Natural Earth's own USA and Sudan are self-crossing and were dropped; a NaN coordinate is not drawn; a test per geometry kind (Multi*, nested collections, holes, Z, empty); the empty-point crash fixed |
+| what cannot be drawn | reported, never fixed silently. **Revised the same day (Q9):** invalid geometries are drawn as they are and counted ("N of M invalid: drawn as they are, may look wrong"; in the log since 2026-12-25, section 5a), as MapLibre and QGIS draw them - Natural Earth's own USA and Sudan are self-crossing and were dropped; a NaN coordinate is not drawn; a test per geometry kind (Multi*, nested collections, holes, Z, empty); the empty-point crash fixed |
 | Z | dropped, every shape on the ground, said in the tooltip; heights through Extrusion; Z placement left to the 3D layer kinds |
 | labels and icons | through the engine's existing symbol placement (screen-facing, collision, hidden behind terrain), as the basemap's |
 | GeoJSON | a help patch FromGeoJSON -> FeatureLayer; VL.Globe depends on VL.NetTopologySuite.GeoJSON 0.0.4-alpha |
@@ -190,4 +190,14 @@ split, edge cases, identity, Breaks and Scale, Palette's colours against colorbr
 `StyleByValueDrawFacts.EachClassIsDrawnInItsOwnColour` reads three classes' colours back from the GPU; two mutations
 caught (a Ckmeans back-pointer, the class of a value on a break). Seen in vvvv: `HowTo Classify values` (countries by
 population, 36/35/35/35/36 in five quantile classes) and `HowTo Highlight the picked feature` (a scratch copy with the
-cursor fixed and the click held drew Libya outlined and filled), 0 errors in both logs. Not yet: a hover moved by hand.
+cursor fixed and the click held drew Libya outlined and filled), 0 errors in both logs.
+
+**The user's hover by hand, 2026-12-25: it "hovered twice", a flash** - two causes, both fixed the same day and seen
+again by the user ("似乎ok"): Pick hit polygons within its tolerance, so near a border both countries came back and the
+highlight changed A, A+B, B (now a polygon only by containment, as MapLibre's fill layer and VectorPicker's "fill");
+and every change of a FeatureLayer's content made a new GPU service whose tiles took frames to build, blank meanwhile
+(now the old one is drawn until the new one's tiles are all built, GpuLayer.Previous, as VectorTiles keeps its old style).
+Tests `PickFacts.BesideABorderOnlyThePolygonUnderThePointIsHit`, `ShapeChangeFacts`, each failing with its fix undone.
+No node needed. **Also decided:** what a shape layer draws but may look wrong (invalid, past 85.05 degrees) goes to
+vvvv's log once per content, no longer the node's warning (Success stays true) - it read as an error on every patch of
+Natural Earth's countries; what is not drawn at all stays on the node (revises Q9's "counted" in the table above).

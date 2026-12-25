@@ -153,7 +153,7 @@ public sealed partial class GlobeNode : IDisposable
         foreach (var l in layers)
         {
             if (l is not { Enabled: true } || l.Vector is null && l.Raster is null && !l.IsShading) continue;
-            var gpu = new GpuLayer(l.Vector, l.Raster, l.Opacity, l.Hillshade, l.Shade);
+            var gpu = new GpuLayer(l.Vector, l.Raster, l.Opacity, l.Hillshade, l.Shade, Previous: l.PreviousVector);
             int below = l.Slot == LayerSlot.Middle && l.Vector is null ? result.FindLastIndex(g => g.Vector is not null) : -1;
             if (below >= 0)
                 result[below] = result[below] with { Middle = (result[below].Middle ?? Array.Empty<GpuLayer>()).Append(gpu).ToList() };
@@ -232,6 +232,8 @@ public sealed partial class GlobeNode : IDisposable
     // VectorTiles layer came before them; the user, 2026-11-24: "有vectorTiles和没有都应该统一的画法 ...
     // 肯定是要作为独立的layer存在". Each made again only when the layer's content changes; services of layers
     // gone are disposed. Raster layers are GPU layers too since ROADMAP 6c: all in the Input's order.
+    // A change of content keeps the old service drawn until the new one's tiles are all built (GpuLayer.Previous): a
+    // highlight wired to Pick blanked for some frames each time the cursor moved to another feature (2026-12-25)
     readonly Dictionary<GlobeLayer, (long signature, GlobeLayer gpu)> _gpuShapes = new(ReferenceEqualityComparer.Instance);
 
     List<GlobeLayer> ShapesOnTheGpu(List<GlobeLayer> layers)
@@ -245,19 +247,29 @@ public sealed partial class GlobeNode : IDisposable
                 long signature = l.Signature();
                 if (!_gpuShapes.TryGetValue(l, out var entry) || entry.signature != signature)
                 {
-                    entry.gpu?.Vector?.Dispose();
+                    var old = entry.gpu;
+                    // the one drawn stays: the last whole content (changes in quick succession drop those never shown)
+                    Engine.VectorTiles.VectorTileService? previous = null;
+                    if (old?.Vector is { } was && _gpu.IsWhole(was)) { old.PreviousVector?.Dispose(); previous = was; }
+                    else { old?.Vector?.Dispose(); previous = old?.PreviousVector; }
                     var service = new Engine.VectorTiles.VectorTileService("shapes:" + l.Name,
                         System.Text.Encoding.UTF8.GetBytes(Engine.Styling.GeometryStyle.Json(l.Geometries, l.Style, l.Looks)))
                     { Images = IconImages(l.Style), LocalGlyphs = true };
                     service.Start();
-                    entry = (signature, new GlobeLayer { Name = l.Name, Vector = service });
+                    entry = (signature, new GlobeLayer { Name = l.Name, Vector = service, PreviousVector = previous });
                     _gpuShapes[l] = entry;
+                }
+                else if (entry.gpu.PreviousVector is { } shown && entry.gpu.Vector is { } now && _gpu.IsWhole(now))
+                {
+                    shown.Dispose();
+                    entry.gpu.PreviousVector = null;
                 }
                 layers[i] = entry.gpu;
             }
         foreach (var gone in _gpuShapes.Keys.Where(k => !seen.Contains(k)).ToList())
         {
             _gpuShapes[gone].gpu.Vector?.Dispose();
+            _gpuShapes[gone].gpu.PreviousVector?.Dispose();
             _gpuShapes.Remove(gone);
         }
         return layers;
@@ -467,6 +479,8 @@ public sealed partial class GlobeNode : IDisposable
         _warning.Dispose();
         _skia.Dispose();
         _gpu.Dispose();
+        foreach (var (_, gpu) in _gpuShapes.Values) { gpu.Vector?.Dispose(); gpu.PreviousVector?.Dispose(); }
+        _gpuShapes.Clear();
         Reset();
         _plainTexture?.Dispose();
         foreach (var r in _retiredTextures) r.texture.Dispose();

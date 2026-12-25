@@ -1454,3 +1454,17 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
 - **`ShapeCoverageFacts.TheCheckRunsOncePerContent` is a timing test** (the same 100,000-vertex polygon checked again must
   be faster than the first time): it failed once in a full parallel run and passed alone 3 of 3 and in the next full run.
   Not caused by this change; make it count work instead of time if it fails again.
+
+## 2026-12-25 — the highlight flashed: two causes, neither seen offscreen
+
+- **Only the user's hand found it.** The scratch copy with a fixed cursor drew the highlight right; moving the mouse
+  over borders showed a "double hover". The Pick log of that session had no names to tell, but the hover layer's own
+  warning "1 of 2 invalid" said it had held two features at once.
+- **Pick hit polygons within its pixel tolerance**: near a border both countries, so A -> A+B -> B. MapLibre's fill
+  layer (fill_style_layer.ts) has no buffer - queryRadius is fill-translate alone - and our VectorPicker already did
+  containment; only Picking.PickIn differed. Read the reference before giving a tolerance to everything.
+- **A FeatureLayer's new content was blank until its tiles were built**: GlobeNode disposed the old GPU service at once.
+  VectorTiles had solved the same for styles (`_previous`) a week earlier; shapes now keep theirs (GpuLayer.Previous,
+  GpuVectorTiles.IsWhole). A content that changes with the cursor is the case that shows it.
+- **"Drawn but may look wrong" is not a warning on the node** (the user chose it): it read as an error in every help
+  patch with Natural Earth's countries. It goes to the log once per content (LayerNote).

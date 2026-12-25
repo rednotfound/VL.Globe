@@ -45,6 +45,19 @@ public class PickFacts
         Assert.Same(below, Picking.Pick(group, 139.80, 35.70, 0)!.Value.layer);
     }
 
+    // a polygon is hit only with the point inside it, as MapLibre's fill layer: two countries either side of a border were
+    // both hit within the tolerance, and a highlight wired to Pick changed twice crossing it (2026-12-25)
+    [Fact]
+    public void BesideABorderOnlyThePolygonUnderThePointIsHit()
+    {
+        var east = Square(139.77, 35.68, 0.01);
+        var west = Square(139.75, 35.68, 0.01);   // last: drawn on top, picked first if it were hit
+        var layer = new GlobeGeometryLayerNode().Update(out _, out _, new Geometry[] { east, west });
+        double fiveMetresEast = 139.76 + 5 / (111319.49 * Math.Cos(35.68 * Math.PI / 180));
+        var hit = Picking.Pick(layer, fiveMetresEast, 35.68, 50)!.Value;
+        Assert.Same(east, layer.Geometries[hit.index]);
+    }
+
     [Fact]
     public void AGraticuleEveryTenDegrees()
     {

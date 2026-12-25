@@ -99,7 +99,11 @@ internal static class Picking
             double dLon = toleranceMetres / Math.Max(1, kx), dLat = toleranceMetres / ky;
             if (longitude < env.MinX - dLon || longitude > env.MaxX + dLon || latitude < env.MinY - dLat || latitude > env.MaxY + dLat) continue;
             var local = toLocal.Transform(g);
-            if ((local is IPolygonal && local.Contains(here)) || local.IsWithinDistance(here, toleranceMetres)) yield return i;
+            // a polygon only when the point is inside it, as MapLibre's fill layer (fill_style_layer.ts: queryRadius is
+            // fill-translate alone, polygonIntersectsMultiPolygon with no buffer) and as VectorPicker's "fill"; the
+            // tolerance is for lines and points. With it, two countries near their border were both hit, and a
+            // highlight wired to Pick changed twice crossing it (2026-12-25)
+            if (local is IPolygonal ? local.Contains(here) : local.IsWithinDistance(here, toleranceMetres)) yield return i;
         }
     }
 

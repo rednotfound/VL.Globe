@@ -18,8 +18,11 @@ namespace VL.Globe.Engine.Gpu;
 // the shown globe tiles need, their buckets built on worker threads and uploaded a few a frame, and
 // each frame's draw list for VectorRenderer - layer by layer in style order, tile by tile.
 /// <summary>A layer the GPU draws, in the Input's order: a style's vector tiles, or a raster tile layer at its opacity.</summary>
+// Previous: what a FeatureLayer or Geometry drew before its content changed, drawn instead of Vector until every tile
+// Vector needs is built - a highlight wired to Pick changed with the cursor and blanked for some frames each time
+// (2026-12-25), as VectorTiles keeps its old style until the new one has loaded
 internal readonly record struct GpuLayer(VectorTileService? Vector, GlobeTileSource? Raster = null, float Opacity = 1, HillshadePaint? Hillshade = null, GlobeTerrain? Shade = null,
-    IReadOnlyList<GpuLayer>? Middle = null);
+    IReadOnlyList<GpuLayer>? Middle = null, VectorTileService? Previous = null);
 
 internal sealed class GpuVectorTiles : IDisposable
 {
@@ -190,6 +193,10 @@ internal sealed class GpuVectorTiles : IDisposable
     public int TilesBuilt => _tilesBuilt;
     /// <summary>Tiles being built now; with <see cref="Frame"/>, for drawing a view offscreen in a test.</summary>
     internal int Building => _running;
+
+    // the services every needed tile of which was built in the last Update: a layer's Previous may go then
+    readonly HashSet<VectorTileService> _whole = new();
+    internal bool IsWhole(VectorTileService service) => _whole.Contains(service);
     internal VectorRenderer.Frame? Frame => _renderer.Current;
     /// <summary>The light of Globe's Environment pin, for the buildings.</summary>
     internal GlobeLight? EnvironmentLight { set => _renderer.EnvironmentLight = value; }
@@ -263,6 +270,7 @@ internal sealed class GpuVectorTiles : IDisposable
         // the raster layers' squares nearest first: their requests go in this order
         List<TileKey>? nearest = null;
         var servicesDone = new HashSet<VectorTileService>();
+        _whole.Clear();
         foreach (var gpuLayer in input)
         {
             if (gpuLayer.Hillshade is { } hillshade)
@@ -277,9 +285,24 @@ internal sealed class GpuVectorTiles : IDisposable
                 AddRaster(rasterSource, gpuLayer.Opacity, nearest);
                 continue;
             }
-            if (gpuLayer.Vector is not { } service || !servicesDone.Add(service)) continue;
+            if (gpuLayer.Vector is not { } current || !servicesDone.Add(current)) continue;
+            int itemsBefore = result.Items.Count, labelsBefore = result.Labels.Count;
+            bool whole = AddVector(current);
+            if (whole) _whole.Add(current);
+            else if (gpuLayer.Previous is { } previous && previous.Document is not null && servicesDone.Add(previous))
+            {
+                // the new content's tiles were asked for above; until they are all here the old content is drawn
+                result.Items.RemoveRange(itemsBefore, result.Items.Count - itemsBefore);
+                result.Labels.RemoveRange(0, result.Labels.Count - labelsBefore);   // a layer's labels go in at the front
+                AddVector(previous);
+            }
+
+          // one style's layers into the draw list; true when every tile they need was built (none stood in for)
+          bool AddVector(VectorTileService service)
+          {
             var info = Analyse(service);
-            if (info is null) continue;
+            if (info is null) return false;
+            bool allBuilt = true;
             var doc = info.Document;
             CollectSkips(doc);
             var draws = new Dictionary<string, List<(Built built, Vector4 clip)>>();
@@ -358,6 +381,8 @@ internal sealed class GpuVectorTiles : IDisposable
                 Lap(1);
                 draws[sourceId] = layers.Count > 0 ? Resolve(service, sourceId, needed) : new List<(Built, Vector4)>();
                 if (symbolLayers != null) symbolDraws[sourceId] = ResolveSymbols(service, sourceId, needed, scales);
+                allBuilt &= needed.Keys.All(vk => (layers.Count == 0 || _entries[(service, sourceId, vk, 0)].Built != null)
+                    && (symbolLayers == null || _entries[(service, sourceId, vk, scales[vk])].Built != null));
                 Lap(2);
                 // the background is drawn on every needed tile from the first frame, built or not:
                 // the style's ground colour, not the globe's dark one, while the data comes
@@ -460,6 +485,8 @@ internal sealed class GpuVectorTiles : IDisposable
                 if (layer.Type != "background" && (layer.Layer.Source is not { } source || !draws.TryGetValue(source, out list))) return;
                 VectorDrawList.AddLayer(result.Items, layer, color, width, outline, list, World, linearize: true, halo: _renderer.Ao, haloRadius: _renderer.HaloRadius, dash: dash);
             }
+            return allBuilt;
+          }
         }
         foreach (var gone in _rasters.Where(kv => _frame - kv.Value.LastUsedFrame > KeepRasterFrames).Select(kv => kv.Key).ToList())
         {

@@ -265,6 +265,8 @@ public sealed class GlobeLayer
     internal string Attribution = "";
     // a VectorTiles layer: a MapLibre style, drawn by the GPU (Engine/Gpu/GpuVectorTiles)
     internal Engine.VectorTiles.VectorTileService? Vector;
+    // a FeatureLayer's or Geometry's GPU layer before its content changed: drawn until Vector's tiles are all built
+    internal Engine.VectorTiles.VectorTileService? PreviousVector;
     // a Hillshade layer (docs/DESIGN-HILLSHADE.md): its look, and the terrain whose heights it shades
     internal Engine.Gpu.HillshadePaint? Hillshade;
     internal GlobeTerrain? Shade;
@@ -369,6 +371,9 @@ public sealed class GlobeLayer
     // geometry (NTS IsValid: a self-crossing ring) is drawn as it is and counted (the user, 2026-12-23, after Natural
     // Earth's own USA and Sudan were dropped: MapLibre and QGIS draw such data too; MakeValid is the user's to wire). A
     // shape reaching past MaxLatitude is drawn up to it and counted, so the cut is said.
+    // Said where (the user, 2026-12-25): what is drawn anyway (invalid, past the limit) goes to the log, once per content -
+    // on the node it read as an error in every patch of Natural Earth's countries; what is not drawn stays the node's
+    // warning and makes Success false.
     internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar) => Drawable(g, out reason, out polar, out _);
 
     internal static Geometry? Drawable(Geometry? g, out string reason, out bool polar, out bool invalid)
@@ -400,9 +405,9 @@ public sealed class GlobeLayer
     // (FromWKT) hand new equal objects each frame. Compared as VL.NetTopologySuite's SpatialIndex does: the same object
     // first, then SRID and EqualsExact (Z is not drawn, so not compared).
     List<Geometry?>? _preparedFrom;
-    (List<Geometry> Drawn, List<int> Index, string Message) _prepared;
+    (List<Geometry> Drawn, List<int> Index, string Message, string Note) _prepared;
 
-    internal (List<Geometry> Drawn, List<int> Index, string Message) PrepareOnce(List<Geometry?> all)
+    internal (List<Geometry> Drawn, List<int> Index, string Message, string Note) PrepareOnce(List<Geometry?> all)
     {
         if (_preparedFrom is { } last && last.Count == all.Count)
         {
@@ -416,8 +421,9 @@ public sealed class GlobeLayer
         return _prepared = Prepare(all);
     }
 
-    // The geometries a layer draws (converted where needed) and its Error Message: one clause per reason, in order.
-    internal static (List<Geometry> Drawn, List<int> Index, string Message) Prepare(IReadOnlyList<Geometry?> all)
+    // The geometries a layer draws (converted where needed), its Error Message (what is not drawn: one clause per reason,
+    // in order) and a note for the log (what is drawn but may look wrong).
+    internal static (List<Geometry> Drawn, List<int> Index, string Message, string Note) Prepare(IReadOnlyList<Geometry?> all)
     {
         var drawn = new List<Geometry>(all.Count);
         var index = new List<int>(all.Count);
@@ -430,12 +436,13 @@ public sealed class GlobeLayer
             if (k < 0) reasons.Add((why, 1)); else reasons[k] = (why, reasons[k].Count + 1);
         }
         var clauses = reasons.Select(r => NotDrawn(r.Count, all.Count, r.Why)).ToList();
+        var notes = new List<string>();
         if (invalid > 0)
-            clauses.Add((invalid == 1 && all.Count == 1 ? "" : $"{invalid} of {all.Count} ") + "invalid: drawn as they are, may look wrong");
+            notes.Add((invalid == 1 && all.Count == 1 ? "" : $"{invalid} of {all.Count} ") + "invalid: drawn as they are, may look wrong");
         if (polar > 0)
-            clauses.Add((polar == 1 && all.Count == 1 ? "" : $"{polar} of {all.Count} ")
+            notes.Add((polar == 1 && all.Count == 1 ? "" : $"{polar} of {all.Count} ")
                 + $"beyond {MaxLatitude:0.##} degrees latitude: drawn up to it");
-        return (drawn, index, string.Join("; ", clauses));
+        return (drawn, index, string.Join("; ", clauses), string.Join("; ", notes));
     }
 }
 
@@ -622,6 +629,24 @@ public static partial class GlobeStyleNodes
     }
 }
 
+// What a shape layer drew but may look wrong (invalid, past the Mercator limit): into vvvv's log once per change, not
+// onto the node (2026-12-25)
+internal sealed class LayerNote
+{
+    readonly Microsoft.Extensions.Logging.ILogger? _logger;
+    string _said = "";
+    internal LayerNote(Microsoft.Extensions.Logging.ILogger? logger) => _logger = logger;
+    internal string Last => _said;
+
+    internal void Say(string name, string note)
+    {
+        if (note == _said) return;
+        _said = note;
+        if (note.Length > 0 && _logger is not null)
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_logger, "{Layer}: {Note}", name, note);
+    }
+}
+
 /// <summary>Features drawn on the globe in one style.</summary>
 /// <remarks>Put Output into Globe's or GlobeWindow's Layers.</remarks>
 [ProcessNode(Name = "FeatureLayer", Category = "Globe.Layers")]
@@ -629,10 +654,11 @@ public sealed class GlobeFeatureLayerNode : IDisposable
 {
     readonly GlobeLayer _layer = new();
     readonly NodeWarning _warning;
+    readonly LayerNote _note;
 
-    public GlobeFeatureLayerNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
-    // tests: no editor to warn in
-    internal GlobeFeatureLayerNode() => _warning = new NodeWarning(null);
+    public GlobeFeatureLayerNode(NodeContext nodeContext) { _warning = new NodeWarning(nodeContext); _note = new LayerNote(nodeContext.GetLogger()); }
+    // tests: no editor to warn in, no log
+    internal GlobeFeatureLayerNode() { _warning = new NodeWarning(null); _note = new LayerNote(null); }
 
     /// <param name="success">False when some features have no geometry to draw.</param>
     /// <param name="errorMessage">How many were not drawn and why; empty when all were.</param>
@@ -652,7 +678,8 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         var all = features?.ToList() ?? new List<IFeature>();
         // each feature's geometry as the layer can draw it (SRID, validity, the poles: GlobeLayer.Drawable); the feature
         // itself is kept as given, so Pick hands back the user's own
-        var (geometries, index, prepared) = _layer.PrepareOnce(all.Select(f => f?.Geometry).ToList());
+        var (geometries, index, prepared, note) = _layer.PrepareOnce(all.Select(f => f?.Geometry).ToList());
+        _note.Say(name, note);
         var kept = index.Select(i => all[i]).ToList();
         List<FeatureLook>? looks = null;
         string noLook = "";
@@ -686,10 +713,11 @@ public sealed class GlobeGeometryLayerNode : IDisposable
 {
     readonly GlobeLayer _layer = new();
     readonly NodeWarning _warning;
+    readonly LayerNote _note;
 
-    public GlobeGeometryLayerNode(NodeContext nodeContext) => _warning = new NodeWarning(nodeContext);
-    // tests: no editor to warn in
-    internal GlobeGeometryLayerNode() => _warning = new NodeWarning(null);
+    public GlobeGeometryLayerNode(NodeContext nodeContext) { _warning = new NodeWarning(nodeContext); _note = new LayerNote(nodeContext.GetLogger()); }
+    // tests: no editor to warn in, no log
+    internal GlobeGeometryLayerNode() { _warning = new NodeWarning(null); _note = new LayerNote(null); }
 
     /// <param name="success">False when some geometries are null or empty, or the style reads attributes.</param>
     /// <param name="errorMessage">How many were not drawn and why; empty when all were.</param>
@@ -705,7 +733,8 @@ public sealed class GlobeGeometryLayerNode : IDisposable
     {
         _layer.Attribution = attribution ?? "";
         var all = geometries?.ToList() ?? new List<Geometry>();
-        var (drawn, _, prepared) = _layer.PrepareOnce(all.Cast<Geometry?>().ToList());
+        var (drawn, _, prepared, note) = _layer.PrepareOnce(all.Cast<Geometry?>().ToList());
+        _note.Say(name, note);
         _layer.Set(drawn, style, enabled, name, opacity);
         // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
         // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering

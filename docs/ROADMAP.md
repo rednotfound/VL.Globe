@@ -933,7 +933,8 @@ put to the user first, built after their OK, tested on the GPU, seen in vvvv.
 
 1. **Highlight and `Classify`** - **built 2026-12-25** (DESIGN-DATAVIZ 5a): `Classify`, `Classify (Features)`, `Palette`,
    StyleByValue's `Breaks` and `Scale`; the highlight a help patch (no node: none of vvvv's packs has one), help
-   `HowTo Classify values` and `HowTo Highlight the picked feature`, both seen in vvvv. Waiting on the user: a hover by hand.
+   `HowTo Classify values` and `HowTo Highlight the picked feature`, both seen in vvvv; the hover tried by the user, its
+   flash fixed (Pick's polygons by containment, a FeatureLayer's old content drawn until the new is built).
 2. **The bridge to Stride.** `ToLocal` / `FromLocal`: coordinates as metres from an anchor, in double, the earth's curve
    included, in GlobePositionComponent's frame (+X east, +Y up, -Z north). Help patches "a scene in metres at a place"
    and "a model per feature" with vvvv's own instancing (`InstancingSpreadComponent`). Never `ToGlobe` for instances

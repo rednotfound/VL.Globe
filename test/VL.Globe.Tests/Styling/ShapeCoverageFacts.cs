@@ -91,7 +91,8 @@ public class ShapeCoverageFacts
         Assert.Single(layer.Geometries);
     }
 
-    // the user, 2026-12-23: Natural Earth's own USA and Sudan are invalid - drawn as they are, and said
+    // the user, 2026-12-23: Natural Earth's own USA and Sudan are invalid - drawn as they are, and said; since 2026-12-25
+    // in the log, not as the node's warning (drawn is not a failure)
     [Fact]
     public void AnInvalidPolygonIsDrawnAndSaid()
     {
@@ -100,8 +101,9 @@ public class ShapeCoverageFacts
         var crossed = Wkt.Read("POLYGON ((139.70 35.60, 139.80 35.70, 139.80 35.60, 139.72 35.68, 139.70 35.60))");
         Assert.False(crossed.IsValid);
         var (success, message, layer) = Draw(crossed);
-        Assert.False(success);
-        Assert.Equal("invalid: drawn as they are, may look wrong", message);
+        Assert.True(success, message);
+        Assert.Equal("", message);
+        Assert.Equal("invalid: drawn as they are, may look wrong", GlobeLayer.Prepare(new[] { crossed }).Note);
         Assert.Single(layer.Geometries);
         var bucket = Build(layer.Geometries, Tokyo);
         Assert.Contains(bucket!.Ranges, r => r.Kind == RangeKind.Fill);
@@ -135,8 +137,9 @@ public class ShapeCoverageFacts
     {
         var arctic = Wkt.Read("POLYGON ((0 80, 10 80, 10 89, 0 89, 0 80))");
         var (success, message, layer) = Draw(arctic);
-        Assert.False(success);
-        Assert.Equal("beyond 85.05 degrees latitude: drawn up to it", message);
+        Assert.True(success, message);
+        Assert.Equal("", message);
+        Assert.Equal("beyond 85.05 degrees latitude: drawn up to it", GlobeLayer.Prepare(new[] { arctic }).Note);
         Assert.Single(layer.Geometries);
     }
 
