@@ -76,6 +76,8 @@ public sealed class GlobeStyleByValueNode
             // the lines' dashes, ends and corners from the style wired (its colours are the ramp's ends)
             LineDash = lo.LineDash, LineCap = lo.LineCap, LineJoin = lo.LineJoin, Marker = mlo, Icon = ilo,
             Needs = $"no number in '{name}'",
+            // two StyleByGeometry cannot be blended (the answers of 2026-12-25): StyleByValue goes into one of its pins
+            Note = lo.ByGeometry is not null || hi.ByGeometry is not null ? "StyleByValue: a StyleByGeometry cannot be interpolated" : "",
             ByFeature = f =>
             {
                 if (StyleValues.Number(f, name) is not { } v) return null;
@@ -151,10 +153,15 @@ public sealed class GlobeStyleByCategoryNode
         return _style = basis with
         {
             // a point drawn as a marker takes the category's colour as its fill, the rest from the marker
-            ByFeature = f => basis.PlainLook(f.Geometry) with
-            {
-                Fill = StyleValues.Text(f, name) is { } v && fills.TryGetValue(v, out var c) ? c : basis.PlainLook(f.Geometry).Fill,
-            },
+            ByFeature = basis.ByGeometry is null
+                ? f => basis.PlainLook(f.Geometry) with
+                {
+                    Fill = StyleValues.Text(f, name) is { } v && fills.TryGetValue(v, out var c) ? c : basis.PlainLook(f.Geometry).Fill,
+                }
+                // over a StyleByGeometry: each kind's own look, its fill by the category (an unstyled kind is not drawn)
+                : f => basis.LookOf(f) is { } look
+                    ? look with { Fill = StyleValues.Text(f, name) is { } v && fills.TryGetValue(v, out var c) ? c : look.Fill }
+                    : null,
         };
     }
 }

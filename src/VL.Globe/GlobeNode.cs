@@ -265,7 +265,7 @@ public sealed partial class GlobeNode : IDisposable
 
     // IconStyle's picture as the style's image (GL JS's addImage), read here on the thread that has it; null without one
     internal static IReadOnlyDictionary<string, Engine.Symbols.StyleImage>? IconImages(GlobeVectorStyle style)
-        => style.Icon?.Image is { } picture && Engine.Symbols.SpriteStore.FromPicture(Engine.Styling.GeometryStyle.IconName, picture) is { } image
+        => (style.ByGeometry?.Point?.Icon ?? style.Icon)?.Image is { } picture && Engine.Symbols.SpriteStore.FromPicture(Engine.Styling.GeometryStyle.IconName, picture) is { } image
             ? new Dictionary<string, Engine.Symbols.StyleImage> { [image.Name] = image }
             : null;
 

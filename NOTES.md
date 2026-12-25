@@ -1420,3 +1420,11 @@ when to reopen the drape are in docs/REVIEW-TERRAIN.md section 9.
 - Labels at 12 px in Segoe UI Regular with a white halo look thin (strokes about 1 px); kept regular as GL JS's local
   glyphs for a stack naming no weight (the user: as MapLibre).
 - Windows PowerShell 5 has no `Import-PowerShellDataFile`: run `Compile-HelpPatches.ps1` in pwsh 7.
+
+## 2026-12-25 — StyleByGeometry
+
+- **A filter left out of a per-kind layer passed every opaque-colour test**: each feature's look is written into its
+  properties, so a polygon drawn again by the Line style's fill layer comes out in the same colour. Only a translucent
+  fill (denser when drawn two or three times) caught the mutation; `EachShapeIsDrawnOnce` keeps it.
+- A marker over a filled polygon loses its edge pixels to the blend with the fill (132 of 144 pure blue, against 144 over
+  the dark sea): count an order test against a fraction, the opposite order gives 0.

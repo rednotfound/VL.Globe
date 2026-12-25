@@ -38,8 +38,44 @@ public abstract record GlobeStyle
         GlobeMarkerStyle m => GlobeVectorStyle.Default with { Marker = m },
         GlobeIconStyle i => GlobeVectorStyle.Default with { Icon = i },
         GlobeLabelStyle l => Resolve(l.Style) with { Label = l },
+        GlobeGeometryStyle g => GlobeVectorStyle.Default with
+        {
+            ByGeometry = new GeometryStyles(g.Point is null ? null : Resolve(g.Point), g.Line is null ? null : Resolve(g.Line),
+                g.Polygon is null ? null : Resolve(g.Polygon)),
+        },
         _ => GlobeVectorStyle.Default,
     };
+}
+
+/// <summary>A style for each kind of geometry: points, lines, polygons.</summary>
+// docs/DESIGN-DATAVIZ.md 3c and the answers of 2026-12-25: VL.Mapsui's StyleByGeometry (its ThemeStyle), MapLibre's way of
+// drawing mixed data - a fill, a line and a circle or symbol layer each filtered by geometry type. A pin left unwired draws
+// nothing of its kind, said in Error Message; a polygon's outline is its Polygon style's line; polygons drawn under lines,
+// lines under points; any style in any pin.
+public sealed record GlobeGeometryStyle(GlobeStyle? Point, GlobeStyle? Line, GlobeStyle? Polygon) : GlobeStyle
+{
+    // hand-written: properties of the base type, as the family's rule for records asks
+    public override string ToString() => "StyleByGeometry";
+}
+
+/// <summary>StyleByGeometry's styles, resolved; null for a pin left unwired.</summary>
+internal sealed record GeometryStyles(GlobeVectorStyle? Point, GlobeVectorStyle? Line, GlobeVectorStyle? Polygon)
+{
+    /// <summary>The style for a geometry's kind; null when that pin is unwired, or for a collection (drawn part by part).</summary>
+    internal GlobeVectorStyle? For(Geometry? g) => Kind(g) switch { "point" => Point, "line" => Line, "polygon" => Polygon, _ => null };
+
+    internal static string? Kind(Geometry? g) => g switch
+    {
+        IPuntal => "point",
+        ILineal => "line",
+        IPolygonal => "polygon",
+        _ => null,
+    };
+
+    internal IEnumerable<GlobeVectorStyle> All => new[] { Point, Line, Polygon }.Where(s => s is not null)!;
+
+    internal GeometryStyles Map(Func<GlobeVectorStyle, GlobeVectorStyle> f)
+        => new(Point is null ? null : f(Point), Line is null ? null : f(Line), Polygon is null ? null : f(Polygon));
 }
 
 /// <summary>Text from an attribute drawn over the shapes of another style: at points, along lines, inside polygons.</summary>
@@ -95,6 +131,10 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     internal GlobeIconStyle? Icon { get; init; }
     /// <summary>Text drawn over the shapes, from each feature's attribute; null: none.</summary>
     internal GlobeLabelStyle? Label { get; init; }
+    /// <summary>StyleByGeometry's style for each kind of geometry; null: every kind in this style.</summary>
+    internal GeometryStyles? ByGeometry { get; init; }
+    /// <summary>A style node's own word for Error Message: what it could not do with what was wired.</summary>
+    internal string Note { get; init; } = "";
 
     // Data-driven looks (docs/DESIGN-GIS-1.md section 5): StyleByValue and StyleByCategory give each feature its own
     // look, Extrusion a height. The style nodes are process nodes that hand out the same instance while their inputs
@@ -110,14 +150,28 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     /// <summary>The layer's Opacity, applied to the looks ByFeature gives (FillColor and LineColor carry it already).</summary>
     internal float Fade { get; init; } = 1;
 
-    internal bool IsDataDriven => ByFeature is not null || Height is not null || Label is not null;
+    /// <summary>Drawn with a look per feature (FeatureLayer's Looks): it reads attributes, or picks a style by geometry.</summary>
+    internal bool IsDataDriven => ReadsAttributes || ByGeometry is not null;
+
+    /// <summary>Reads the features' attributes: a Geometry layer, which has none, cannot draw it as meant.</summary>
+    internal bool ReadsAttributes => ByFeature is not null || Height is not null || Label is not null
+        || ByGeometry is { } bg && bg.All.Any(s => s.ReadsAttributes);
+
+    /// <summary>Why <paramref name="feature"/> has no look, for Error Message.</summary>
+    internal string WhyNot(IFeature feature)
+    {
+        if (ByGeometry is { } bg && GeometryStyles.Kind(feature.Geometry) is { } kind)
+            return bg.For(feature.Geometry) is { } sub ? sub.WhyNot(feature) : $"StyleByGeometry has no {char.ToUpperInvariant(kind[0])}{kind[1..]} style";
+        return Needs;
+    }
 
     /// <summary>What keeps the style from drawing, for Error Message; empty when nothing.</summary>
     internal string Problem => string.Join("; ", new[]
     {
         Icon is { Image: null } ? "IconStyle: no image" : "",
         Label is { Attribute.Length: 0 } ? "LabelStyle: no attribute" : "",
-    }.Where(m => m.Length > 0));
+        Note,
+    }.Concat(ByGeometry?.All.Select(s => s.Problem) ?? Enumerable.Empty<string>()).Where(m => m.Length > 0).Distinct());
 
     /// <summary>The look of <paramref name="feature"/>, or null when it is not drawn.</summary>
     internal FeatureLook? LookOf(IFeature feature)
@@ -127,6 +181,12 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
         {
             if (by(feature) is not { } l) return null;
             look = l with { Fill = Faded(l.Fill, Fade), Line = Faded(l.Line, Fade) };
+        }
+        else if (ByGeometry is { } bg)
+        {
+            // the style of the feature's kind, faded with the layer already (GlobeLayer.Faded); an unwired kind is not drawn
+            if (bg.For(feature.Geometry)?.LookOf(feature) is not { } l) return null;
+            look = l;
         }
         else look = PlainLook(feature.Geometry);
         if (Height is { } height)
@@ -157,7 +217,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
     // stay compared by reference (the style nodes hand out the same instance while their inputs hold).
     public bool Equals(GlobeVectorStyle? other) => other is not null && FillColor == other.FillColor && LineColor == other.LineColor
         && LineWidth == other.LineWidth && LineCap == other.LineCap && LineJoin == other.LineJoin
-        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && Equals(Icon, other.Icon) && Equals(Label, other.Label) && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
+        && LineDash.SequenceEqual(other.LineDash) && Equals(Marker, other.Marker) && Equals(Icon, other.Icon) && Equals(Label, other.Label) && Equals(ByGeometry, other.ByGeometry) && Note == other.Note && ReferenceEquals(ByFeature, other.ByFeature) && ReferenceEquals(Height, other.Height)
         && Needs == other.Needs && Fade == other.Fade;
 
     public override int GetHashCode()
@@ -165,7 +225,7 @@ public sealed record GlobeVectorStyle(Color4 FillColor, Color4 LineColor, float 
         var h = new HashCode();
         h.Add(FillColor); h.Add(LineColor); h.Add(LineWidth); h.Add(LineCap); h.Add(LineJoin);
         foreach (var d in LineDash) h.Add(d);
-        h.Add(Marker); h.Add(Icon); h.Add(Label); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
+        h.Add(Marker); h.Add(Icon); h.Add(Label); h.Add(ByGeometry); h.Add(Note); h.Add(ByFeature); h.Add(Height); h.Add(Needs); h.Add(Fade);
         return h.ToHashCode();
     }
 }
@@ -258,7 +318,42 @@ public sealed class GlobeLayer
                 OutlineColor = new Color4(m.OutlineColor.R, m.OutlineColor.G, m.OutlineColor.B, m.OutlineColor.A * o),
             } : null,
             Fade = style.Fade * o,
+            ByGeometry = style.ByGeometry?.Map(s => Faded(s, o)),
         };
+    }
+
+    // StyleByGeometry draws a GeometryCollection part by part, each in its kind's style (the answers of 2026-12-25), as
+    // geojson-vt turns a collection into a feature per part: each part paired with its feature (Pick hands back the feature)
+    internal static IEnumerable<(IFeature Feature, Geometry Part)> Parts(IFeature feature, Geometry geometry)
+    {
+        if (geometry is GeometryCollection gc && GeometryStyles.Kind(gc) is null)
+        {
+            for (int i = 0; i < gc.NumGeometries; i++)
+                foreach (var p in Parts(feature, gc.GetGeometryN(i))) yield return p;
+        }
+        else if (!geometry.IsEmpty) yield return (feature, geometry);
+    }
+
+    // each kept feature's look (a data-driven style); features without one not drawn, and why counted
+    internal static (List<IFeature> Features, List<Geometry> Geometries, List<FeatureLook> Looks, string Message) LooksOf(
+        IReadOnlyList<IFeature> features, IReadOnlyList<Geometry> geometries, GlobeVectorStyle faded, int total)
+    {
+        var looks = new List<FeatureLook>(features.Count);
+        var drawn = new List<IFeature>(features.Count);
+        var drawnGeometries = new List<Geometry>(features.Count);
+        var why = new Dictionary<string, int>();
+        for (int i = 0; i < features.Count; i++)
+        {
+            foreach (var (f, part) in faded.ByGeometry is null ? new[] { (features[i], geometries[i]) } : Parts(features[i], geometries[i]))
+            {
+                // a part is looked at as a feature of its own, with the feature's attributes
+                var asDrawn = ReferenceEquals(part, f.Geometry) ? f : new NetTopologySuite.Features.Feature(part, f.Attributes);
+                if (faded.LookOf(asDrawn) is { } look) { looks.Add(look); drawn.Add(f); drawnGeometries.Add(part); }
+                else { var w = faded.WhyNot(asDrawn); why[w] = why.GetValueOrDefault(w) + 1; }
+            }
+        }
+        var message = string.Join("; ", why.Select(kv => NotDrawn(kv.Value, total, kv.Key)));
+        return (drawn, drawnGeometries, looks, message);
     }
 
     // "2 of 5 not drawn: empty" - VL.Mapsui's shape of a partial failure (Outcome.NotDrawn there)
@@ -507,6 +602,16 @@ public static class GlobeStyleNodes
             float.IsFinite(haloWidth) ? Math.Max(0, haloWidth) : 0, Enum.IsDefined(anchor) ? anchor : VL.Lib.Mathematics.RectangleAnchor.Center,
             float.IsFinite(offset.X) && float.IsFinite(offset.Y) ? offset : Vector2.Zero, allowOverlap);
 
+    // docs/DESIGN-DATAVIZ.md 3c and the answers of 2026-12-25: VL.Mapsui's StyleByGeometry, its pins in its order
+    /// <summary>A style for each kind of geometry: points, lines and polygons each drawn in their own.</summary>
+    /// <remarks>For a layer that holds more than one kind. A kind whose pin is unconnected is not drawn, and the layer's Error Message says so.</remarks>
+    /// <param name="point">How points are drawn: a MarkerStyle, an IconStyle, any style.</param>
+    /// <param name="line">How lines are drawn: their colour, width and dashes.</param>
+    /// <param name="polygon">How polygons are drawn: their fill and outline.</param>
+    [return: Pin(Name = "Output")]
+    public static GlobeStyle StyleByGeometry(GlobeStyle? point = null, GlobeStyle? line = null, GlobeStyle? polygon = null)
+        => new GlobeGeometryStyle(point, line, polygon);
+
     // A dash needs one positive length and no negative one, else the line is solid (VL.Mapsui's MakePen: an all-zero
     // pattern would draw nothing); more than eight numbers are not drawn as dashes either (the shader's limit, said in
     // the layer's Error Message)
@@ -549,19 +654,13 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         // itself is kept as given, so Pick hands back the user's own
         var (geometries, index, prepared) = _layer.PrepareOnce(all.Select(f => f?.Geometry).ToList());
         var kept = index.Select(i => all[i]).ToList();
-        int noLook = 0;
         List<FeatureLook>? looks = null;
+        string noLook = "";
         if (resolved.IsDataDriven)
         {
-            // a data-driven style: each feature's look; one without (its attribute missing) is not drawn, and counted
-            var faded = GlobeLayer.Faded(resolved, opacity);
-            looks = new List<FeatureLook>(kept.Count);
-            var drawn = new List<IFeature>(kept.Count);
-            var drawnGeometries = new List<Geometry>(kept.Count);
-            for (int i = 0; i < kept.Count; i++)
-                if (faded.LookOf(kept[i]) is { } look) { looks.Add(look); drawn.Add(kept[i]); drawnGeometries.Add(geometries[i]); }
-            noLook = kept.Count - drawn.Count;
-            kept = drawn;
+            // a data-driven style: each feature's look; one without (its attribute missing, its kind unstyled) is not
+            // drawn, and counted
+            (kept, var drawnGeometries, looks, noLook) = GlobeLayer.LooksOf(kept, geometries, GlobeLayer.Faded(resolved, opacity), all.Count);
             geometries = drawnGeometries;
         }
         _layer.Set(geometries, style, enabled, name, opacity);
@@ -570,7 +669,7 @@ public sealed class GlobeFeatureLayerNode : IDisposable
         var message = string.Join("; ", new[]
         {
             prepared.Replace("not drawn: empty", "not drawn: no geometry"),
-            GlobeLayer.NotDrawn(noLook, all.Count, resolved.Needs),
+            noLook,
             resolved.Problem,
         }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
@@ -611,8 +710,18 @@ public sealed class GlobeGeometryLayerNode : IDisposable
         // a style that reads attributes (StyleByValue, StyleByCategory, Extrusion): geometries have none - drawn in its
         // plain colours, and said, so the user is sent to FeatureLayer rather than left wondering
         var resolved = GlobeStyle.Resolve(style);
-        var message = resolved.IsDataDriven ? "the style reads attributes; geometries have none - use FeatureLayer"
-            : string.Join("; ", new[] { prepared, resolved.Problem }.Where(m => m.Length > 0));
+        string noStyle = "";
+        if (resolved.ByGeometry is not null && !resolved.ReadsAttributes)
+        {
+            // StyleByGeometry reads no attribute: each shape in its kind's style, as FeatureLayer draws it
+            var bare = drawn.Select(g => (IFeature)new NetTopologySuite.Features.Feature(g, null)).ToList();
+            var (_, geometriesDrawn, looks, why) = GlobeLayer.LooksOf(bare, drawn, GlobeLayer.Faded(resolved, opacity), all.Count);
+            _layer.Geometries = geometriesDrawn;
+            _layer.Looks = looks;
+            noStyle = why;
+        }
+        var message = resolved.ReadsAttributes ? "the style reads attributes; geometries have none - use FeatureLayer"
+            : string.Join("; ", new[] { prepared, noStyle, resolved.Problem }.Where(m => m.Length > 0));
         Outcome.Set(_warning.Show(message), out success, out errorMessage);
         return _layer;
     }

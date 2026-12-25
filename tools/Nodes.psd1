@@ -43,6 +43,7 @@
         'MarkerStyle'            = 'GlobeStyleNodes\.MarkerStyle\('
         'IconStyle'              = 'GlobeStyleNodes\.IconStyle\('
         'LabelStyle'             = 'GlobeStyleNodes\.LabelStyle\('
+        'StyleByGeometry'        = 'GlobeStyleNodes\.StyleByGeometry\('
         'StyleByValue'           = 'new\s+[\w\.]*GlobeStyleByValueNode\('
         'StyleByCategory'        = 'new\s+[\w\.]*GlobeStyleByCategoryNode\('
         'Extrusion'              = 'new\s+[\w\.]*GlobeExtrusionNode\('

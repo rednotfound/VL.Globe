@@ -37,10 +37,12 @@ internal static class GeometryStyle
             if (looks is not null && i < looks.Count)
             {
                 var k = looks[i];
+                // with StyleByGeometry, the point's marker or icon is its Point style's
+                var st = style.ByGeometry?.For(g) ?? style;
                 sb.Append("\"f\":\"").Append(Rgba(k.Fill)).Append("\",\"l\":\"").Append(Rgba(k.Line))
                   .Append("\",\"w\":").Append(Math.Max(0, k.Width).ToString("R", C))
-                  .Append(",\"r\":").Append((style.Marker is not null && k.Size > 0 ? k.Size / 2 : Math.Max(2, k.Width * 2)).ToString("R", C));
-                if (style.Icon is { } icon)
+                  .Append(",\"r\":").Append((st.Marker is not null && k.Size > 0 ? k.Size / 2 : Math.Max(2, k.Width * 2)).ToString("R", C));
+                if (st.Icon is { } icon)
                 {
                     var (ox, oy) = IconOffset(icon, k.Size);
                     sb.Append(",\"s\":").Append(Math.Max(0, k.Size).ToString("R", C))
@@ -54,6 +56,18 @@ internal static class GeometryStyle
             sb.Append('}');
         }
         sb.Append("]}}},\"layers\":[");
+        if (looks is not null && style.ByGeometry is { } bg)
+        {
+            // StyleByGeometry: each kind's layers, filtered to that kind - polygons under lines under points (the answers
+            // of 2026-12-25), as a MapLibre basemap orders them - then the labels of a LabelStyle round it all
+            var parts = new List<string>();
+            if (bg.Polygon is { } polygon) parts.Add(KindLayers("Polygon", "polygon", polygon, extruded));
+            if (bg.Line is { } lines) parts.Add(KindLayers("LineString", "line", lines, false));
+            if (bg.Point is { } point) parts.Add(KindLayers("Point", "point", point, false));
+            parts.Add(LabelLayers("shapes", style).TrimStart(','));
+            sb.Append(string.Join(",", parts.Where(p => p.Length > 0))).Append("]}");
+            return sb.ToString();
+        }
         if (looks is not null)
         {
             Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style));
@@ -72,6 +86,28 @@ internal static class GeometryStyle
     // A data-driven style's layers: the same three as a plain one with the paint read from each feature; with heights,
     // polygons as fill-extrusion instead of a fill and its outline (MapLibre's buildings: fill-extrusion has no outline,
     // and its opacity is the layer's only - the fill colour is drawn opaque, faded by the layer's Opacity).
+    // One kind's layers of a StyleByGeometry: the style's own data-driven layers, each id prefixed and each filter narrowed to
+    // the kind; a layer only for another kind (a point layer of the Polygon style) left out.
+    static string KindLayers(string type, string prefix, GlobeVectorStyle style, bool extruded)
+    {
+        var sb = new StringBuilder("[");
+        Layers(sb, extruded, style.Fade, LineLook(style), LineDashJson(style));
+        sb.Append(PointLayer("shapes", "", style, true)).Append(LabelLayers("shapes", style)).Append(']');
+        var kept = new List<string>();
+        foreach (var node in System.Text.Json.Nodes.JsonNode.Parse(sb.ToString())!.AsArray())
+        {
+            var layer = node!.AsObject();
+            var filter = layer["filter"];
+            if (filter is System.Text.Json.Nodes.JsonArray { Count: 3 } f && (string?)f[0] == "==" && f[2]?.GetValue<string>() is { } only
+                && only != type && only != "none") continue;
+            layer["id"] = prefix + "-" + (string?)layer["id"];
+            var kind = new System.Text.Json.Nodes.JsonArray("==", new System.Text.Json.Nodes.JsonArray("geometry-type"), type);
+            layer["filter"] = filter is null ? kind : new System.Text.Json.Nodes.JsonArray("all", filter.DeepClone(), kind);
+            kept.Add(layer.ToJsonString());
+        }
+        return string.Join(",", kept);
+    }
+
     // VectorStyle's Line Cap and Line Join as MapLibre's layout, its Line Dash as line-dasharray (docs/DESIGN-DATAVIZ.md 3c)
     internal static string LineLook(GlobeVectorStyle style)
     {
